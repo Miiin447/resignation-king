@@ -47,9 +47,9 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 .resign-hero img { position:absolute; width:100%; height:100%; object-fit:cover; object-position:50% 20%; }
 .header-tools { display:flex; align-items:center; gap:7px; }
 #open-collection { border-radius:30px; font-size:13px; background:transparent; border-color:#bdc4b9; }
-#collection { width:min(580px,92vw); max-height:82vh; border:1px solid #a9b5a9; border-radius:12px; color:#223a2e; background:#fffdf7; padding:20px; }
+#collection { width:min(1360px,calc(100vw - 24px)); max-height:88dvh; border:1px solid #a9b5a9; border-radius:12px; color:#223a2e; background:#fffdf7; padding:20px; }
 #collection::backdrop { background:#192e27a6; }
-#collected-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:10px; }
+#collected-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(165px,100%),1fr)); gap:16px; }
 #collected-cards img { width:100%; height:auto; border-radius:6px; }
 #collected-cards p { grid-column:1/-1; }
 .game-guide section { max-width:64ch; margin:20px 0 10px; }
@@ -60,9 +60,8 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 
 .catalog-filter { margin-top:16px; }
 .catalog-filter select { padding:8px; font:inherit; }
-#collected-cards { grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr)); gap:16px; }
 #collected-cards article { min-width:0; }
-#collected-cards h3 { font-size:15px; margin:5px 0; }
+#collected-cards h3 { font-size:15px; margin:5px 0; word-break:keep-all; overflow-wrap:anywhere; }
 #collected-cards article p { margin:0; font-size:14px; }
 @media(max-width:480px){#collected-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
 
