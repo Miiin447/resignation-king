@@ -128,3 +128,7 @@ summary { cursor: pointer; font-weight: 650; }
 .event .comic-caption h2 { margin:4px 0 6px; }
 .event .comic-caption p { font-size:16px; }
 @media(max-width:600px){.event-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.comic-caption{padding:8px}.comic-caption strong{font-size:15px}.comic-caption p{font-size:12px}.event .comic-caption p{font-size:14px}}
+.room-modes{border:1px solid var(--line);border-radius:10px;display:flex;flex-wrap:wrap;gap:8px 14px;padding:8px 12px}.room-modes label{display:flex;align-items:center;gap:4px}.room-modes input{width:auto}.presence-note{margin:6px 0;font-size:14px;color:#704720}
+#sound-toggle{padding:6px 10px;font-size:13px} #sound-toggle[aria-pressed=false]{background:white;color:#53615a}
+.cover-card:has(.card-back){align-content:stretch}.card-back{display:grid;place-items:center;border:1px solid currentColor;border-radius:6px;font-weight:750;font-size:clamp(12px,2vw,21px);letter-spacing:-.05em}.event .comic-event:not(:has(img:not([hidden]))){grid-template-columns:1fr}
+.event .comic-caption .event-flavor { color:#65543c; font-size:14px; }
