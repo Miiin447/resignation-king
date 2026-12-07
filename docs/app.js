@@ -321,6 +321,26 @@ function scoreCard(state,player,name){
  card.append(el('p',effects.join(' → ')));
  return card;
 }
+function roomAvatars(code){
+ const portraits=[0,1,2,3,4,5];
+ let seed=2166136261;
+ for(const letter of code)seed=Math.imul(seed^letter.charCodeAt(0),16777619);
+ for(let i=portraits.length-1;i>0;i--){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  const pick=Math.floor(seed / 4294967296 * (i+1));
+  [portraits[i],portraits[pick]]=[portraits[pick],portraits[i]];
+ }
+ return portraits;
+}
+function playerAvatar(player,portrait){
+ const avatar=el('div',undefined,'player-avatar');
+ const stress=player.stress;
+ avatar.dataset.stress=stress>=9?'critical':stress>=6?'high':stress>=3?'tired':'calm';
+ const image=el('img');image.src='./pm-avatars/'+portrait+'.webp';image.alt='';
+ avatar.append(image,el('span',undefined,'eye-shadow'));
+ if(player.out && stress>=10)avatar.append(el('strong','퇴사 판정','resignation-stamp'));
+ return avatar;
+}
 function render(){
  closeNote();noteId=0;
  game.replaceChildren();const panel=(cls='')=>{const box=el('section',undefined,'panel '+cls);game.append(box);return box};
@@ -334,7 +354,8 @@ function render(){
  controls.append(bar.lastChild,btn('방 나가기',leaveRoom));bar.append(controls);
  if(s.event)panel('event').append(eventPanel(s.event.id,s.event.title,s.event.text,s.round));
  const board=panel(), people=el('div',undefined,'people');board.append(people);
- for(const p of s.players){const item=el('div',undefined,'person'+(p.seat===s.me?' mine':''));item.append(el('strong',name(p.seat)+(p.seat===s.me?' (나)':'')),el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+p.stress+' / 10'));
+ const portraits=roomAvatars(s.code);
+ for(const p of s.players){const item=el('div',undefined,'person'+(p.seat===s.me?' mine':''));item.append(playerAvatar(p,portraits[p.seat]),el('strong',name(p.seat)+(p.seat===s.me?' (나)':'')),el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+p.stress+' / 10'));
  if(s.phase==='choose'||s.phase==='bid')item.append(el('small',p.out?'':p.submitted?'제출 완료':'선택 중'));
  else if(p.bid!==null)item.append(el('small','비딩 '+p.bid+' · 획득 '+p.points));
  const reconnect=el('div',undefined,'presence-note');reconnect.dataset.reconnectSeat=p.seat;reconnect.hidden=true;item.append(reconnect);people.append(item)}
