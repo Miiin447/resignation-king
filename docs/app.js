@@ -1,5 +1,6 @@
-import {url,publishableKey} from './config.js';
+import {url as hostedUrl,publishableKey} from './config.js';
 import {eventCards, eventArt, documentArt} from './scene.js';
+const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 for(const [id,index] of [['chief',0],['deputy',17]]){
  const image=$(id);image.src=eventArt[index];image.alt=eventCards[index][0];
