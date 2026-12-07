@@ -327,7 +327,7 @@ function withCardNote(card,node){
  wrap.append(node,info,tip);return wrap;
 }
 let noteId=0, trickLogOpen=false;
-let handObserver, bidDraft;
+let handObserver, bidDraft, settlementKey;
 function scoreCard(state,player,name){
  const mine=player.seat===state.me;
  const card=el('article',undefined,'round-score'+(mine?' my-score':''));
@@ -354,6 +354,31 @@ function scoreCard(state,player,name){
  card.append(el('p',effects.join(' → ')));
  return card;
 }
+function renderSettlement(state,title,players){
+ const dialog=$('settlement');
+ const key=state.code+':'+state.round+':'+state.phase;
+ if(settlementKey!==key){
+  settlementKey=key;
+  const mine=players.find(player=>player.seat===state.me);
+  $('settlement-title').textContent=title;
+  const body=$('settlement-body');
+  body.replaceChildren();
+  if(mine)body.append(scoreCard(state,mine,mine.name));
+  const others=players.filter(player=>player!==mine);
+  if(others.length){
+   const breakdown=el('details');
+   breakdown.open=!mine;
+   breakdown.append(el('summary',mine?'다른 참가자 정산':'참가자 정산'));
+   for(const player of others)breakdown.append(scoreCard(state,player,player.name));
+   body.append(breakdown);
+  }
+  $('settlement-next').hidden=state.phase!=='score'||state.spectating||state.players[state.me]?.out;
+  setTimeout(()=>{
+   if(settlementKey===key && !dialog.open && !$('collection').open)dialog.showModal();
+  },Math.max(0,trickRevealUntil-performance.now()));
+ }
+}
+$('settlement-next').onclick=()=>run(()=>action('next'));
 function roomAvatars(code){
  const portraits=[0,1,2,3,4,5];
  let seed=2166136261;
@@ -377,6 +402,8 @@ function playerAvatar(player,portrait){
 function render(){
  closeNote();noteId=0;
  handObserver?.disconnect();
+ if(!['score','end'].includes(s.phase) && $('settlement').open)$('settlement').close();
+ if(!['score','end'].includes(s.phase))settlementKey=undefined;
  game.dataset.stage=s.phase==='lobby'?'lobby':'match';
  game.replaceChildren();const panel=(cls='')=>{const box=el('section',undefined,'panel '+cls);game.append(box);return box};
  const name=i=>s.players[i].name+' · '+(i+1)+'번';
@@ -434,12 +461,14 @@ function render(){
   }
  }
  if(s.phase==='score'||s.phase==='end'){
-  heading(s.phase==='end'?(s.winners.length?'승리 · '+s.winners.map(name).join(', '):'경기 종료'):'라운드 정산');
+  const title=s.phase==='end'?(s.winners.length?'승리 · '+s.winners.map(name).join(', '):'경기 종료'):'라운드 정산';
+  heading(title);
   if(!s.forfeitEnd){
    const scored=s.players.filter(p=>!p.left && p.bid!==null && s.history.some(h=>h.table.some(t=>t.seat===p.seat)));
-   for(const p of [me,...scored.filter(p=>p!==me)].filter(p=>scored.includes(p)))box.append(scoreCard(s,p,name(p.seat)));
+   renderSettlement(s,title,scored);
+   box.append(btn('정산 다시 보기',()=>$('settlement').showModal()));
+   if(s.phase==='score'&&!me.out)box.append(btn('다음 라운드',()=>action('next')));
   }
-  if(s.phase==='score'&&!me.out)box.append(btn('다음 라운드',()=>action('next')));
   if(s.forfeitEnd)box.append(el('p','남은 재직자가 한 명 이하라 경기가 종료됐습니다.'));
  }
  const results=(s.history||[]).map((h,i)=>(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1));

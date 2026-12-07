@@ -204,3 +204,12 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 @media(prefers-reduced-motion:reduce){
  .last-trick .trick-table,.last-trick .winning-card .playing-card { animation:none; }
 }
+#settlement { width:min(520px,calc(100vw - 24px)); max-height:86dvh; padding:0; border:1px solid #8fa99b; border-radius:16px; background:#fffdf7; color:#263b32; box-shadow:0 18px 72px #17272155; }
+#settlement::backdrop { background:#18251fb0; }
+.settlement-header { padding:16px 20px; background:#234d40; color:#fff8e5; }
+.settlement-header h2 { margin:4px 0 0; }
+#settlement-body { padding:14px 18px; }
+#settlement-body details { margin-top:10px; padding:10px 12px; }
+#settlement-body .round-score p { line-height:1.6; overflow-wrap:anywhere; }
+.settlement-actions { position:sticky; bottom:0; display:flex; justify-content:flex-end; gap:8px; padding:10px 18px; background:#fffdf7; border-top:1px solid var(--line); }
+#settlement-next { background:#215e49; color:white; }
