@@ -162,6 +162,7 @@ function accept(next){
  soundForUpdate(s,next);
  s=next;synchronizedAt=performance.now();
  entrance.hidden=true;localStorage.setItem(key+'-room',s.code);
+ $('guide-stress-limit').textContent=next.stressLimit??10;
  renderChat(chat??[]);
  if(!previous||JSON.stringify(screen)!==JSON.stringify(previous)){
   const newRound=next.round>0 && (!previous||next.round!==previous.round);
@@ -170,7 +171,7 @@ function accept(next){
    (next.table.length>(previous?.table?.length??0)||next.trick!==previous?.trick);
   const newTurn=next.phase==='play' && next.turn===next.me &&
    (newPlay||next.trick!==previous?.trick||next.turn!==previous?.turn);
-  const departures=new Set(next.players.filter(player=>player.out && player.stress>=10 &&
+  const departures=new Set(next.players.filter(player=>player.out && player.stress>=(next.stressLimit??10) &&
    previous?.players[player.seat]?.out===false).map(player=>player.seat));
   const phaseChanged=previous?.phase!==next.phase;
   const bidSubmitted=next.phase==='bid' && next.myBid!=null && previous?.myBid==null;
@@ -321,7 +322,7 @@ function roundHint(state){
   case 'choose':return state.event.id===11?'모두 한 장씩 고르면 오른쪽 사람에게 동시에 건넵니다. 받은 손패로 몇 번 이길지 예측하세요.':'모두 한 장씩 고르면 그 카드가 동시에 공개됩니다. 공개한 카드도 내 손에 남아요.';
   case 'bid':return '모두 한 장씩 내는 한 판을 트릭이라고 해요. 손패 5장으로 몇 트릭을 딸지 고르세요. 모두 제출하면 예측이 공개돼요.'+(state.event.id===9?' 오늘은 회의로 이기면 2번으로 세요.':'');
   case 'play':return trickHint(state);
-  case 'score':return '예측과 획득 횟수의 차이만큼 스트레스가 쌓여요. 오늘의 이벤트와 카드 효과까지 더해 10 이상이면 퇴사해요.';
+  case 'score':return '예측과 획득 횟수의 차이만큼 스트레스가 쌓여요. 오늘의 이벤트와 카드 효과까지 더해 '+(state.stressLimit??10)+' 이상이면 퇴사해요.';
   default:return '';
  }
 }
@@ -457,13 +458,14 @@ function roomAvatars(code){
  }
  return portraits;
 }
-function playerAvatar(player,portrait,newDeparture){
+function playerAvatar(player,portrait,newDeparture,stressLimit){
  const avatar=el('div',undefined,'player-avatar');
  const stress=player.stress;
- avatar.dataset.stress=stress>=9?'critical':stress>=6?'high':stress>=3?'tired':'calm';
+ const [tired,high,critical]=stressLimit===5?[2,3,4]:[3,6,9];
+ avatar.dataset.stress=stress>=critical?'critical':stress>=high?'high':stress>=tired?'tired':'calm';
  const image=el('img');image.src='./pm-avatars/'+portrait+'.webp';image.alt='';
  avatar.append(image,el('span',undefined,'eye-shadow'));
- if(player.out && stress>=10)avatar.append(el('strong','퇴사 판정',newDeparture?'resignation-stamp motion-stamp':'resignation-stamp'));
+ if(player.out && stress>=stressLimit)avatar.append(el('strong','퇴사 판정',newDeparture?'resignation-stamp motion-stamp':'resignation-stamp'));
  return avatar;
 }
 function render(motion={}){
@@ -497,7 +499,8 @@ function render(motion={}){
  }
  const board=panel('player-board'), people=el('div',undefined,'people');board.append(people);
  const portraits=roomAvatars(s.code);
- for(const p of s.players){const item=el('div',undefined,'person'+(p.seat===s.me?' mine':''));item.append(playerAvatar(p,portraits[p.seat],motion.departures?.has(p.seat)),el('strong',name(p.seat)+(p.seat===s.me?' (나)':'')),el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+p.stress+' / 10'));
+ const stressLimit=s.stressLimit??10;
+ for(const p of s.players){const item=el('div',undefined,'person'+(p.seat===s.me?' mine':''));item.append(playerAvatar(p,portraits[p.seat],motion.departures?.has(p.seat),stressLimit),el('strong',name(p.seat)+(p.seat===s.me?' (나)':'')),el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+p.stress+' / '+stressLimit));
  if(s.phase==='choose'||s.phase==='bid')item.append(el('small',p.out?'':p.submitted?'제출 완료':'선택 중'));
  else if(Number.isInteger(p.bid)){
   item.append(el('small',p.bid===0 && s.zeroBidRisk?'0번 도전':'비딩 '+p.bid,'bid-badge'),el('small','획득 '+p.points,'bid-tally'));
