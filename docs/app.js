@@ -294,7 +294,7 @@ function withCardNote(card,node){
  info.onclick=()=>{if(openNote?.wrap===wrap&&openNote.pinned)closeNote();else show(true)};
  wrap.append(node,info,tip);return wrap;
 }
-let noteId=0;
+let noteId=0, trickLogOpen=false;
 function scoreCard(state,player,name){
  const mine=player.seat===state.me;
  const card=el('article',undefined,'round-score'+(mine?' my-score':''));
@@ -353,19 +353,19 @@ function render(){
  const controls=el('div',undefined,'room-controls');
  controls.append(bar.lastChild,btn('방 나가기',leaveRoom));bar.append(controls);
  if(s.event)panel('event').append(eventPanel(s.event.id,s.event.title,s.event.text,s.round));
- const board=panel(), people=el('div',undefined,'people');board.append(people);
+ const board=panel('player-board'), people=el('div',undefined,'people');board.append(people);
  const portraits=roomAvatars(s.code);
  for(const p of s.players){const item=el('div',undefined,'person'+(p.seat===s.me?' mine':''));item.append(playerAvatar(p,portraits[p.seat]),el('strong',name(p.seat)+(p.seat===s.me?' (나)':'')),el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+p.stress+' / 10'));
  if(s.phase==='choose'||s.phase==='bid')item.append(el('small',p.out?'':p.submitted?'제출 완료':'선택 중'));
  else if(p.bid!==null)item.append(el('small','비딩 '+p.bid+' · 획득 '+p.points));
  const reconnect=el('div',undefined,'presence-note');reconnect.dataset.reconnectSeat=p.seat;reconnect.hidden=true;item.append(reconnect);people.append(item)}
- const me=s.players[s.me],box=panel(),heading=t=>box.append(el('h2',t));
+ const me=s.players[s.me],box=panel('round-action'),heading=t=>box.append(el('h2',t));
  if(s.phase==='lobby'){heading('출근 대기 · '+s.players.length+'/6');box.append(el('p','한 사람씩 카드를 한 장 내요. 예를 들어 회의가 먼저 나오면 회의 카드를 따라 내고, 보통 가장 높은 회의 카드가 이겨요.','rule-hint'));box.append(s.me===0?btn('게임 시작',()=>action('start'),s.players.length<3):el('p','방장이 시작하면 손패를 받습니다.'));if(s.players.length<3)box.append(el('p','최소 3명이 모이면 시작할 수 있습니다.'));return}
  if(s.revealed?.length)box.append(el('p','공개한 카드 · '+s.revealed.map(t=>name(t.seat)+' '+playedLabel(t.card)).join(' / ')));
  if(s.phase==='choose')heading(s.event.id===11?'오른쪽에 건넬 한 장':'공개할 한 장');
  if(s.phase==='play'){
   heading('트릭 '+s.trick+' / 5');
-  box.append(el('p',s.turn===s.me?'내 차례입니다. 카드를 한 장 내세요.':name(s.turn)+' 차례입니다.'));
+  box.append(el('p',s.turn===s.me?'내 차례입니다. 카드를 한 장 내세요.':name(s.turn)+' 차례입니다.',s.turn===s.me?'turn-banner my-turn':'turn-banner'));
   if(s.table.length){
    const table=el('div',undefined,'cards trick-table');
    for(const t of s.table){
@@ -387,7 +387,7 @@ function render(){
   if(s.forfeitEnd)box.append(el('p','남은 재직자가 한 명 이하라 경기가 종료됐습니다.'));
  }
  const results=(s.history||[]).map((h,i)=>(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1));
- if(results.length && s.phase==='play')box.prepend(el('p',results.at(-1),'trick-result'));
+ if(results.length && s.phase==='play')box.append(el('p',results.at(-1),'trick-result'));
  const hint=roundHint(s);if(hint && s.phase!=='bid')box.append(el('p',hint,'rule-hint'));
  if(s.hand.length && !me.out){box.append(el('h3',s.phase==='choose'&&me.submitted?'선택 완료 · 다른 직원 대기':'내 손패'));
  if(s.phase==='play'){
@@ -412,13 +412,13 @@ function render(){
    else for(let i=0;i<=(s.event.id===9?10:5);i++)box.append(btn(String(i),()=>action('bid',i)));
   }
  }
- if(s.phase==='score'||s.phase==='end')board.before(box);
+ if(['choose','play','score','end'].includes(s.phase))board.before(box);
  if(s.phase==='play' && s.turn===s.me && !me.out && s.hand.includes(61) && !(s.table.at(-1)?.card<52)){
   const reason=s.hand.length===1?'마지막 한 장이라 복사 효과 없이 낼 수 있어요.':s.table.length?'바로 앞이 특수 카드라 지금은 복사할 수 없어요.':'첫 카드로는 복사할 대상이 없어요.';
   box.append(el('p','최종_진짜최종 · '+reason,'rule-hint'));
  }
  if(results.length){
-  const log=panel();log.append(el('h3','트릭 기록'));
+  const log=el('details',undefined,'trick-log');log.open=trickLogOpen;log.ontoggle=()=>{trickLogOpen=log.open};log.append(el('summary','트릭 기록 · '+results.length+'개'));game.append(log);
   s.history.forEach((h,i)=>{
    const entry=el('p',results[i]);entry.append(el('small',h.table.map(t=>name(t.seat)+' '+playedLabel(t.card)+(t.copiedCard===undefined?'':' ('+label(t.copiedCard)+' 복사)')).join(' / '),'trick-cards'));log.append(entry);
   });

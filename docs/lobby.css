@@ -83,3 +83,26 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 [data-stress=critical] .eye-shadow { opacity:1; }
 [data-stress=critical] img { filter:saturate(.65) brightness(.94); }
 .resignation-stamp { position:absolute; left:4%; right:4%; top:51%; border:2px solid #8e251f; border-radius:4px; text-align:center; background:#fff1d9; color:#8e251f; transform:rotate(-12deg); font-size:13px; }
+#game .round-action h2 { margin-bottom:8px; }
+#game .turn-banner { margin:0 0 12px; padding:8px 12px; border-radius:8px; background:#eff2ed; font-weight:650; }
+#game .my-turn { background:#d9ecdf; color:#194c3c; border-left:4px solid #34765d; }
+#game .trick-result { margin:10px 0; padding:8px 12px; }
+.player-board .people { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr)); }
+.player-board .person { min-width:0; overflow-wrap:anywhere; }
+.player-board .person strong { line-height:1.3; }
+.player-board .person .resignation-stamp { line-height:1.45; }
+.trick-log { margin:0 0 14px; }
+@media(max-width:600px) {
+ #game .panel { padding:12px; margin-bottom:9px; border-radius:12px; }
+ #game .panel.event { padding:0; }
+ #game .event .comic-event { grid-template-columns:78px 1fr; }
+ #game .event .comic-event:not(:has(img:not([hidden]))) { grid-template-columns:1fr; }
+ #game .event .comic-caption { padding:8px 10px; }
+ #game .event .comic-caption h2 { font-size:17px; margin:1px 0 3px; }
+ #game .event .comic-caption p { margin:0; }
+ #game .bar h2 .meta { display:block; margin-top:3px; }
+ #game .room-controls button { padding:7px 9px; font-size:13px; }
+ #game .rule-hint { margin:8px 0; }
+ #game .player-board .people { grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+ #game .player-board .person { padding:7px 5px; font-size:12px; }
+}
