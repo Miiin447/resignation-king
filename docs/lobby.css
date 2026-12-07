@@ -253,3 +253,35 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 #settlement-countdown { padding:0 18px; }
 .trick-entry { position:relative; }
 .hold-stamp { position:absolute; z-index:2; top:32%; left:50%; padding:2px 9px; border:2px solid currentColor; border-radius:4px; transform:translateX(-50%) rotate(-12deg); background:#fff1d9; color:#8e251f; pointer-events:none; }
+.lobby-columns:has(> #lobby-chat) { grid-template-columns:minmax(0,1.15fr) minmax(0,.9fr) minmax(220px,1fr); }
+#lobby-chat { min-width:0; padding:16px; background:#f7f5ed; border-radius:12px; border:1px solid var(--line); }
+.lobby-columns > #lobby-chat { border-width:0 0 0 1px; border-radius:0; }
+#lobby-chat h2 { font-size:17px; margin:0 0 8px; }
+#lobby-chat-log { height:150px; overflow-y:auto; overscroll-behavior:contain; padding:0 6px; background:#ecefe7; border-radius:6px; }
+#lobby-chat-log p { margin:6px 0; font-size:13px; overflow-wrap:anywhere; }
+#lobby-chat-log strong { margin-right:7px; }
+#lobby-chat-form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px; margin-top:7px; }
+#lobby-chat-form input,#lobby-chat-form button { min-width:0; padding:7px; }
+#lobby-chat-error { margin:3px 0 0; font-size:12px; color:#983747; }
+#lobby-chat-error:empty { display:none; }
+#chat-stack { display:flex; flex-direction:column; min-height:0; min-width:0; gap:8px; }
+#chat-stack > #room-chat,#chat-stack > #lobby-chat { position:static; margin:0; }
+@media(max-width:900px){
+ .lobby-columns:has(> #lobby-chat) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .lobby-columns > #lobby-chat { grid-column:1/-1; border-width:1px 0 0; }
+}
+@media(max-width:680px){
+ .lobby-columns:has(> #lobby-chat) { grid-template-columns:1fr; }
+}
+@media(max-width:760px){
+ #chat-stack { position:sticky; bottom:0; z-index:8; gap:4px; margin-top:6px; }
+ #chat-stack > #lobby-chat,#chat-stack > #room-chat { padding:6px 8px; }
+ #chat-stack h2 { font-size:14px; margin-bottom:4px; }
+ #chat-stack #chat-log,#chat-stack #lobby-chat-log { height:46px; }
+ #room-layout .hand-jump { bottom:248px; }
+}
+@media(min-width:1200px) and (min-height:740px){
+ #chat-stack { grid-area:1 / 2; }
+ #chat-stack > aside { display:flex; flex-direction:column; flex:1; min-height:0; }
+ #chat-stack #chat-log,#chat-stack #lobby-chat-log { flex:1; min-height:32px; height:auto; }
+}

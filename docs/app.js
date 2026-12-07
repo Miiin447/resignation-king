@@ -118,19 +118,60 @@ function startHeartbeat(){
  const headers={'Content-Type':'application/json',...(client?{apikey:publishableKey,'x-office-session':token}:{Authorization:'Bearer '+token})};
  heartbeat.postMessage({code:s.code,endpoint,headers});
 }
-let lastChatId=0;
-function renderChat(messages){
- const panel=$('room-chat'),log=$('chat-log');
- panel.hidden=false;
+const chatCursors=new Map();
+function appendMessages(log,messages){
+ const last=chatCursors.get(log)??0;
+ if(!messages.length||messages.at(-1).id<=last)return;
  const pinned=log.scrollHeight-log.scrollTop-log.clientHeight<28;
- if(!messages.length || messages.at(-1).id===lastChatId)return;
- if(!lastChatId)log.replaceChildren();
- for(const message of messages.filter(message=>message.id>lastChatId)){
-  const line=el('p');line.append(el('strong',message.name+(message.spectator?' · 입사 예정자':'')),el('span',message.text));log.append(line);
+ if(!last)log.replaceChildren();
+ for(const message of messages.filter(message=>message.id>last)){
+  const line=el('p');
+  line.append(el('strong',message.name+(message.spectator?' · 입사 예정자':'')),el('span',message.text));
+  log.append(line);
  }
  while(log.children.length>40)log.firstElementChild.remove();
- lastChatId=messages.at(-1).id;
+ chatCursors.set(log,messages.at(-1).id);
  if(pinned)log.scrollTop=log.scrollHeight;
+}
+let readingLobbyChat=false;
+async function refreshLobbyChat(){
+ if(previewOnly||readingLobbyChat||document.hidden)return;
+ readingLobbyChat=true;
+ try{
+  await ready;
+  const {messages}=await request({type:'lobby-chat-read'});
+  const log=$('lobby-chat-log');
+  if(!messages.length&&!chatCursors.has(log))log.firstElementChild.textContent='아직 메시지가 없어요.';
+  appendMessages(log,messages);
+ }catch(error){
+  const log=$('lobby-chat-log');
+  if(!chatCursors.has(log))log.firstElementChild.textContent=error.message;
+ }finally{readingLobbyChat=false;}
+}
+$('lobby-chat-form').onsubmit=async event=>{
+ event.preventDefault();
+ const input=$('lobby-chat-input'),button=event.currentTarget.querySelector('button');
+ const alert=$('lobby-chat-error'),name=$('nick').value.trim(),text=input.value.trim();
+ if(!text||button.disabled)return;
+ if(!name){alert.textContent='먼저 게임 별명을 입력하세요.';$('nick').focus();return;}
+ button.disabled=true;alert.textContent='';
+ try{
+  await ready;
+  const {messages}=await request({type:'lobby-chat-send',name,value:text});
+  appendMessages($('lobby-chat-log'),messages);
+  localStorage.setItem(key+'-name',name);
+  if(input.value.trim()===text)input.value='';
+ }catch(error){alert.textContent=error.message}
+ finally{button.disabled=false}
+};
+function renderChat(messages){
+ const stack=$('chat-stack');
+ if(stack.hidden){
+  stack.append($('lobby-chat'));
+  stack.hidden=false;
+  $('room-chat').hidden=false;
+ }
+ appendMessages($('chat-log'),messages);
 }
 $('chat-form').onsubmit=async event=>{
  event.preventDefault();
@@ -679,7 +720,9 @@ $('reload-rooms').onclick=listRooms;
 const saved=localStorage.getItem(key+'-room');
 if(!previewOnly&&saved&&(!invite||invite===saved))run(async()=>{await ready;accept(await request({type:'pulse',code:saved}))});
 listRooms();
+refreshLobbyChat();
 setInterval(listRooms,4000);
+setInterval(refreshLobbyChat,4000);
 setInterval(()=>{updateCountdown();updateReturnCountdown()},500);
 window.addEventListener('online',()=>heartbeat?.postMessage('pulse'));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)heartbeat?.postMessage('pulse')});
