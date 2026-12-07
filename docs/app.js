@@ -146,7 +146,8 @@ $('chat-form').onsubmit=async event=>{
  finally{button.disabled=false}
 };
 let trickRevealUntil=0;
-const trickRevealMs=1300;
+const trickRevealMs=2850;
+let trickRevealTimer;
 function accept(next){
  if(s&&s.code===next.code&&s.version>next.version)return;
  if(next.timedOut){
@@ -402,6 +403,10 @@ function playerAvatar(player,portrait){
 function render(){
  closeNote();noteId=0;
  handObserver?.disconnect();
+ clearTimeout(trickRevealTimer);
+ const revealRemaining=trickRevealUntil-performance.now();
+ const revealing=revealRemaining>0;
+ if(revealing)trickRevealTimer=setTimeout(render,Math.ceil(revealRemaining));
  if(!['score','end'].includes(s.phase) && $('settlement').open)$('settlement').close();
  if(!['score','end'].includes(s.phase))settlementKey=undefined;
  game.dataset.stage=s.phase==='lobby'?'lobby':'match';
@@ -439,7 +444,7 @@ function render(){
  if(s.phase==='choose')heading(s.event.id===11?'오른쪽에 건넬 한 장':'공개할 한 장');
  if(s.phase==='play'){
   heading('트릭 '+s.trick+' / 5');
-  box.append(el('p',s.turn===s.me?'내 차례입니다. 카드를 한 장 내세요.':name(s.turn)+' 차례입니다.',s.turn===s.me?'turn-banner my-turn':'turn-banner'));
+  box.append(el('p',revealing?'트릭 결과를 확인하는 중이에요.':s.turn===s.me?'내 차례입니다. 카드를 한 장 내세요.':name(s.turn)+' 차례입니다.',s.turn===s.me?'turn-banner my-turn':'turn-banner'));
   if(s.trick===1 && !s.table.length){
    const reveal=el('div',undefined,'bid-reveal');
    reveal.append(el('strong','비딩 공개'));
@@ -449,7 +454,7 @@ function render(){
    }
    box.append(reveal);
   }
-  if(s.table.length){
+  if(s.table.length && !revealing){
    const table=el('div',undefined,'cards trick-table');
    for(const t of s.table){
     const played=el('div',undefined,'trick-entry'), card=el('span');
@@ -473,22 +478,23 @@ function render(){
  }
  const results=(s.history||[]).map((h,i)=>(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1));
  if(results.length && (s.phase==='play' || (!s.forfeitEnd && ['score','end'].includes(s.phase)))){
-  const revealRemaining=trickRevealUntil-performance.now();
-  if(!s.table.length && revealRemaining>0){
+  if(revealing){
    const last=s.history.at(-1);
    const result=el('section',undefined,'last-trick');
    result.append(el('h3','직전 트릭'));
    const cards=el('div',undefined,'cards trick-table');
-   for(const entry of last.table){
+   for(const [index,entry] of last.table.entries()){
     const winner=entry.seat===last.winner;
     const item=el('div',undefined,'trick-entry'+(winner?' winning-card':''));
+    item.style.setProperty('--sweep-delay',(1450+index*100-(trickRevealMs-revealRemaining))+'ms');
+    item.style.setProperty('--pop-delay',(revealRemaining-trickRevealMs)+'ms');
     const card=el('span');card.setAttribute('role','img');cardFace(card,entry.card);
     item.append(card,el('small',s.players[entry.seat].name+(winner?' · 승리':''),'played-by'));
     cards.append(item);
    }
    result.append(cards);
    box.append(result,el('p',results.at(-1),'trick-result'));
-   setTimeout(()=>result.remove(),revealRemaining);
+
   }else box.append(el('p',results.at(-1),'trick-result'));
  }
  const hint=roundHint(s);if(hint && s.phase!=='bid')box.append(el('p',hint,'rule-hint'));
@@ -501,11 +507,11 @@ function render(){
   if(s.event.id===9)progress.append(el('small','회의로 이기면 2번으로 계산해요.'));
   box.append(progress);
  }
- const row=el('div',undefined,s.phase==='bid'?'cards bid-hand':'cards');for(const c of s.hand){const allowed=s.phase==='choose'?!me.submitted:s.legal.includes(c);
+ const row=el('div',undefined,s.phase==='bid'?'cards bid-hand':'cards');for(const c of s.hand){const allowed=s.phase==='choose'?!me.submitted:!revealing&&s.legal.includes(c);
  const b=btn('',()=>action(s.phase==='choose'?'choose':'play',c),!allowed);
  cardFace(b,c);
  row.append(withCardNote(c,b))}box.append(row);
- if(s.phase==='play' && s.turn===s.me && s.legal.length){
+ if(s.phase==='play' && !revealing && s.turn===s.me && s.legal.length){
   const jump=btn('내 차례 · 손패로 이동',()=>{
    row.querySelector('button.playing-card:enabled')?.focus({preventScroll:true});
    row.scrollIntoView({block:'center'});

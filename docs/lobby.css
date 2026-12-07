@@ -189,8 +189,9 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 @media(min-width:761px) and (max-width:1199px), (min-width:761px) and (max-height:739px){
  #room-layout:has(#room-chat:not([hidden])) .game-guide { grid-column:1/-1; }
 }
-.last-trick .trick-table { animation:sweep-trick 1.3s ease-in both; }
-.last-trick .winning-card .playing-card { outline:3px solid #3b8768; animation:winning-pop .46s ease-out both; }
+.last-trick .trick-entry { animation:sweep-trick .72s cubic-bezier(.36,0,.72,1) var(--sweep-delay) both; }
+.last-trick .winning-card .playing-card { outline:3px solid #3b8768; animation:winning-pop .68s ease-out var(--pop-delay) both; }
+.last-trick { overflow:hidden; }
 #game .trick-result { border-left:3px solid #527f6b; background:#eef4ee; border-radius:4px; }
 @keyframes winning-pop {
  0% { transform:translateY(0) scale(1); }
@@ -198,11 +199,12 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
  100% { transform:translateY(0) scale(1); }
 }
 @keyframes sweep-trick {
- 0%,73% { opacity:1; transform:translateY(0); }
- 100% { opacity:0; transform:translateY(-10px); }
+ 0% { opacity:1; transform:translate(0,0) rotate(0); }
+ 55% { opacity:.85; transform:translate(14px,-12px) rotate(5deg); }
+ 100% { opacity:0; transform:translate(54px,-24px) rotate(12deg); }
 }
 @media(prefers-reduced-motion:reduce){
- .last-trick .trick-table,.last-trick .winning-card .playing-card { animation:none; }
+ .last-trick .trick-entry,.last-trick .winning-card .playing-card { animation:none; }
 }
 #settlement { width:min(520px,calc(100vw - 24px)); max-height:86dvh; padding:0; border:1px solid #8fa99b; border-radius:16px; background:#fffdf7; color:#263b32; box-shadow:0 18px 72px #17272155; }
 #settlement::backdrop { background:#18251fb0; }
