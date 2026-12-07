@@ -366,7 +366,16 @@ function render(){
  const results=(s.history||[]).map((h,i)=>(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1));
  if(results.length && s.phase==='play')box.prepend(el('p',results.at(-1),'trick-result'));
  const hint=roundHint(s);if(hint && s.phase!=='bid')box.append(el('p',hint,'rule-hint'));
- if(s.hand.length && !me.out){box.append(el('h3',s.phase==='choose'&&me.submitted?'선택 완료 · 다른 직원 대기':'내 손패'));const row=el('div',undefined,s.phase==='bid'?'cards bid-hand':'cards');for(const c of s.hand){const allowed=s.phase==='choose'?!me.submitted:s.legal.includes(c);
+ if(s.hand.length && !me.out){box.append(el('h3',s.phase==='choose'&&me.submitted?'선택 완료 · 다른 직원 대기':'내 손패'));
+ if(s.phase==='play'){
+  const progress=el('div',undefined,'hand-progress');
+  const gap=me.bid-me.points;
+  const status=gap>0?gap+'번 부족':gap===0?'현재 예측과 일치':(-gap)+'번 초과';
+  progress.append(el('strong','내 예측 '+me.bid+'번 · 현재 획득 '+me.points+'번'),el('span',status));
+  if(s.event.id===9)progress.append(el('small','회의로 이기면 2번으로 계산해요.'));
+  box.append(progress);
+ }
+ const row=el('div',undefined,s.phase==='bid'?'cards bid-hand':'cards');for(const c of s.hand){const allowed=s.phase==='choose'?!me.submitted:s.legal.includes(c);
  const b=btn('',()=>action(s.phase==='choose'?'choose':'play',c),!allowed);
  cardFace(b,c);
  row.append(withCardNote(c,b))}box.append(row)}
