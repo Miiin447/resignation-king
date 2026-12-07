@@ -295,6 +295,7 @@ function withCardNote(card,node){
  wrap.append(node,info,tip);return wrap;
 }
 let noteId=0, trickLogOpen=false;
+let handObserver, bidDraft;
 function scoreCard(state,player,name){
  const mine=player.seat===state.me;
  const card=el('article',undefined,'round-score'+(mine?' my-score':''));
@@ -343,6 +344,7 @@ function playerAvatar(player,portrait){
 }
 function render(){
  closeNote();noteId=0;
+ handObserver?.disconnect();
  game.replaceChildren();const panel=(cls='')=>{const box=el('section',undefined,'panel '+cls);game.append(box);return box};
  const name=i=>s.players[i].name+' · '+(i+1)+'번';
  const owner=s.players.find(p=>!p.left)??s.players[0];
@@ -357,7 +359,9 @@ function render(){
  const portraits=roomAvatars(s.code);
  for(const p of s.players){const item=el('div',undefined,'person'+(p.seat===s.me?' mine':''));item.append(playerAvatar(p,portraits[p.seat]),el('strong',name(p.seat)+(p.seat===s.me?' (나)':'')),el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+p.stress+' / 10'));
  if(s.phase==='choose'||s.phase==='bid')item.append(el('small',p.out?'':p.submitted?'제출 완료':'선택 중'));
- else if(p.bid!==null)item.append(el('small','비딩 '+p.bid+' · 획득 '+p.points));
+ else if(Number.isInteger(p.bid)){
+  item.append(el('small',p.bid===0 && s.zeroBidRisk?'0번 도전':'비딩 '+p.bid,'bid-badge'),el('small','획득 '+p.points,'bid-tally'));
+ }
  const reconnect=el('div',undefined,'presence-note');reconnect.dataset.reconnectSeat=p.seat;reconnect.hidden=true;item.append(reconnect);people.append(item)}
  const me=s.players[s.me],box=panel('round-action'),heading=t=>box.append(el('h2',t));
  if(s.phase==='lobby'){heading('출근 대기 · '+s.players.length+'/6');box.append(el('p','한 사람씩 카드를 한 장 내요. 예를 들어 회의가 먼저 나오면 회의 카드를 따라 내고, 보통 가장 높은 회의 카드가 이겨요.','rule-hint'));box.append(s.me===0?btn('게임 시작',()=>action('start'),s.players.length<3):el('p','방장이 시작하면 손패를 받습니다.'));if(s.players.length<3)box.append(el('p','최소 3명이 모이면 시작할 수 있습니다.'));return}
@@ -366,6 +370,15 @@ function render(){
  if(s.phase==='play'){
   heading('트릭 '+s.trick+' / 5');
   box.append(el('p',s.turn===s.me?'내 차례입니다. 카드를 한 장 내세요.':name(s.turn)+' 차례입니다.',s.turn===s.me?'turn-banner my-turn':'turn-banner'));
+  if(s.trick===1 && !s.table.length){
+   const reveal=el('div',undefined,'bid-reveal');
+   reveal.append(el('strong','비딩 공개'));
+   for(const player of s.players.filter(p=>!p.left && !p.out && Number.isInteger(p.bid))){
+    const value=player.bid===0 && s.zeroBidRisk?'0번 도전':player.bid+'번';
+    reveal.append(el('span',player.name+' · '+value,player.bid===0 && s.zeroBidRisk?'zero-bid':''));
+   }
+   box.append(reveal);
+  }
   if(s.table.length){
    const table=el('div',undefined,'cards trick-table');
    for(const t of s.table){
@@ -387,7 +400,23 @@ function render(){
   if(s.forfeitEnd)box.append(el('p','남은 재직자가 한 명 이하라 경기가 종료됐습니다.'));
  }
  const results=(s.history||[]).map((h,i)=>(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1));
- if(results.length && s.phase==='play')box.append(el('p',results.at(-1),'trick-result'));
+ if(results.length && (s.phase==='play' || (!s.forfeitEnd && ['score','end'].includes(s.phase)))){
+  if(!s.table.length){
+   const last=s.history.at(-1);
+   const result=el('section',undefined,'last-trick');
+   result.append(el('h3','직전 트릭'));
+   const cards=el('div',undefined,'cards trick-table');
+   for(const entry of last.table){
+    const winner=entry.seat===last.winner;
+    const item=el('div',undefined,'trick-entry'+(winner?' winning-card':''));
+    const card=el('span');card.setAttribute('role','img');cardFace(card,entry.card);
+    item.append(card,el('small',s.players[entry.seat].name+(winner?' · 승리':''),'played-by'));
+    cards.append(item);
+   }
+   result.append(cards,el('p',results.at(-1),'trick-result'));
+   box.append(result);
+  }else box.append(el('p',results.at(-1),'trick-result'));
+ }
  const hint=roundHint(s);if(hint && s.phase!=='bid')box.append(el('p',hint,'rule-hint'));
  if(s.hand.length && !me.out){box.append(el('h3',s.phase==='choose'&&me.submitted?'선택 완료 · 다른 직원 대기':'내 손패'));
  if(s.phase==='play'){
@@ -401,7 +430,17 @@ function render(){
  const row=el('div',undefined,s.phase==='bid'?'cards bid-hand':'cards');for(const c of s.hand){const allowed=s.phase==='choose'?!me.submitted:s.legal.includes(c);
  const b=btn('',()=>action(s.phase==='choose'?'choose':'play',c),!allowed);
  cardFace(b,c);
- row.append(withCardNote(c,b))}box.append(row)}
+ row.append(withCardNote(c,b))}box.append(row);
+ if(s.phase==='play' && s.turn===s.me && s.legal.length){
+  const jump=btn('내 차례 · 손패로 이동',()=>{
+   row.querySelector('button.playing-card:enabled')?.focus({preventScroll:true});
+   row.scrollIntoView({block:'center'});
+  });
+  jump.className='hand-jump';jump.hidden=true;box.append(jump);
+  handObserver=new IntersectionObserver(([entry])=>{jump.hidden=entry.intersectionRatio>=0.5},{threshold:[0,.5]});
+  handObserver.observe(row);
+ }
+ }
  if(s.phase==='bid'){
   board.before(box);
   heading('이번에 몇 번 이길까요?');
@@ -409,7 +448,22 @@ function render(){
   if(!me.out){
    if(s.zeroBidRisk && !me.submitted)box.append(el('p','0번 도전 · 한 번도 안 이기면 스트레스 1 회복. 실패하면 오차 벌점에 +1.','rule-hint'));
    if(me.submitted)box.append(el('p','내 예측 '+s.myBid+' · 다른 직원의 제출을 기다립니다.'));
-   else for(let i=0;i<=(s.event.id===9?10:5);i++)box.append(btn(String(i),()=>action('bid',i)));
+   else{
+    const draftKey=s.code+':'+s.round;
+    if(bidDraft?.key!==draftKey)bidDraft={key:draftKey,value:null};
+    const choices=el('div',undefined,'bid-choices');
+    const confirm=btn('',()=>action('bid',bidDraft.value));
+    confirm.className='confirm-bid';
+    function updateChoice(){
+     const value=bidDraft.value;
+     for(const [i,option] of [...choices.children].entries())option.setAttribute('aria-pressed',String(i===value));
+     confirm.disabled=value===null;
+     confirm.textContent=value===null?'예측 횟수를 고르세요':value+'번으로 제출';
+    }
+    for(let i=0;i<=(s.event.id===9?10:5);i++)choices.append(btn(String(i),()=>{bidDraft.value=i;updateChoice()}));
+    updateChoice();
+    box.append(choices,confirm);
+   }
   }
  }
  if(['choose','play','score','end'].includes(s.phase))board.before(box);

@@ -106,3 +106,16 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
  #game .player-board .people { grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
  #game .player-board .person { padding:7px 5px; font-size:12px; }
 }
+.bid-badge { display:inline-block; padding:2px 6px; border-radius:5px; background:#dcece1; font-weight:700; }
+.bid-tally { display:block; }
+.bid-reveal { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin:0 0 12px; }
+.bid-reveal span { padding:4px 7px; border-radius:5px; background:#eef2ec; font-size:13px; }
+.bid-reveal .zero-bid { background:#f5e3bf; color:#6a441b; }
+.bid-choices { display:flex; flex-wrap:wrap; gap:5px; }
+.bid-choices button { min-width:40px; }
+.bid-choices button[aria-pressed=true], .round-action .confirm-bid:enabled { color:white; background:#215e49; }
+.round-action .confirm-bid { margin-top:10px; }
+.last-trick { padding:10px; border-radius:9px; background:#f3f6f1; }
+.last-trick h3 { font-size:15px; margin:0 0 8px; }
+.last-trick .winning-card .playing-card { outline:2px solid #24694e; outline-offset:2px; }
+.hand-jump { position:fixed; right:max(12px,env(safe-area-inset-right)); bottom:max(12px,env(safe-area-inset-bottom)); z-index:8; background:#215e49; color:#fff; box-shadow:0 3px 12px #162e3955; }
