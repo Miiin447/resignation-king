@@ -1,5 +1,5 @@
 import {url as hostedUrl,publishableKey} from './config.js';
-import {specialArt} from './scene.js';
+import {specialArt,suitArt,workArt} from './scene.js';
 import {unlockSound,soundEnabled,setSound,playSound,soundForUpdate} from './sound.js';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
@@ -29,7 +29,6 @@ const workCards = [
  ['블로그','제목·본문 퇴고'], ['포토샵','이미지 합성'], ['영상 편집','색 보정'],
  ['영상 편집','최종본 편집']
 ];
-const workStyles={'캔바':'layout','블로그':'copy','포토샵':'layers','영상 편집':'video'};
 const isWork=card=>card>=13 && card<26;
 const playedLabel=card=>isWork(card)?label(card)+' · '+workCards[card-13].join(' / '):label(card);
 function el(tag,txt,cls){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e}
@@ -51,16 +50,15 @@ function cardFace(node,card){
   corner.setAttribute('aria-hidden','true');
   corner.append(el('strong',rank),el('small',icon));
  }
- const center=el('span',undefined,'card-center');
+ const center=el('span',undefined,'card-center'), illustration=el('img',undefined,'suit-art');
+ illustration.alt='';illustration.decoding='async';
  if(isWork(card)){
   const [tool,task]=workCards[card-13];
-  const illustration=el('span',undefined,'work-illustration work-'+workStyles[tool]);
-  illustration.setAttribute('aria-hidden','true');
+  illustration.src=workArt[tool];
   center.append(illustration,el('small',tool),el('strong',task,'card-name'));
  }else{
-  const mark=el('span',icon,'suit-mark');
-  mark.setAttribute('aria-hidden','true');
-  center.append(mark,el('strong',symbols[family],'card-name'));
+  illustration.src=suitArt[family];
+  center.append(illustration,el('strong',symbols[family],'card-name'));
  }
  node.replaceChildren(front,center,reverse);
 }
@@ -173,7 +171,7 @@ const specialNotes = [
  ['찾으시는 분은 오늘 연차입니다.','일반 카드에 집니다.'],
  ['잠깐, 제 자리로 와 보세요.','모든 일반 카드를 이깁니다. 같은 트릭에 업무 지시 캡처가 나오면 캡처가 이깁니다.'],
  ['어제 이렇게 말씀하셨는데요.','같은 트릭에 대표 직통 호출이 있으면 호출을 이깁니다. 호출이 없으면 일반 카드에 집니다.'],
- ['2층 계단을 내려와 18:00에 낡은 유리문을 나섭니다.','일반 카드에 집니다. 내면 라운드 정산 때 스트레스가 1 줄어듭니다.']
+ ['2층 계단 끝에서 지하로 내려가는 쪽을 지나, 낡은 유리문을 나섭니다.','일반 카드에 집니다. 내면 라운드 정산 때 스트레스가 1 줄어듭니다.']
 ];
 const eventImages=new Map();
 async function loadEventArt(id,image){
