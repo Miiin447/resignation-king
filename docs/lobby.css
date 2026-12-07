@@ -252,3 +252,5 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 #settlement-error:empty { display:none; }
 .return-countdown { font-size:14px; color:#53635b; }
 #settlement-countdown { padding:0 18px; }
+.trick-entry { position:relative; }
+.hold-stamp { position:absolute; z-index:2; top:32%; left:50%; padding:2px 9px; border:2px solid currentColor; border-radius:4px; transform:translateX(-50%) rotate(-12deg); background:#fff1d9; color:#8e251f; pointer-events:none; }

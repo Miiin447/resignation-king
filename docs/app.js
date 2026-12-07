@@ -1,6 +1,6 @@
 import {events} from './catalog-events.js';
 import {url as hostedUrl,publishableKey} from './config.js';
-import {cardArt} from './scene.js?v=special6';
+import {cardArt} from './scene.js?v=special9';
 import {unlockSound,soundEnabled,setSound,playSound,soundForUpdate} from './sound.js?v=trickbeat1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
@@ -18,7 +18,7 @@ soundButton.onclick=()=>{
 };
 document.addEventListener('pointerdown',unlockSound);
 document.addEventListener('keydown',unlockSound);
-const symbols=['AI','수작업','간식','회의'], special=['연차','대표 직통 호출','업무 지시 캡처','기적의 칼퇴근','저한테 말씀 안 하셨는데요?','최종_진짜최종'];
+const symbols=['AI','수작업','간식','회의'], special=['연차','대표 직통 호출','업무 지시 캡처','기적의 칼퇴근','저한테 말씀 안 하셨는데요?','최종_진짜최종','그 건은 보류할게요','저희 회사가 하겠습니다','팀즈 좀 봐주세요'];
 const face=c=>c<52?symbols[Math.floor(c/13)]:special[faceIndexFor(c)-52];
 const label=c=>face(c)+(c<52?' '+(c%13+1):'');
 const workCards = [
@@ -215,7 +215,10 @@ const specialNotes = [
  ['어제 이렇게 말씀하셨는데요.','같은 트릭에 대표 직통 호출이 있으면 호출을 이깁니다. 호출이 없으면 일반 카드에 집니다.'],
  ['파란 계단을 내려와 유리문을 엽니다.','일반 카드에 집니다. 내면 라운드 정산 때 스트레스가 1 줄어듭니다.'],
  ['제가요?','일반 카드에 집니다. 이 트릭에서 지면 라운드 정산 때 스트레스를 1 회복해요.'],
- ['제발 이번이 진짜 최종이길…','바로 앞 일반 카드의 수트와 숫자를 복사해요. 원본과 공동 1위면 이 카드가 이겨요. 복사할 수 없으면 낼 수 없지만, 마지막 한 장이면 효과 없이 냅니다.']
+ ['제발 이번이 진짜 최종이길…','바로 앞 일반 카드의 수트와 숫자를 복사해요. 원본과 공동 1위면 이 카드가 이겨요. 복사할 수 없으면 낼 수 없지만, 마지막 한 장이면 효과 없이 냅니다.'],
+ ['잠깐, 그 건은 보류할게요.','이미 나온 가장 강한 일반 카드 한 장을 승리 후보에서 제외해요. 선도 수트는 유지돼요. 앞에 일반 카드가 없으면 효과 없이 내는 패배형 카드예요.'],
+ ['네, 저희 회사가 하겠습니다.','이번 트릭의 선도 수트 14가 돼요. 먼저 내면 뒤에 처음 나온 일반 카드의 수트를 따르고, 끝까지 일반 카드가 없으면 패배형이에요. 낮은 숫자가 이기는 규칙도 적용돼요.'],
+ ['제발 읽기만이라도…','패배형 카드예요. 이 트릭에서 지면 스트레스 2 회복, 이기면 스트레스 +1이에요.']
 ];
 const eventImages=new Map();
 async function loadEventArt(id,image){
@@ -249,11 +252,29 @@ function trumpSuit(event,trick){
  return event<4?event:event===22?2:event===8?(trick<=3?0:1):-1;
 }
 function lowWins(event,suit){return event===6||(event===17&&suit===2)}
+function playedEffect(entry,table){
+ if(entry.copiedCard!==undefined)return ' · '+label(entry.copiedCard)+' 복사';
+ if(entry.card===63){
+  const lead=table.find(play=>play.card<52);
+  return lead?' · '+symbols[Math.floor(lead.card/13)]+' 14':'';
+ }
+ return '';
+}
 function trickReason(result,event,trick){
+ const held=result.table.find(entry=>entry.holds!==undefined);
+ const reason=baseTrickReason(result,event,trick);
+ if(!held)return reason;
+ const target=result.table.find(entry=>entry.seat===held.holds);
+ return label(target.card)+'에 보류 도장이 찍혔어요. '+reason;
+}
+function baseTrickReason(result,event,trick){
+ const heldSeats=new Set(result.table.filter(entry=>entry.holds!==undefined).map(entry=>entry.holds));
+ const lead=result.table.find(entry=>entry.card<52)?.card;
  const winner=result.table.find(t=>t.seat===result.winner);
  if(winner.copiedCard!==undefined)return '최종_진짜최종이 '+label(winner.copiedCard)+'를 복사해 원본과 동률로 앞섰어요.';
  const card=winner.card;
- const others=result.table.filter(t=>t.seat!==result.winner).map(t=>t.copiedCard??t.card);
+ const others=result.table.filter(t=>t.seat!==result.winner&&!heldSeats.has(t.seat)).map(t=>t.copiedCard??t.card);
+ if(winner.card===63 && lead!==undefined)return '저희 회사가 하겠습니다가 '+symbols[Math.floor(lead/13)]+' 14가 되어 이겼어요.';
  const isCall=c=>c===55||c===56;
  const isCapture=c=>c===57||c===58;
  if(card>=52){
@@ -352,6 +373,11 @@ function scoreCard(state,player,name){
  let cardDelta=0;
  for(const trick of state.history){
   const play=trick.table.find(t=>t.seat===player.seat);
+  if(play?.card===64){
+   const change=trick.winner===player.seat?1:-2;
+   effects.push('〈'+face(play.card)+'〉 '+(change>0?'+1':'−2'));
+   cardDelta+=change;
+  }
   if(play && (play.card===59 || (play.card===60 && trick.winner!==player.seat))){
    effects.push('〈'+face(play.card)+'〉 −1');
    cardDelta--;
@@ -509,7 +535,8 @@ function render(motion={}){
    for(const [index,t] of s.table.entries()){
     const played=el('div',undefined,motion.placed&&index===s.table.length-1?'trick-entry motion-played':'trick-entry'), card=el('span');
     card.setAttribute('role','img');cardFace(card,t.card);
-    played.append(withCardNote(t.card,card),el('small',name(t.seat)+(t.copiedCard===undefined?'':' · '+label(t.copiedCard)+' 복사'),'played-by'));
+    if(s.table.some(entry=>entry.holds===t.seat))played.append(el('strong','보류','hold-stamp'));
+    played.append(withCardNote(t.card,card),el('small',name(t.seat)+playedEffect(t,s.table),'played-by'));
     table.append(played);
    }
    box.append(table);
@@ -540,7 +567,8 @@ function render(motion={}){
     item.style.setProperty('--sweep-delay',(1450+index*100-(trickRevealMs-revealRemaining))+'ms');
     item.style.setProperty('--pop-delay',(revealRemaining-trickRevealMs)+'ms');
     const card=el('span');card.setAttribute('role','img');cardFace(card,entry.card);
-    item.append(card,el('small',s.players[entry.seat].name+(winner?' · 승리':''),'played-by'));
+    if(last.table.some(play=>play.holds===entry.seat))item.append(el('strong','보류','hold-stamp'));
+    item.append(card,el('small',s.players[entry.seat].name+playedEffect(entry,last.table)+(winner?' · 승리':''),'played-by'));
     cards.append(item);
    }
    result.append(cards);
