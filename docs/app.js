@@ -18,7 +18,8 @@ soundButton.onclick=()=>{
 document.addEventListener('pointerdown',unlockSound);
 document.addEventListener('keydown',unlockSound);
 const symbols=['AI','수작업','간식','회의'], special=['연차','대표 직통 호출','업무 지시 캡처','기적의 칼퇴근'];
-const colors=['#7b64a2','#46878b','#cb8054','#778c51','#aa5372'];
+const suitIcons=['✦','▰','◆','●'];
+const suitColors=['#65558f','#246b68','#99491e','#50662b','#76536c'];
 const face=c=>c<52?symbols[Math.floor(c/13)]:special[c<55?0:c<57?1:c<59?2:3];
 const label=c=>face(c)+(c<52?' '+(c%13+1):'');
 const workCards = [
@@ -32,19 +33,36 @@ const workStyles={'캔바':'layout','블로그':'copy','포토샵':'layers','영
 const isWork=card=>card>=13 && card<26;
 const playedLabel=card=>isWork(card)?label(card)+' · '+workCards[card-13].join(' / '):label(card);
 function el(tag,txt,cls){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e}
-function workFace(node,card){
- const [tool,task]=workCards[card-13];
- node.classList.add('work-face','work-'+workStyles[tool]);
- const top=el('span',undefined,'work-top');
- top.append(el('small','수작업'),el('strong',String(card-12)));
- const illustration=el('span',undefined,'work-illustration');
- illustration.setAttribute('aria-hidden','true');
- node.replaceChildren(top,illustration,el('small',tool),el('strong',task));
-}
-function specialFace(node,index){
- node.classList.add('special-face');
- const image=el('img');image.alt='';image.src=specialArt[index];image.decoding='async';
- node.replaceChildren(el('small','특수 카드'),image,el('strong',special[index]));
+function cardFace(node,card){
+ const family=card<52?Math.floor(card/13):4;
+ node.classList.add('card','playing-card');
+ node.style.setProperty('--suit-color',suitColors[family]);
+ node.setAttribute('aria-label',playedLabel(card));
+ if(family===4){
+  const index=card<55?0:card<57?1:card<59?2:3;
+  node.classList.add('special-face');
+  const image=el('img');image.alt='';image.src=specialArt[index];image.decoding='async';
+  node.replaceChildren(el('small','특수 카드'),image,el('strong',special[index],'card-name'));
+  return;
+ }
+ const rank=String(card%13+1), icon=suitIcons[family];
+ const front=el('span',undefined,'card-corner'), reverse=el('span',undefined,'card-corner card-corner-flipped');
+ for(const corner of [front,reverse]){
+  corner.setAttribute('aria-hidden','true');
+  corner.append(el('strong',rank),el('small',icon));
+ }
+ const center=el('span',undefined,'card-center');
+ if(isWork(card)){
+  const [tool,task]=workCards[card-13];
+  const illustration=el('span',undefined,'work-illustration work-'+workStyles[tool]);
+  illustration.setAttribute('aria-hidden','true');
+  center.append(illustration,el('small',tool),el('strong',task,'card-name'));
+ }else{
+  const mark=el('span',icon,'suit-mark');
+  mark.setAttribute('aria-hidden','true');
+  center.append(mark,el('strong',symbols[family],'card-name'));
+ }
+ node.replaceChildren(front,center,reverse);
 }
 function btn(txt,action,disabled=false){const b=el('button',txt);b.disabled=disabled;b.onclick=()=>run(action);return b}
 let client,token,s,channel,busy=false,polling=false;
@@ -155,7 +173,7 @@ const specialNotes = [
  ['찾으시는 분은 오늘 연차입니다.','일반 카드에 집니다.'],
  ['잠깐, 제 자리로 와 보세요.','모든 일반 카드를 이깁니다. 같은 트릭에 업무 지시 캡처가 나오면 캡처가 이깁니다.'],
  ['어제 이렇게 말씀하셨는데요.','같은 트릭에 대표 직통 호출이 있으면 호출을 이깁니다. 호출이 없으면 일반 카드에 집니다.'],
- ['메신저가 울리기 전에 2층 계단만 내려가면 퇴근.','일반 카드에 집니다. 내면 라운드 정산 때 스트레스가 1 줄어듭니다.']
+ ['2층 계단을 내려와 18:00에 낡은 유리문을 나섭니다.','일반 카드에 집니다. 내면 라운드 정산 때 스트레스가 1 줄어듭니다.']
 ];
 const eventImages=new Map();
 async function loadEventArt(id,image){
@@ -255,10 +273,7 @@ function withCardNote(card,node){
  if(card<52)return node;
  const index=card<55?0:card<57?1:card<59?2:3;
  const [flavor,effect]=specialNotes[index], event=s.event.id;
- if(node.classList.contains('card'))specialFace(node,index);
- else if(node.classList.contains('played')){
-  const thumb=el('img',undefined,'played-special');thumb.src=specialArt[index];thumb.alt='';node.prepend(thumb);
- }
+
  const wrap=el('span',undefined,'special-card'), info=el('button','ⓘ','note-button');
  info.type='button';info.setAttribute('aria-label',face(card)+' 설명');info.setAttribute('aria-expanded','false');
  const tip=el('span',undefined,'card-note');tip.hidden=true;
@@ -303,7 +318,20 @@ function render(){
  if(s.revealed?.length)box.append(el('p','공개한 카드 · '+s.revealed.map(t=>name(t.seat)+' '+playedLabel(t.card)).join(' / ')));
  if(s.phase==='choose')heading(s.event.id===11?'오른쪽에 건넬 한 장':'공개할 한 장');
  if(s.phase==='bid'){heading('비밀 비딩');if(!me.out){if(me.submitted)box.append(el('p','내 예측 '+s.myBid+' · 다른 직원의 제출을 기다립니다.'));else for(let i=0;i<=(s.event.id===9?10:5);i++)box.append(btn(String(i),()=>action('bid',i)))}}
- if(s.phase==='play'){heading('트릭 '+s.trick+' / 5');box.append(el('p',s.turn===s.me?'내 차례입니다. 카드를 한 장 내세요.':name(s.turn)+' 차례입니다.'));for(const t of s.table)box.append(withCardNote(t.card,el('span',name(t.seat)+' · '+playedLabel(t.card),'played')))}
+ if(s.phase==='play'){
+  heading('트릭 '+s.trick+' / 5');
+  box.append(el('p',s.turn===s.me?'내 차례입니다. 카드를 한 장 내세요.':name(s.turn)+' 차례입니다.'));
+  if(s.table.length){
+   const table=el('div',undefined,'cards trick-table');
+   for(const t of s.table){
+    const played=el('div',undefined,'trick-entry'), card=el('span');
+    card.setAttribute('role','img');cardFace(card,t.card);
+    played.append(withCardNote(t.card,card),el('small',name(t.seat),'played-by'));
+    table.append(played);
+   }
+   box.append(table);
+  }
+ }
  if(s.phase==='score'||s.phase==='end'){
   heading(s.phase==='end'?(s.winners.length?'승리 · '+s.winners.map(name).join(', '):'경기 종료'):'라운드 정산');
   for(const p of s.players.filter(p=>!s.forfeitEnd && !p.left && p.bid!==null && s.history.some(h=>h.table.some(t=>t.seat===p.seat))))box.append(el('p',name(p.seat)+'　비딩 '+p.bid+' / 획득 '+p.points+'　· 비딩 정산 '+p.penalty+'　· 카드 및 이벤트 '+p.delta+'　· 누적 '+p.stress));
@@ -314,9 +342,8 @@ function render(){
  if(results.length)box.prepend(el('p',results.at(-1),'trick-result'));
  const hint=roundHint(s);if(hint)box.append(el('p',hint,'rule-hint'));
  if(s.hand.length && !me.out){box.append(el('h3',s.phase==='choose'&&me.submitted?'선택 완료 · 다른 직원 대기':'내 손패'));const row=el('div',undefined,'cards');for(const c of s.hand){const allowed=s.phase==='choose'?!me.submitted:s.legal.includes(c);
- const b=btn(face(c),()=>action(s.phase==='choose'?'choose':'play',c),!allowed);b.className='card';b.style.setProperty('--stripe',colors[c<52?Math.floor(c/13):4]);
- if(isWork(c))workFace(b,c);
- else if(c<52)b.append(el('b',String(c%13+1)));
+ const b=btn('',()=>action(s.phase==='choose'?'choose':'play',c),!allowed);
+ cardFace(b,c);
  row.append(withCardNote(c,b))}box.append(row)}
  if(results.length){
   const log=panel();log.append(el('h3','트릭 기록'));
