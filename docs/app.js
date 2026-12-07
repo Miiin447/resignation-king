@@ -1,9 +1,9 @@
 import {url as hostedUrl,publishableKey} from './config.js';
-import {eventCards, eventArt, documentArt} from './scene.js';
+import {eventArt, documentArt} from './scene.js';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 for(const [id,index] of [['chief',0],['deputy',17]]){
- const image=$(id);image.src=eventArt[index];image.alt=eventCards[index][0];
+ const image=$(id);image.src=eventArt[index];image.alt='';
 }
 const symbols=['AI','수작업','간식','회의'], special=['연차','대표 직통 호출','업무 지시 캡처','기적의 칼퇴근'];
 const colors=['#7b64a2','#46878b','#cb8054','#778c51','#aa5372'];
@@ -46,7 +46,7 @@ async function run(fn){if(busy)return;busy=true;error('');try{await fn()}catch(e
 async function setup(){
  if(previewOnly){
   for(const id of ['nick','create','invite','reload-rooms'])$(id).disabled=true;
-  $('rooms').textContent='온라인 방은 서버 연결 준비 중입니다. 카드 도감과 게임 방법을 먼저 살펴보세요.';
+  $('rooms').textContent='온라인 방은 서버 연결 준비 중입니다. 게임 방법을 먼저 살펴보세요.';
   return;
  }
  if(url){
@@ -121,23 +121,6 @@ function eventPanel(id, title, rule, round){
   el(round?'h2':'strong',title),el('p',rule));
  card.append(img,text);return card;
 }
-function renderCollection(){
- const list=$('card-collection');
- const docs=el('div',undefined,'document-grid');
- specialNotes.forEach(([flavor,effect],i)=>{
-  const card=el('article');documentFace(card,i);
-  card.append(el('em',flavor),el('p',effect));docs.append(card);
- });
- const works=el('div',undefined,'work-grid');
- workCards.forEach((_,i)=>{const card=el('article');workFace(card,13+i);works.append(card)});
- const events=el('div',undefined,'event-grid');
- eventCards.forEach(([title,rule],id)=>events.append(eventPanel(id,title,rule)));
- list.append(el('h3','회사 이벤트'),events,el('h3','특수 카드'),docs,el('h3','수작업 카드'),works);
-}
-$('card-guide').addEventListener('toggle',()=>{
- if($('card-guide').open&&!$('card-collection').children.length)renderCollection();
-});
-if(location.hash==='#card-guide')$('card-guide').open=true;
 function trumpSuit(event,trick){
  return event<4?event:event===22?2:event===8?(trick<=3?0:1):-1;
 }
