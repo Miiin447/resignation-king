@@ -118,18 +118,46 @@ function startHeartbeat(){
  const headers={'Content-Type':'application/json',...(client?{apikey:publishableKey,'x-office-session':token}:{Authorization:'Bearer '+token})};
  heartbeat.postMessage({code:s.code,endpoint,headers});
 }
+let lastChatId=0;
+function renderChat(messages){
+ const panel=$('room-chat'),log=$('chat-log');
+ panel.hidden=false;
+ const pinned=log.scrollHeight-log.scrollTop-log.clientHeight<28;
+ if(!messages.length || messages.at(-1).id===lastChatId)return;
+ if(!lastChatId)log.replaceChildren();
+ for(const message of messages.filter(message=>message.id>lastChatId)){
+  const line=el('p');line.append(el('strong',message.name),el('span',message.text));log.append(line);
+ }
+ while(log.children.length>40)log.firstElementChild.remove();
+ lastChatId=messages.at(-1).id;
+ if(pinned)log.scrollTop=log.scrollHeight;
+}
+$('chat-form').onsubmit=async event=>{
+ event.preventDefault();
+ const input=$('chat-input'),button=event.currentTarget.querySelector('button');
+ const text=input.value.trim();
+ if(!s || !text || button.disabled)return;
+ button.disabled=true;
+ $('chat-error').textContent='';
+ try{
+  accept(await request({type:'chat',code:s.code,value:text}));
+  if(input.value.trim()===text)input.value='';
+ }catch(error){$('chat-error').textContent=error.message}
+ finally{button.disabled=false}
+};
 function accept(next){
  if(s&&s.code===next.code&&s.version>next.version)return;
  if(next.timedOut){
   s=next;sessionStorage.setItem(key+'-notice','재접속 유예 시간이 지나 방에서 나왔습니다.');
   returnToEntrance();return;
  }
- const first=!s, {version,serverNow,waiting,signalTopic,...screen}=next;
- const previous=s&&Object.fromEntries(Object.entries(s).filter(([field])=>!['version','serverNow','waiting','signalTopic'].includes(field)));
+ const first=!s, {version,serverNow,waiting,signalTopic,chat,...screen}=next;
+ const previous=s&&Object.fromEntries(Object.entries(s).filter(([field])=>!['version','serverNow','waiting','signalTopic','chat'].includes(field)));
 
  soundForUpdate(s,next);
  s=next;synchronizedAt=performance.now();
  entrance.hidden=true;localStorage.setItem(key+'-room',s.code);
+ renderChat(chat??[]);
  if(!previous||JSON.stringify(screen)!==JSON.stringify(previous))render();
  updateCountdown();
  if(first&&s.phase!=='end')startHeartbeat();
