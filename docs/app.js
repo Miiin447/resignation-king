@@ -1,6 +1,6 @@
 import {events} from './catalog-events.js';
 import {url as hostedUrl,publishableKey} from './config.js';
-import {cardArt} from './scene.js?v=special9';
+import {cardArt} from './scene.js?v=ceoportrait2';
 import {unlockSound,soundEnabled,setSound,playSound,soundForUpdate} from './sound.js?v=trickbeat1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
@@ -56,7 +56,7 @@ function showCatalogGroup(){
   const title=isEvent?events[i][0]:isSpecial?special[i]:playedLabel(card);
   const effect=isEvent?events[i][1]:isSpecial?specialNotes[i][1]:symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
   const item=el('article'),img=el('img');img.alt='';img.loading='lazy';
-  img.src=isEvent?'./events/'+i+'.webp':cardArt[isSpecial?52+i:card];
+  img.src=isEvent?'./events/'+i+'.webp?v=ceoportrait2':cardArt[isSpecial?52+i:card];
   item.append(img,el('h3',title),el('p',effect));grid.append(item);
  }
 }
