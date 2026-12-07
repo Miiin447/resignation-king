@@ -1,0 +1,313 @@
+import {url,publishableKey} from './config.js';
+import {eventCards, eventArt, documentArt} from './scene.js';
+const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
+for(const [id,index] of [['chief',0],['deputy',17]]){
+ const image=$(id);image.src=eventArt[index];image.alt=eventCards[index][0];
+}
+const symbols=['AI','수작업','간식','회의'], special=['연차','대표 직통 호출','업무 지시 캡처','기적의 칼퇴근'];
+const colors=['#7b64a2','#46878b','#cb8054','#778c51','#aa5372'];
+const face=c=>c<52?symbols[Math.floor(c/13)]:special[c<55?0:c<57?1:c<59?2:3];
+const label=c=>face(c)+(c<52?' '+(c%13+1):'');
+const workCards = [
+ ['캔바','템플릿 선택'], ['블로그','글감 정리'], ['포토샵','배경 제거'],
+ ['영상 편집','컷 편집'], ['캔바','카드뉴스 구성'], ['블로그','초안 작성'],
+ ['포토샵','레이어 마스크'], ['영상 편집','자막 편집'], ['캔바','포스터 레이아웃'],
+ ['블로그','제목·본문 퇴고'], ['포토샵','이미지 합성'], ['영상 편집','색 보정'],
+ ['영상 편집','최종본 편집']
+];
+const workStyles={'캔바':'layout','블로그':'copy','포토샵':'layers','영상 편집':'video'};
+const isWork=card=>card>=13 && card<26;
+const playedLabel=card=>isWork(card)?label(card)+' · '+workCards[card-13].join(' / '):label(card);
+function el(tag,txt,cls){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e}
+function workFace(node,card){
+ const [tool,task]=workCards[card-13];
+ node.classList.add('work-face','work-'+workStyles[tool]);
+ const top=el('span',undefined,'work-top');
+ top.append(el('small','수작업'),el('strong',String(card-12)));
+ const illustration=el('span',undefined,'work-illustration');
+ illustration.setAttribute('aria-hidden','true');
+ node.replaceChildren(top,illustration,el('small',tool),el('strong',task));
+}
+function documentFace(node,index){
+ node.classList.add('document-face');
+ const image=el('img');image.alt='';image.src=documentArt[index];image.decoding='async';
+ node.replaceChildren(el('small','특수 카드'),image,el('strong',special[index]));
+}
+function btn(txt,action,disabled=false){const b=el('button',txt);b.disabled=disabled;b.onclick=()=>run(action);return b}
+let client,token,s,channel,busy=false,polling=false;
+const previewOnly=!url && location.hostname.endsWith('.github.io');
+const key='office-'+location.pathname+'-'+url;
+const invite=new URL(location.href).searchParams.get('room')?.toUpperCase();
+$('nick').value=localStorage.getItem(key+'-name')||'';
+$('invite').hidden=!invite;
+function error(msg){$('error').textContent=msg}
+async function run(fn){if(busy)return;busy=true;error('');try{await fn()}catch(e){error(e.message);if(s)await refresh()}finally{busy=false}}
+async function setup(){
+ if(previewOnly){
+  for(const id of ['nick','create','invite','reload-rooms'])$(id).disabled=true;
+  $('rooms').textContent='온라인 방은 서버 연결 준비 중입니다. 카드 도감과 게임 방법을 먼저 살펴보세요.';
+  return;
+ }
+ if(url){
+  await new Promise((ok,no)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.min.js';script.onload=ok;script.onerror=()=>no(Error('Supabase 연결 모듈을 불러오지 못했습니다.'));document.head.append(script)});
+  client=window.supabase.createClient(url,publishableKey);
+  const {data,error:err}=await client.auth.getSession();if(err)throw err;
+  if(!data.session){const r=await client.auth.signInAnonymously();if(r.error)throw r.error}
+ }else{
+  token=localStorage.getItem(key+'-token');
+  if(!token)await newSession();
+ }
+}
+async function newSession(){const r=await fetch('./api/session',{method:'POST'});if(!r.ok)throw Error('로컬 서버로 실행하거나 배포 연결을 설정하세요.');token=(await r.json()).token;localStorage.setItem(key+'-token',token)}
+async function request(a){
+ if(client){
+  const {data,error:err}=await client.functions.invoke('game',{body:a});
+  if(err){const info=await err.context?.json?.().catch(()=>null);throw Error(info?.error||err.message)}return data;
+ }
+ async function post(){return fetch('./api/game',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(a)})}
+ let r=await post();
+ if(r.status===401){await newSession();r=await post()}
+ const data=await r.json();if(!r.ok)throw Error(data.error);return data;
+}
+function accept(next){
+ if(s && s.code===next.code && s.version>=next.version)return;
+ const first=!s;s=next;entrance.hidden=true;localStorage.setItem(key+'-room',s.code);render();
+ if(first&&client)channel=client.channel('office-'+s.code).on('postgres_changes',{event:'UPDATE',schema:'public',table:'office_ticks',filter:'code=eq.'+s.code},()=>refresh()).subscribe(status=>{if(status==='SUBSCRIBED')refresh()});
+}
+async function refresh(){
+ if(!s||polling)return;polling=true;
+ const code=s.code;
+ try{const next=await request({type:'read',code});if(s?.code!==code)return;accept(next);if($('error').dataset.offline){error('');delete $('error').dataset.offline}}
+ catch(e){error(e.message);$('error').dataset.offline='1'}finally{polling=false}
+}
+async function action(type,value){accept(await request({type,value,code:s.code,round:s.round,phase:s.phase,trick:s.trick??0}))}
+function returnToEntrance(){
+ if(localStorage.getItem(key+'-room')===s?.code)localStorage.removeItem(key+'-room');
+ s=null;
+ location.replace(location.pathname);
+}
+async function leaveRoom(){
+ const competing=!['lobby','end'].includes(s.phase)&&!s.players[s.me].out;
+ if(competing && !window.confirm('경기를 포기하고 나갈까요? 이 경기에는 다시 참가할 수 없습니다.'))return;
+ try{
+  const result=await request({type:'leave',code:s.code,phase:s.phase,round:s.round,trick:s.trick??0});
+  if(result.left)returnToEntrance();
+ }catch(e){
+  const legacyLocal=!url && ['현재 단계에서 처리할 수 없는 행동입니다.','퇴사 후에는 관전할 수 있습니다.'].includes(e.message);
+  if(!legacyLocal)throw e;
+  if(window.confirm('이 방은 이전 버전 서버에서 열렸습니다. 화면을 나가도 이 방의 자리는 남습니다. 로비로 돌아갈까요?'))returnToEntrance();
+ }
+}
+window.addEventListener('storage',e=>{
+ if(s && e.key===key+'-room' && e.oldValue===s.code && e.newValue===null)location.replace(location.pathname);
+});
+const specialNotes = [
+ ['오늘은 제 자리가 비어 있습니다.','일반 카드에 집니다.'],
+ ['잠깐, 대표님 전화입니다.','모든 일반 카드를 이깁니다. 같은 트릭에 업무 지시 캡처가 나오면 캡처가 이깁니다.'],
+ ['말씀하신 내용, 여기 있습니다.','같은 트릭에 대표 직통 호출이 있으면 호출을 이깁니다. 호출이 없으면 일반 카드에 집니다.'],
+ ['메신저가 울리기 전에 계단을 내려갑니다.','일반 카드에 집니다. 내면 라운드 정산 때 스트레스가 1 줄어듭니다.']
+];
+function eventPanel(id, title, rule, round){
+ const card=el('article',undefined,'comic-event');
+ const img=el('img');img.src=eventArt[id];img.alt='';img.decoding='async';
+ const text=el('div',undefined,'comic-caption');
+ const label=(id<16?'대표':'부대표')+' 이벤트';
+ text.append(el('small',round?'DAY '+String(round).padStart(2,'0')+' · '+label:label),
+  el(round?'h2':'strong',title),el('p',rule));
+ card.append(img,text);return card;
+}
+function renderCollection(){
+ const list=$('card-collection');
+ const docs=el('div',undefined,'document-grid');
+ specialNotes.forEach(([flavor,effect],i)=>{
+  const card=el('article');documentFace(card,i);
+  card.append(el('em',flavor),el('p',effect));docs.append(card);
+ });
+ const works=el('div',undefined,'work-grid');
+ workCards.forEach((_,i)=>{const card=el('article');workFace(card,13+i);works.append(card)});
+ const events=el('div',undefined,'event-grid');
+ eventCards.forEach(([title,rule],id)=>events.append(eventPanel(id,title,rule)));
+ list.append(el('h3','회사 이벤트'),events,el('h3','특수 카드'),docs,el('h3','수작업 카드'),works);
+}
+$('card-guide').addEventListener('toggle',()=>{
+ if($('card-guide').open&&!$('card-collection').children.length)renderCollection();
+});
+if(location.hash==='#card-guide')$('card-guide').open=true;
+function trumpSuit(event,trick){
+ return event<4?event:event===22?2:event===8?(trick<=3?0:1):-1;
+}
+function lowWins(event,suit){return event===6||(event===17&&suit===2)}
+function trickReason(result,event,trick){
+ const card=result.table.find(t=>t.seat===result.winner).card;
+ const others=result.table.filter(t=>t.seat!==result.winner).map(t=>t.card);
+ const isCall=c=>c===55||c===56;
+ const isCapture=c=>c===57||c===58;
+ if(card>=52){
+  if(isCapture(card)&&event!==15&&others.some(isCall)){
+   return others.some(isCapture)?'호출을 막은 캡처 두 장 중 먼저 나온 카드예요.':'업무 지시 캡처로 대표 직통 호출을 막았어요.';
+  }
+  if(isCall(card)){
+   if(others.some(isCall))return '대표 직통 호출 두 장 중 먼저 나온 카드예요.';
+   if(event===15&&others.some(isCapture))return '오늘은 캡처가 호출을 막을 수 없어 대표 직통 호출이 이겼어요.';
+   return '대표 직통 호출이 이번 트릭에서 가장 강한 카드예요.';
+  }
+  return '모두 패배형 특수 카드라 먼저 낸 '+face(card)+' 카드가 이겼어요.';
+ }
+ const suit=Math.floor(card/13), low=lowWins(event,suit);
+ const rivals=others.filter(c=>c<52&&Math.floor(c/13)===suit);
+ if(rivals.length){
+  const nearest=low?Math.min(...rivals):Math.max(...rivals);
+  return label(nearest)+'보다 '+(low?'낮은':'높은')+' '+label(card)+' 카드가 이겼어요.';
+ }
+ if(others.every(c=>c>=52))return label(card)+' 카드가 패배형 특수 카드를 이겼어요.';
+ if(suit===trumpSuit(event,trick))return '이번 으뜸패인 '+symbols[suit]+' 카드가 다른 종류를 이겼어요.';
+ return '처음 나온 일반 카드와 같은 종류는 '+label(card)+' 한 장뿐이었어요.';
+}
+function trickHint(state){
+ const leadCard=state.table.find(t=>t.card<52)?.card;
+ const event=state.event.id;
+ const trump=trumpSuit(event,state.trick);
+ if(leadCard===undefined){
+  const start=state.table.length?'지금까지는 특수 카드만 나왔어요. ':'';
+  return start+'처음 나온 일반 카드가 따라 낼 종류를 정해요.'+(trump>=0?' 이번 으뜸패는 '+symbols[trump]+'예요.':'');
+ }
+ const suit=Math.floor(leadCard/13), name=symbols[suit];
+ const low=lowWins(event,suit);
+ const follows=state.hand.some(c=>c<52 && Math.floor(c/13)===suit);
+ const rule='같은 '+name+'끼리는 '+(low?'낮은':'높은')+' 숫자가 이겨요.';
+ const exception=trump>=0 && trump!==suit?' 다른 일반 카드 중에는 으뜸패('+symbols[trump]+')만 '+name+' 카드를 이겨요.':' 다른 종류의 일반 카드는 '+name+' 카드를 이길 수 없어요.';
+ if(event===10)return '이번에는 아무 종류나 내도 돼요. '+rule+exception;
+ if(state.players[state.me].out)return name+' 카드가 있으면 같은 종류를 내요. '+rule+exception;
+ if(follows)return name+' 카드가 있으니 '+name+' 또는 특수 카드를 내세요. '+rule+exception;
+ return name+' 카드가 없으니 아무 카드나 내도 돼요.'+exception+' '+rule;
+}
+function roundHint(state){
+ switch(state.phase){
+  case 'choose':return state.event.id===11?'모두 한 장씩 고르면 오른쪽 사람에게 동시에 건넵니다. 받은 손패로 몇 번 이길지 예측하세요.':'모두 한 장씩 고르면 그 카드가 동시에 공개됩니다. 공개한 카드도 내 손에 남아요.';
+  case 'bid':return '모두 한 장씩 내는 한 판을 트릭이라고 해요. 손패 5장으로 몇 트릭을 딸지 고르세요. 모두 제출하면 예측이 공개돼요.'+(state.event.id===9?' 오늘은 회의로 이기면 2번으로 세요.':'');
+  case 'play':return trickHint(state);
+  case 'score':return '예측과 획득 횟수의 차이만큼 스트레스가 쌓여요. 오늘의 이벤트와 카드 효과까지 더해 10 이상이면 퇴사해요.';
+  default:return '';
+ }
+}
+let openNote=null;
+function closeNote(){
+ if(!openNote)return;
+ openNote.tip.hidden=true;
+ openNote.info.setAttribute('aria-expanded','false');
+ openNote=null;
+}
+document.addEventListener('pointerdown',e=>{if(openNote&&!openNote.wrap.contains(e.target))closeNote()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeNote()});
+function withCardNote(card,node){
+ if(card<52)return node;
+ const index=card<55?0:card<57?1:card<59?2:3;
+ const [flavor,effect]=specialNotes[index], event=s.event.id;
+ if(node.classList.contains('card'))documentFace(node,index);
+ else if(node.classList.contains('played')){
+  const thumb=el('img',undefined,'played-document');thumb.src=documentArt[index];thumb.alt='';node.prepend(thumb);
+ }
+ const wrap=el('span',undefined,'special-card'), info=el('button','ⓘ','note-button');
+ info.type='button';info.setAttribute('aria-label',face(card)+' 설명');info.setAttribute('aria-expanded','false');
+ const tip=el('span',undefined,'card-note');tip.hidden=true;
+ const activeEffect=event===15&&index===2?'오늘은 호출 방어가 무효예요. 호출과 일반 카드에 모두 집니다.':
+  event===15&&index===1?'오늘은 모든 일반 카드와 업무 지시 캡처를 이깁니다.':effect;
+ tip.append(el('strong',face(card)),el('em','“'+flavor+'”'),el('span',activeEffect+(event===20&&index===0?' 오늘은 연차로 지면 스트레스도 1 늘어요.':'')),el('small','종류와 상관없이 낼 수 있어요. 같은 우선순위끼리는 먼저 낸 카드가 이겨요.'));
+ tip.id='card-note-'+(++noteId);info.setAttribute('aria-controls',tip.id);info.setAttribute('aria-describedby',tip.id);node.setAttribute('aria-describedby',tip.id);
+ function show(pin=false){
+  if(openNote?.wrap!==wrap){closeNote();openNote={wrap,tip,info,pinned:false}}
+  if(pin)openNote.pinned=true;
+  tip.hidden=false;info.setAttribute('aria-expanded','true');
+  const bounds=wrap.getBoundingClientRect();
+  tip.style.left=Math.min(0,document.documentElement.clientWidth-12-bounds.left-tip.offsetWidth)+'px';
+ }
+ wrap.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')show()});
+ wrap.addEventListener('pointerleave',()=>{if(openNote?.wrap===wrap&&!openNote.pinned&&!wrap.contains(document.activeElement))closeNote()});
+ wrap.addEventListener('focusin',()=>show());
+ wrap.addEventListener('focusout',e=>{if(openNote?.wrap===wrap&&!wrap.contains(e.relatedTarget))closeNote()});
+ info.onclick=()=>{if(openNote?.wrap===wrap&&openNote.pinned)closeNote();else show(true)};
+ wrap.append(node,info,tip);return wrap;
+}
+let noteId=0;
+function render(){
+ closeNote();noteId=0;
+ game.replaceChildren();const panel=(cls='')=>{const box=el('section',undefined,'panel '+cls);game.append(box);return box};
+ const name=i=>s.players[i].name+' · '+(i+1)+'번';
+ const owner=s.players.find(p=>!p.left)??s.players[0];
+ const bar=panel('bar');bar.append(el('h2',owner.name+'의 회의실'),btn('초대 링크 복사',async()=>{
+  const link=new URL(location.href);link.search='';link.searchParams.set('room',s.code);await navigator.clipboard.writeText(link.href);error('Teams에 붙여넣을 방 링크를 복사했습니다.');
+ }));
+ const controls=el('div',undefined,'room-controls');
+ controls.append(bar.lastChild,btn('방 나가기',leaveRoom));bar.append(controls);
+ if(s.event)panel('event').append(eventPanel(s.event.id,s.event.title,s.event.text,s.round));
+ const board=panel(), people=el('div',undefined,'people');board.append(people);
+ for(const p of s.players){const item=el('div',undefined,'person'+(p.seat===s.me?' mine':''));item.append(el('strong',name(p.seat)+(p.seat===s.me?' (나)':'')),el('div',p.left?'방 나감':s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+p.stress+' / 10'));
+ if(s.phase==='choose'||s.phase==='bid')item.append(el('small',p.out?'':p.submitted?'제출 완료':'선택 중'));
+ else if(p.bid!==null)item.append(el('small','비딩 '+p.bid+' · 획득 '+p.points));people.append(item)}
+ const me=s.players[s.me],box=panel(),heading=t=>box.append(el('h2',t));
+ if(s.phase==='lobby'){heading('출근 대기 · '+s.players.length+'/6');box.append(el('p','한 사람씩 카드를 한 장 내요. 예를 들어 회의가 먼저 나오면 회의 카드를 따라 내고, 보통 가장 높은 회의 카드가 이겨요.','rule-hint'));box.append(s.me===0?btn('게임 시작',()=>action('start'),s.players.length<3):el('p','방장이 시작하면 손패를 받습니다.'));if(s.players.length<3)box.append(el('p','최소 3명이 모이면 시작할 수 있습니다.'));return}
+ if(s.revealed?.length)box.append(el('p','공개한 카드 · '+s.revealed.map(t=>name(t.seat)+' '+playedLabel(t.card)).join(' / ')));
+ if(s.phase==='choose')heading(s.event.id===11?'오른쪽에 건넬 한 장':'공개할 한 장');
+ if(s.phase==='bid'){heading('비밀 비딩');if(!me.out){if(me.submitted)box.append(el('p','내 예측 '+s.myBid+' · 다른 직원의 제출을 기다립니다.'));else for(let i=0;i<=(s.event.id===9?10:5);i++)box.append(btn(String(i),()=>action('bid',i)))}}
+ if(s.phase==='play'){heading('트릭 '+s.trick+' / 5');box.append(el('p',s.turn===s.me?'내 차례입니다. 카드를 한 장 내세요.':name(s.turn)+' 차례입니다.'));for(const t of s.table)box.append(withCardNote(t.card,el('span',name(t.seat)+' · '+playedLabel(t.card),'played')))}
+ if(s.phase==='score'||s.phase==='end'){
+  heading(s.phase==='end'?'승리 · '+s.winners.map(name).join(', '):'라운드 정산');
+  for(const p of s.players.filter(p=>!s.forfeitEnd && !p.left && p.bid!==null && s.history.some(h=>h.table.some(t=>t.seat===p.seat))))box.append(el('p',name(p.seat)+'　비딩 '+p.bid+' / 획득 '+p.points+'　· 비딩 정산 '+p.penalty+'　· 카드 및 이벤트 '+p.delta+'　· 누적 '+p.stress));
+  if(s.phase==='score'&&!me.out)box.append(btn('다음 라운드',()=>action('next')));
+  if(s.forfeitEnd)box.append(el('p','다른 재직자가 모두 방을 나가 경기가 종료됐습니다.'));
+ }
+ const results=(s.history||[]).map((h,i)=>(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1));
+ if(results.length)box.prepend(el('p',results.at(-1),'trick-result'));
+ const hint=roundHint(s);if(hint)box.append(el('p',hint,'rule-hint'));
+ if(s.hand.length && !me.out){box.append(el('h3',s.phase==='choose'&&me.submitted?'선택 완료 · 다른 직원 대기':'내 손패'));const row=el('div',undefined,'cards');for(const c of s.hand){const allowed=s.phase==='choose'?!me.submitted:s.legal.includes(c);
+ const b=btn(face(c),()=>action(s.phase==='choose'?'choose':'play',c),!allowed);b.className='card';b.style.setProperty('--stripe',colors[c<52?Math.floor(c/13):4]);
+ if(isWork(c))workFace(b,c);
+ else if(c<52)b.append(el('b',String(c%13+1)));
+ row.append(withCardNote(c,b))}box.append(row)}
+ if(results.length){
+  const log=panel();log.append(el('h3','트릭 기록'));
+  s.history.forEach((h,i)=>{
+   const entry=el('p',results[i]);entry.append(el('small',h.table.map(t=>name(t.seat)+' '+playedLabel(t.card)).join(' / '),'trick-cards'));log.append(entry);
+  });
+ }
+}
+let listing=false, directoryState=null;
+async function listRooms(){
+ if(previewOnly||s||listing||document.hidden)return;
+ listing=true;
+ try{
+  await ready;
+  const {rooms}=await request({type:'list'});
+  if(s)return;
+  const joinable=r=>r.waiting&&r.count<6;
+  rooms.sort((a,b)=>Number(joinable(b))-Number(joinable(a))||a.host.localeCompare(b.host,'ko')||a.code.localeCompare(b.code));
+  const signature=JSON.stringify(rooms);
+  if(signature===directoryState)return;
+  directoryState=signature;
+  const list=$('rooms');list.replaceChildren();
+  if(!rooms.length){list.append(el('p','열려 있는 방이 없어요. 첫 방을 만들어 보세요.','meta'));return}
+  for(const room of rooms){
+   const row=el('div',undefined,'room-row'),copy=el('div');
+   copy.append(el('strong',room.host+'의 회의실'),el('small',room.count+' / 6명'));
+   const caption=!room.waiting?'게임 중':room.count===6?'만석':'입장';
+   row.append(copy,btn(caption,()=>enter('join',room.code),!joinable(room)));list.append(row);
+  }
+ }catch(e){directoryState=null;$('rooms').replaceChildren(el('p','방 목록을 불러오지 못했습니다.','meta'))}
+ finally{listing=false}
+}
+async function enter(type,code){
+ const name=$('nick').value.trim();
+ if(!name){$('nick').focus();throw Error('게임 별명을 입력하세요.')}
+
+ localStorage.setItem(key+'-name',name);await ready;
+ try{accept(await request({type,name,code}))}catch(e){await listRooms();throw e}
+}
+const ready=setup();ready.catch(e=>error(e.message));
+$('create').onclick=()=>run(()=>enter('create'));
+$('invite').onclick=()=>run(()=>enter('join',invite));
+$('reload-rooms').onclick=listRooms;
+const saved=localStorage.getItem(key+'-room');
+if(!previewOnly&&saved&&(!invite||invite===saved))run(async()=>{await ready;accept(await request({type:'read',code:saved}))});
+listRooms();
+setInterval(listRooms,4000);
+setInterval(refresh,url?5000:800);window.addEventListener('focus',()=>s?refresh():listRooms());
