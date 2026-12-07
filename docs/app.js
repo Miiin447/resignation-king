@@ -1,6 +1,6 @@
 import {events} from './catalog-events.js';
 import {url as hostedUrl,publishableKey} from './config.js';
-import {cardArt} from './scene.js?v=ceoportrait2';
+import {cardArt} from './scene.js?v=hold-expression1';
 import {unlockSound,soundEnabled,setSound,playSound,soundForUpdate} from './sound.js?v=trickbeat1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
