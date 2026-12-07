@@ -178,7 +178,7 @@ function accept(next){
  }
  updateCountdown();
  if(first&&!s.spectating&&s.phase!=='end')startHeartbeat();
- if(s.phase==='end'){heartbeat?.terminate();heartbeat=null;}
+ if(s.phase==='end'){heartbeat?.terminate();heartbeat=null;updateReturnCountdown();}
  if(first&&client&&s.signalTopic)channel=client.channel(s.signalTopic).on('broadcast',{event:'update'},()=>refresh()).subscribe(status=>{if(status==='SUBSCRIBED')refresh()});
 }
 async function refresh(){
@@ -372,6 +372,7 @@ function renderSettlement(state,title,players){
  const key=state.code+':'+state.round+':'+state.phase;
  if(settlementKey!==key){
   settlementKey=key;
+  $('settlement-error').textContent='';
   const mine=players.find(player=>player.seat===state.me);
   $('settlement-title').textContent=title;
   const body=$('settlement-body');
@@ -385,6 +386,7 @@ function renderSettlement(state,title,players){
    for(const player of others)breakdown.append(scoreCard(state,player,player.name));
    body.append(breakdown);
   }
+  $('settlement-countdown').hidden=state.phase!=='end';
   $('settlement-next').hidden=state.phase!=='score'||state.spectating||state.players[state.me]?.out;
   setTimeout(()=>{
    if(settlementKey===key && !dialog.open && !$('collection').open)dialog.showModal();
@@ -392,6 +394,32 @@ function renderSettlement(state,title,players){
  }
 }
 $('settlement-next').onclick=()=>run(()=>action('next'));
+let returnDeadline, returnFailed=false;
+async function exitSettlement(){
+ const alert=$('settlement-error');
+ alert.textContent='';
+ try{await leaveRoom()}catch(failure){
+  returnFailed=true;
+  alert.textContent=failure.message;
+  error(failure.message);
+ }
+}
+$('settlement-leave').onclick=()=>run(exitSettlement);
+function updateReturnCountdown(){
+ if(s?.phase!=='end')return;
+ if(!returnDeadline){
+  const storageKey=key+'-results-'+s.code;
+  returnDeadline=Number(sessionStorage.getItem(storageKey))||Date.now()+30_000;
+  sessionStorage.setItem(storageKey,String(returnDeadline));
+ }
+ const seconds=Math.max(0,Math.ceil((returnDeadline-Date.now())/1000));
+ const message=returnFailed?'방 나가기로 로비에 돌아갈 수 있어요.':seconds?' '+seconds+'초 뒤 로비로 돌아가요.':'로비로 돌아가는 중이에요.';
+ for(const element of document.querySelectorAll('.return-countdown')){
+  if(element.textContent!==message)element.textContent=message;
+ }
+ if(!seconds&&!returnFailed&&!busy)run(exitSettlement);
+}
+
 function roomAvatars(code){
  const portraits=[0,1,2,3,4,5];
  let seed=2166136261;
@@ -496,6 +524,7 @@ function render(motion={}){
    box.append(btn('정산 다시 보기',()=>$('settlement').showModal()));
    if(s.phase==='score'&&!me.out)box.append(btn('다음 라운드',()=>action('next')));
   }
+  if(s.phase==='end')box.append(el('p',undefined,'return-countdown'));
   if(s.forfeitEnd)box.append(el('p','남은 재직자가 한 명 이하라 경기가 종료됐습니다.'));
  }
  const results=(s.history||[]).map((h,i)=>(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1));
@@ -620,7 +649,7 @@ const saved=localStorage.getItem(key+'-room');
 if(!previewOnly&&saved&&(!invite||invite===saved))run(async()=>{await ready;accept(await request({type:'pulse',code:saved}))});
 listRooms();
 setInterval(listRooms,4000);
-setInterval(updateCountdown,500);
+setInterval(()=>{updateCountdown();updateReturnCountdown()},500);
 window.addEventListener('online',()=>heartbeat?.postMessage('pulse'));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)heartbeat?.postMessage('pulse')});
 setInterval(refresh,url?5000:800);window.addEventListener('focus',()=>s?refresh():listRooms());

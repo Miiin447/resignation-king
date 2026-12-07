@@ -247,3 +247,8 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
  .motion-phase,.motion-next-trick,.motion-bid-saved { animation:none; }
  #game button { transition:none; }
 }
+#settlement-leave { margin-inline-end:auto; color:#783336; background:#fffdf7; }
+#settlement-error { margin:0; padding:0 18px 7px; color:#983747; }
+#settlement-error:empty { display:none; }
+.return-countdown { font-size:14px; color:#53635b; }
+#settlement-countdown { padding:0 18px; }
