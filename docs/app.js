@@ -29,9 +29,10 @@ const workCards = [
 ];
 const isWork=card=>card>=13 && card<26;
 const playedLabel=card=>isWork(card)?label(card)+' · '+workCards[card-13].join(' / '):label(card);
-function el(tag,txt,cls){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e}
+function el(tag,txt,cls){const e=document.createElement(tag);if(txt!==undefined)e.textContent=cls==='rule-hint'?txt.replaceAll('. ','.\n'):txt;if(cls)e.className=cls;return e}
+function faceIndexFor(card){return card<52?card:card<55?52:card<57?53:card<59?54:55}
 function cardFace(node,card){
- const faceIndex=card<52?card:card<55?52:card<57?53:card<59?54:55;
+ const faceIndex=faceIndexFor(card);
  node.classList.add('card','playing-card');
  if(card>=52)node.classList.add('special-face');
  node.setAttribute('aria-label',playedLabel(card));
@@ -42,6 +43,25 @@ function btn(txt,action,disabled=false){const b=el('button',txt);b.disabled=disa
 let client,token,s,channel,busy=false,polling=false;
 const previewOnly=!url && location.hostname.endsWith('.github.io');
 const key='office-'+location.pathname+'-'+url;
+const collectionPrefix=key+'-played-face-';
+function recordPlayed(state){
+ const seen=new Set();
+ for(const {card} of [...(state.table||[]),...(state.history||[]).flatMap(trick=>trick.table)]){
+  if(Number.isInteger(card)&&card>=0&&card<60)seen.add(faceIndexFor(card));
+ }
+ for(const index of seen){
+  if(!localStorage.getItem(collectionPrefix+index))localStorage.setItem(collectionPrefix+index,'1');
+ }
+}
+$('open-collection').onclick=()=>{
+ const grid=$('collected-cards');grid.replaceChildren();
+ cardArt.forEach((source,index)=>{
+  if(!localStorage.getItem(collectionPrefix+index))return;
+  const img=el('img');img.src=source;img.alt=playedLabel(index<52?index:[52,55,57,59][index-52]);grid.append(img);
+ });
+ if(!grid.childElementCount)grid.append(el('p','아직 사용한 카드가 없어요.'));
+ $('collection').showModal();
+};
 const invite=new URL(location.href).searchParams.get('room')?.toUpperCase();
 $('nick').value=localStorage.getItem(key+'-name')||'';
 $('invite').hidden=!invite;
@@ -106,6 +126,7 @@ function accept(next){
  }
  const first=!s, {version,serverNow,waiting,signalTopic,...screen}=next;
  const previous=s&&Object.fromEntries(Object.entries(s).filter(([field])=>!['version','serverNow','waiting','signalTopic'].includes(field)));
+ recordPlayed(next);
  soundForUpdate(s,next);
  s=next;synchronizedAt=performance.now();
  entrance.hidden=true;localStorage.setItem(key+'-room',s.code);
@@ -308,7 +329,7 @@ function render(){
  }
  if(s.phase==='score'||s.phase==='end'){
   heading(s.phase==='end'?(s.winners.length?'승리 · '+s.winners.map(name).join(', '):'경기 종료'):'라운드 정산');
-  for(const p of s.players.filter(p=>!s.forfeitEnd && !p.left && p.bid!==null && s.history.some(h=>h.table.some(t=>t.seat===p.seat))))box.append(el('p',name(p.seat)+'　비딩 '+p.bid+' / 획득 '+p.points+'　· 비딩 정산 '+p.penalty+'　· 카드 및 이벤트 '+p.delta+'　· 누적 '+p.stress));
+  for(const p of s.players.filter(p=>!s.forfeitEnd && !p.left && p.bid!==null && s.history.some(h=>h.table.some(t=>t.seat===p.seat))))box.append(el('p',name(p.seat)+'　비딩 '+p.bid+' / 획득 '+p.points+ '\n비딩 정산 '+p.penalty+'　· 카드 및 이벤트 '+p.delta+'\n누적 '+p.stress,'score-lines'));
   if(s.phase==='score'&&!me.out)box.append(btn('다음 라운드',()=>action('next')));
   if(s.forfeitEnd)box.append(el('p','남은 재직자가 한 명 이하라 경기가 종료됐습니다.'));
  }
