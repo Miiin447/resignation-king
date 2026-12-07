@@ -163,7 +163,17 @@ function accept(next){
  s=next;synchronizedAt=performance.now();
  entrance.hidden=true;localStorage.setItem(key+'-room',s.code);
  renderChat(chat??[]);
- if(!previous||JSON.stringify(screen)!==JSON.stringify(previous))render();
+ if(!previous||JSON.stringify(screen)!==JSON.stringify(previous)){
+  const newRound=next.round>0 && (!previous||next.round!==previous.round);
+  const newPlay=next.phase==='play' && previous?.phase!=='play';
+  const placed=next.phase==='play' && next.table?.length>0 &&
+   (next.table.length>(previous?.table?.length??0)||next.trick!==previous?.trick);
+  const newTurn=next.phase==='play' && next.turn===next.me &&
+   (newPlay||next.trick!==previous?.trick||next.turn!==previous?.turn);
+  const departures=new Set(next.players.filter(player=>player.out && player.stress>=10 &&
+   previous?.players[player.seat]?.out===false).map(player=>player.seat));
+  render({newRound,newPlay,placed,newTurn,departures});
+ }
  updateCountdown();
  if(first&&!s.spectating&&s.phase!=='end')startHeartbeat();
  if(s.phase==='end'){heartbeat?.terminate();heartbeat=null;}
@@ -391,22 +401,22 @@ function roomAvatars(code){
  }
  return portraits;
 }
-function playerAvatar(player,portrait){
+function playerAvatar(player,portrait,newDeparture){
  const avatar=el('div',undefined,'player-avatar');
  const stress=player.stress;
  avatar.dataset.stress=stress>=9?'critical':stress>=6?'high':stress>=3?'tired':'calm';
  const image=el('img');image.src='./pm-avatars/'+portrait+'.webp';image.alt='';
  avatar.append(image,el('span',undefined,'eye-shadow'));
- if(player.out && stress>=10)avatar.append(el('strong','퇴사 판정','resignation-stamp'));
+ if(player.out && stress>=10)avatar.append(el('strong','퇴사 판정',newDeparture?'resignation-stamp motion-stamp':'resignation-stamp'));
  return avatar;
 }
-function render(){
+function render(motion={}){
  closeNote();noteId=0;
  handObserver?.disconnect();
  clearTimeout(trickRevealTimer);
  const revealRemaining=trickRevealUntil-performance.now();
  const revealing=revealRemaining>0;
- if(revealing)trickRevealTimer=setTimeout(render,Math.ceil(revealRemaining));
+ if(revealing)trickRevealTimer=setTimeout(()=>render({newTurn:s.phase==='play'&&s.turn===s.me}),Math.ceil(revealRemaining));
  if(!['score','end'].includes(s.phase) && $('settlement').open)$('settlement').close();
  if(!['score','end'].includes(s.phase))settlementKey=undefined;
  game.dataset.stage=s.phase==='lobby'?'lobby':'match';
@@ -419,10 +429,10 @@ function render(){
  bar.firstChild.append(el('small',(s.spectating?' · 관전':s.phase==='lobby'?' · 대기실':' · 경기')+' · '+modeName(s.mode)+' · '+(s.round?s.round+'/':'최대 ')+(s.maxRounds??10)+'라운드','meta'));
  const controls=el('div',undefined,'room-controls');
  controls.append(bar.lastChild,btn('방 나가기',leaveRoom));bar.append(controls);
- if(s.event)panel('event').append(eventPanel(s.event.id,s.event.title,s.event.text,s.round));
+ if(s.event)panel(motion.newRound?'event motion-event':'event').append(eventPanel(s.event.id,s.event.title,s.event.text,s.round));
  const board=panel('player-board'), people=el('div',undefined,'people');board.append(people);
  const portraits=roomAvatars(s.code);
- for(const p of s.players){const item=el('div',undefined,'person'+(p.seat===s.me?' mine':''));item.append(playerAvatar(p,portraits[p.seat]),el('strong',name(p.seat)+(p.seat===s.me?' (나)':'')),el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+p.stress+' / 10'));
+ for(const p of s.players){const item=el('div',undefined,'person'+(p.seat===s.me?' mine':''));item.append(playerAvatar(p,portraits[p.seat],motion.departures?.has(p.seat)),el('strong',name(p.seat)+(p.seat===s.me?' (나)':'')),el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+p.stress+' / 10'));
  if(s.phase==='choose'||s.phase==='bid')item.append(el('small',p.out?'':p.submitted?'제출 완료':'선택 중'));
  else if(Number.isInteger(p.bid)){
   item.append(el('small',p.bid===0 && s.zeroBidRisk?'0번 도전':'비딩 '+p.bid,'bid-badge'),el('small','획득 '+p.points,'bid-tally'));
@@ -444,9 +454,9 @@ function render(){
  if(s.phase==='choose')heading(s.event.id===11?'오른쪽에 건넬 한 장':'공개할 한 장');
  if(s.phase==='play'){
   heading('트릭 '+s.trick+' / 5');
-  box.append(el('p',revealing?'트릭 결과를 확인하는 중이에요.':s.turn===s.me?'내 차례입니다. 카드를 한 장 내세요.':name(s.turn)+' 차례입니다.',s.turn===s.me?'turn-banner my-turn':'turn-banner'));
+  box.append(el('p',revealing?'트릭 결과를 확인하는 중이에요.':s.turn===s.me?'내 차례입니다. 카드를 한 장 내세요.':name(s.turn)+' 차례입니다.',s.turn===s.me?'turn-banner my-turn'+(motion.newTurn&&!revealing?' motion-turn':''):'turn-banner'));
   if(s.trick===1 && !s.table.length){
-   const reveal=el('div',undefined,'bid-reveal');
+   const reveal=el('div',undefined,motion.newPlay?'bid-reveal motion-bids':'bid-reveal');
    reveal.append(el('strong','비딩 공개'));
    for(const player of s.players.filter(p=>!p.left && !p.out && Number.isInteger(p.bid))){
     const value=player.bid===0 && s.zeroBidRisk?'0번 도전':player.bid+'번';
@@ -456,8 +466,8 @@ function render(){
   }
   if(s.table.length && !revealing){
    const table=el('div',undefined,'cards trick-table');
-   for(const t of s.table){
-    const played=el('div',undefined,'trick-entry'), card=el('span');
+   for(const [index,t] of s.table.entries()){
+    const played=el('div',undefined,motion.placed&&index===s.table.length-1?'trick-entry motion-played':'trick-entry'), card=el('span');
     card.setAttribute('role','img');cardFace(card,t.card);
     played.append(withCardNote(t.card,card),el('small',name(t.seat)+(t.copiedCard===undefined?'':' · '+label(t.copiedCard)+' 복사'),'played-by'));
     table.append(played);
@@ -507,7 +517,8 @@ function render(){
   if(s.event.id===9)progress.append(el('small','회의로 이기면 2번으로 계산해요.'));
   box.append(progress);
  }
- const row=el('div',undefined,s.phase==='bid'?'cards bid-hand':'cards');for(const c of s.hand){const allowed=s.phase==='choose'?!me.submitted:!revealing&&s.legal.includes(c);
+ const handClass=s.phase==='bid'?'cards bid-hand':'cards';
+ const row=el('div',undefined,handClass+(motion.newRound?' motion-deal':''));for(const c of s.hand){const allowed=s.phase==='choose'?!me.submitted:!revealing&&s.legal.includes(c);
  const b=btn('',()=>action(s.phase==='choose'?'choose':'play',c),!allowed);
  cardFace(b,c);
  row.append(withCardNote(c,b))}box.append(row);
