@@ -311,8 +311,10 @@ function scoreCard(state,player,name){
    cardDelta--;
   }
  }
- const eventDelta=player.delta-cardDelta+player.penalty-error;
+ const zeroDelta=state.zeroBidRisk && player.bid===0?(player.points===0?-1:1):0;
+ const eventDelta=player.delta-cardDelta+player.penalty-error-zeroDelta;
  if(eventDelta)effects.push('〈'+state.event.title+'〉 '+signed(eventDelta));
+ if(zeroDelta)effects.push('0 비딩 '+(zeroDelta<0?'성공 −1':'실패 +1'));
  const net=player.delta+player.penalty;
  const outcome='스트레스 '+player.stress+(net===0?' 유지':player.stress===0?' (최저 0)':'');
  effects.push(outcome);
@@ -384,6 +386,7 @@ function render(){
   heading('이번에 몇 번 이길까요?');
   box.append(el('p',hint,'rule-hint'));
   if(!me.out){
+   if(s.zeroBidRisk && !me.submitted)box.append(el('p','0번 도전 · 한 번도 안 이기면 스트레스 1 회복. 실패하면 오차 벌점에 +1.','rule-hint'));
    if(me.submitted)box.append(el('p','내 예측 '+s.myBid+' · 다른 직원의 제출을 기다립니다.'));
    else for(let i=0;i<=(s.event.id===9?10:5);i++)box.append(btn(String(i),()=>action('bid',i)));
   }
@@ -417,7 +420,7 @@ async function listRooms(){
   if(!rooms.length){list.append(el('p','열려 있는 방이 없어요. 첫 방을 만들어 보세요.','meta'));return}
   for(const room of rooms){
    const row=el('div',undefined,'room-row'),copy=el('div');
-   copy.append(el('strong',room.host+'의 회의실'),el('small',room.count+' / 6명 · '+modeName(room.mode)+' · 최대 '+(room.mode==='short'?3:10)+'라운드'));
+   copy.append(el('strong',room.host+'의 회의실'),el('small',room.count+' / 6명 · '+modeName(room.mode)+' · 최대 '+(room.maxRounds??(room.mode==='short'?5:10))+'라운드'));
    const caption=!room.waiting?'게임 중':room.count===6?'만석':'입장';
    row.append(copy,btn(caption,()=>enter('join',room.code),!joinable(room)));list.append(row);
   }
