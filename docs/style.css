@@ -95,50 +95,19 @@ summary { cursor: pointer; font-weight: 650; }
 .cover-card:has(.card-back){align-content:stretch}.card-back{display:grid;place-items:center;border:1px solid currentColor;border-radius:6px;font-weight:750;font-size:clamp(12px,2vw,21px);letter-spacing:-.05em}.event .comic-event:not(:has(img:not([hidden]))){grid-template-columns:1fr}
 .event .comic-caption .event-flavor { color:#65543c; font-size:14px; }
 
-.cards { --card-width: 104px; align-items: flex-start; }
+.cards { --card-width: 106px; align-items: flex-start; }
 .cards .playing-card {
- display: grid; position: relative; width: var(--card-width); aspect-ratio: 5 / 7;
- min-width: 0; margin: 0; padding: 7px; border: 1px solid #c8c3b6; border-radius: 9px;
- background: #fffdf5; color: var(--suit-color); box-shadow: 0 2px 4px #27333019;
+ display: block; position: relative; width: var(--card-width); aspect-ratio: 5 / 7;
+ min-width: 0; margin: 0; padding: 0; border: 1px solid #c8c3b6; border-radius: 8px;
+ overflow: hidden; background: #fffdf5; box-shadow: 0 2px 4px #27333019;
 }
+.playing-card > img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .cards button.playing-card:enabled:hover {
- border-color: var(--suit-color); filter: none; box-shadow: 0 4px 12px #27333028;
+ border-color: #437b69; filter: none; box-shadow: 0 4px 12px #27333028;
 }
-.card-corner { position: absolute; inset: 6px auto auto 7px; display: flex; align-items: center; line-height: 1; gap: 4px; }
-.card-corner strong { font-size: 19px; font-variant-numeric: tabular-nums; }
-.card-corner small { font-size: 11px; }
-.card-corner-flipped { inset: auto 7px 6px auto; transform: rotate(180deg); }
-.card-center { display: grid; align-content: center; justify-items: center; gap: 3px; min-width: 0; text-align: center; }
-.card-center small { font-size: 10px; font-weight: 650; }
-.card-name { font-size: 12px; line-height: 1.2; word-break: keep-all; }
-.cards .special-face {
- align-content: space-between; gap: 3px; grid-template-rows: auto minmax(0,1fr) auto;
- border-color: #b7a4b4; background: #f8f2f8; color: #563a51;
-}
-.special-face img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; border-radius: 4px; }
-.special-face > small { padding: 1px 22px 0 1px; font-size: 10px; font-weight: 750; }
-.special-face > .card-name { padding-bottom: 1px; text-align: center; }
-.special-card .note-button { background: #f8f2f8; color: #563a51; }
+.special-card .note-button { background: #faf4fa; color: #563a51; }
 .trick-entry { width: var(--card-width); display: grid; justify-items: center; gap: 4px; }
 .played-by { display: block; max-width: 100%; overflow-wrap: anywhere; text-align: center; color: #576a62; font-size: 11px; }
 @media(max-width:600px){
  .cards { --card-width: clamp(77px,23vw,99px); gap: 7px; }
- .cards .playing-card { padding: 5px; }
- .card-corner strong { font-size: 16px; }
-}
-.cards .playing-card:not(.special-face) {
- padding: 28px 8px 21px;
- background: linear-gradient(150deg,#fffdf7 30%,color-mix(in srgb,var(--suit-color) 8%,#fffdf7));
- border-color: color-mix(in srgb,var(--suit-color) 28%,#d6cec0);
-}
-.card-center { align-content: start; gap: 2px; min-height: 0; }
-.card-center .suit-art {
- width: 100%; height: clamp(40px,calc(var(--card-width) * .58),63px);
- display: block; object-fit: cover; border-radius: 4px; border: 1px solid #302d3026;
-}
-.card-center .card-name { padding: 0 3px; }
-.card-corner-flipped { inset: auto 6px 5px auto; }
-@media(max-width:600px){
- .cards .playing-card:not(.special-face) { padding: 24px 6px 16px; }
- .card-center .card-name { padding: 0 5px; font-size: 11px; }
 }

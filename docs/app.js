@@ -1,5 +1,5 @@
 import {url as hostedUrl,publishableKey} from './config.js';
-import {specialArt,suitArt,workArt} from './scene.js';
+import {cardArt} from './scene.js';
 import {unlockSound,soundEnabled,setSound,playSound,soundForUpdate} from './sound.js';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
@@ -18,8 +18,6 @@ soundButton.onclick=()=>{
 document.addEventListener('pointerdown',unlockSound);
 document.addEventListener('keydown',unlockSound);
 const symbols=['AI','수작업','간식','회의'], special=['연차','대표 직통 호출','업무 지시 캡처','기적의 칼퇴근'];
-const suitIcons=['✦','▰','◆','●'];
-const suitColors=['#65558f','#246b68','#99491e','#50662b','#76536c'];
 const face=c=>c<52?symbols[Math.floor(c/13)]:special[c<55?0:c<57?1:c<59?2:3];
 const label=c=>face(c)+(c<52?' '+(c%13+1):'');
 const workCards = [
@@ -33,34 +31,12 @@ const isWork=card=>card>=13 && card<26;
 const playedLabel=card=>isWork(card)?label(card)+' · '+workCards[card-13].join(' / '):label(card);
 function el(tag,txt,cls){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e}
 function cardFace(node,card){
- const family=card<52?Math.floor(card/13):4;
+ const faceIndex=card<52?card:card<55?52:card<57?53:card<59?54:55;
  node.classList.add('card','playing-card');
- node.style.setProperty('--suit-color',suitColors[family]);
+ if(card>=52)node.classList.add('special-face');
  node.setAttribute('aria-label',playedLabel(card));
- if(family===4){
-  const index=card<55?0:card<57?1:card<59?2:3;
-  node.classList.add('special-face');
-  const image=el('img');image.alt='';image.src=specialArt[index];image.decoding='async';
-  node.replaceChildren(el('small','특수 카드'),image,el('strong',special[index],'card-name'));
-  return;
- }
- const rank=String(card%13+1), icon=suitIcons[family];
- const front=el('span',undefined,'card-corner'), reverse=el('span',undefined,'card-corner card-corner-flipped');
- for(const corner of [front,reverse]){
-  corner.setAttribute('aria-hidden','true');
-  corner.append(el('strong',rank),el('small',icon));
- }
- const center=el('span',undefined,'card-center'), illustration=el('img',undefined,'suit-art');
- illustration.alt='';illustration.decoding='async';
- if(isWork(card)){
-  const [tool,task]=workCards[card-13];
-  illustration.src=workArt[tool];
-  center.append(illustration,el('small',tool),el('strong',task,'card-name'));
- }else{
-  illustration.src=suitArt[family];
-  center.append(illustration,el('strong',symbols[family],'card-name'));
- }
- node.replaceChildren(front,center,reverse);
+ const image=el('img');image.alt='';image.src=cardArt[faceIndex];image.decoding='async';
+ node.replaceChildren(image);
 }
 function btn(txt,action,disabled=false){const b=el('button',txt);b.disabled=disabled;b.onclick=()=>run(action);return b}
 let client,token,s,channel,busy=false,polling=false;
@@ -171,7 +147,7 @@ const specialNotes = [
  ['찾으시는 분은 오늘 연차입니다.','일반 카드에 집니다.'],
  ['잠깐, 제 자리로 와 보세요.','모든 일반 카드를 이깁니다. 같은 트릭에 업무 지시 캡처가 나오면 캡처가 이깁니다.'],
  ['어제 이렇게 말씀하셨는데요.','같은 트릭에 대표 직통 호출이 있으면 호출을 이깁니다. 호출이 없으면 일반 카드에 집니다.'],
- ['2층에서 내려와 좁은 현관 통로를 빠져나갑니다.','일반 카드에 집니다. 내면 라운드 정산 때 스트레스가 1 줄어듭니다.']
+ ['파란 계단을 내려와 유리문을 엽니다.','일반 카드에 집니다. 내면 라운드 정산 때 스트레스가 1 줄어듭니다.']
 ];
 const eventImages=new Map();
 async function loadEventArt(id,image){
