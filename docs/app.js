@@ -49,7 +49,7 @@ function showCatalogGroup(){
  const grid=$('collected-cards');
  grid.replaceChildren();
  const isEvent=group==='event',isSpecial=group==='special';
- $('catalog-rule').textContent=isEvent?'라운드 시작에 공개하며, 그 라운드에만 적용해요.':isSpecial?'어떤 수트에도 낼 수 있어요. 같은 우선순위라면 먼저 낸 카드가 이겨요.':'선도 수트나 으뜸패여야 이길 수 있어요. 보통 같은 수트에서는 높은 숫자가 이기고, 이벤트에 따라 달라져요.';
+ $('catalog-rule').textContent=isEvent?'라운드 시작에 공개하며, 그 라운드에만 적용해요.':isSpecial?'선도 수트와 상관없이 낼 수 있어요. 최종_진짜최종의 사용 조건은 아래 설명을 확인하세요.':'선도 수트나 으뜸패여야 이길 수 있어요. 보통 같은 수트에서는 높은 숫자가 이기고, 이벤트에 따라 달라져요.';
  const count=isEvent?events.length:isSpecial?special.length:13;
  for(let i=0;i<count;i++){
   const card=Number(group)*13+i;
@@ -245,10 +245,10 @@ function trickHint(state){
  const follows=state.hand.some(c=>c<52 && Math.floor(c/13)===suit);
  const rule='같은 '+name+'끼리는 '+(low?'낮은':'높은')+' 숫자가 이겨요.';
  const exception=trump>=0 && trump!==suit?' 다른 일반 카드 중에는 으뜸패('+symbols[trump]+')만 '+name+' 카드를 이겨요.':' 다른 종류의 일반 카드는 '+name+' 카드를 이길 수 없어요.';
- if(event===10)return '이번에는 아무 종류나 내도 돼요. '+rule+exception;
+ if(event===10)return '이번에는 선도 수트를 따르지 않아도 돼요. '+rule+exception;
  if(state.players[state.me].out)return name+' 카드가 있으면 같은 종류를 내요. '+rule+exception;
- if(follows)return name+' 카드가 있으니 '+name+' 또는 특수 카드를 내세요. '+rule+exception;
- return name+' 카드가 없으니 아무 카드나 내도 돼요.'+exception+' '+rule;
+ if(follows)return name+' 카드가 있으니 '+name+' 또는 지금 낼 수 있는 특수 카드를 고르세요. '+rule+exception;
+ return name+' 카드가 없으니 다른 수트를 내도 돼요.'+exception+' '+rule;
 }
 function roundHint(state){
  switch(state.phase){
@@ -278,7 +278,7 @@ function withCardNote(card,node){
  const tip=el('span',undefined,'card-note');tip.hidden=true;
  const activeEffect=event===15&&index===2?'오늘은 호출 방어가 무효예요. 호출과 일반 카드에 모두 집니다.':
   event===15&&index===1?'오늘은 모든 일반 카드와 업무 지시 캡처를 이깁니다.':effect;
- tip.append(el('strong',face(card)),el('em','“'+flavor+'”'),el('span',activeEffect+(event===20&&index===0?' 오늘은 연차로 지면 스트레스도 1 늘어요.':'')),el('small','종류와 상관없이 낼 수 있어요. 같은 우선순위끼리는 먼저 낸 카드가 이겨요.'));
+ tip.append(el('strong',face(card)),el('em','“'+flavor+'”'),el('span',activeEffect+(event===20&&index===0?' 오늘은 연차로 지면 스트레스도 1 늘어요.':'')),el('small','선도 수트와 상관없이 낼 수 있어요.'));
  tip.id='card-note-'+(++noteId);info.setAttribute('aria-controls',tip.id);info.setAttribute('aria-describedby',tip.id);node.setAttribute('aria-describedby',tip.id);
  function show(pin=false){
   if(openNote?.wrap!==wrap){closeNote();openNote={wrap,tip,info,pinned:false}}
@@ -295,6 +295,30 @@ function withCardNote(card,node){
  wrap.append(node,info,tip);return wrap;
 }
 let noteId=0;
+function scoreCard(state,player,name){
+ const mine=player.seat===state.me;
+ const card=el('article',undefined,'round-score'+(mine?' my-score':''));
+ card.append(el('h3',mine?'내 정산':name));
+ const error=Math.abs(player.bid-player.points);
+ const signed=n=>n>0?'+'+n:String(n);
+ card.append(el('p','예측 '+player.bid+'번 · 실제 '+player.points+'번 → '+(error?'오차 +'+error:'적중')));
+ const effects=[];
+ let cardDelta=0;
+ for(const trick of state.history){
+  const play=trick.table.find(t=>t.seat===player.seat);
+  if(play && (play.card===59 || (play.card===60 && trick.winner!==player.seat))){
+   effects.push('〈'+face(play.card)+'〉 −1');
+   cardDelta--;
+  }
+ }
+ const eventDelta=player.delta-cardDelta+player.penalty-error;
+ if(eventDelta)effects.push('〈'+state.event.title+'〉 '+signed(eventDelta));
+ const net=player.delta+player.penalty;
+ const outcome='스트레스 '+player.stress+(net===0?' 유지':player.stress===0?' (최저 0)':'');
+ effects.push(outcome);
+ card.append(el('p',effects.join(' → ')));
+ return card;
+}
 function render(){
  closeNote();noteId=0;
  game.replaceChildren();const panel=(cls='')=>{const box=el('section',undefined,'panel '+cls);game.append(box);return box};
@@ -316,7 +340,6 @@ function render(){
  if(s.phase==='lobby'){heading('출근 대기 · '+s.players.length+'/6');box.append(el('p','한 사람씩 카드를 한 장 내요. 예를 들어 회의가 먼저 나오면 회의 카드를 따라 내고, 보통 가장 높은 회의 카드가 이겨요.','rule-hint'));box.append(s.me===0?btn('게임 시작',()=>action('start'),s.players.length<3):el('p','방장이 시작하면 손패를 받습니다.'));if(s.players.length<3)box.append(el('p','최소 3명이 모이면 시작할 수 있습니다.'));return}
  if(s.revealed?.length)box.append(el('p','공개한 카드 · '+s.revealed.map(t=>name(t.seat)+' '+playedLabel(t.card)).join(' / ')));
  if(s.phase==='choose')heading(s.event.id===11?'오른쪽에 건넬 한 장':'공개할 한 장');
- if(s.phase==='bid'){heading('비밀 비딩');if(!me.out){if(me.submitted)box.append(el('p','내 예측 '+s.myBid+' · 다른 직원의 제출을 기다립니다.'));else for(let i=0;i<=(s.event.id===9?10:5);i++)box.append(btn(String(i),()=>action('bid',i)))}}
  if(s.phase==='play'){
   heading('트릭 '+s.trick+' / 5');
   box.append(el('p',s.turn===s.me?'내 차례입니다. 카드를 한 장 내세요.':name(s.turn)+' 차례입니다.'));
@@ -333,17 +356,34 @@ function render(){
  }
  if(s.phase==='score'||s.phase==='end'){
   heading(s.phase==='end'?(s.winners.length?'승리 · '+s.winners.map(name).join(', '):'경기 종료'):'라운드 정산');
-  for(const p of s.players.filter(p=>!s.forfeitEnd && !p.left && p.bid!==null && s.history.some(h=>h.table.some(t=>t.seat===p.seat))))box.append(el('p',name(p.seat)+'　비딩 '+p.bid+' / 획득 '+p.points+ '\n비딩 정산 '+p.penalty+'　· 카드 및 이벤트 '+p.delta+'\n누적 '+p.stress,'score-lines'));
+  if(!s.forfeitEnd){
+   const scored=s.players.filter(p=>!p.left && p.bid!==null && s.history.some(h=>h.table.some(t=>t.seat===p.seat)));
+   for(const p of [me,...scored.filter(p=>p!==me)].filter(p=>scored.includes(p)))box.append(scoreCard(s,p,name(p.seat)));
+  }
   if(s.phase==='score'&&!me.out)box.append(btn('다음 라운드',()=>action('next')));
   if(s.forfeitEnd)box.append(el('p','남은 재직자가 한 명 이하라 경기가 종료됐습니다.'));
  }
  const results=(s.history||[]).map((h,i)=>(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1));
- if(results.length)box.prepend(el('p',results.at(-1),'trick-result'));
- const hint=roundHint(s);if(hint)box.append(el('p',hint,'rule-hint'));
- if(s.hand.length && !me.out){box.append(el('h3',s.phase==='choose'&&me.submitted?'선택 완료 · 다른 직원 대기':'내 손패'));const row=el('div',undefined,'cards');for(const c of s.hand){const allowed=s.phase==='choose'?!me.submitted:s.legal.includes(c);
+ if(results.length && s.phase==='play')box.prepend(el('p',results.at(-1),'trick-result'));
+ const hint=roundHint(s);if(hint && s.phase!=='bid')box.append(el('p',hint,'rule-hint'));
+ if(s.hand.length && !me.out){box.append(el('h3',s.phase==='choose'&&me.submitted?'선택 완료 · 다른 직원 대기':'내 손패'));const row=el('div',undefined,s.phase==='bid'?'cards bid-hand':'cards');for(const c of s.hand){const allowed=s.phase==='choose'?!me.submitted:s.legal.includes(c);
  const b=btn('',()=>action(s.phase==='choose'?'choose':'play',c),!allowed);
  cardFace(b,c);
  row.append(withCardNote(c,b))}box.append(row)}
+ if(s.phase==='bid'){
+  board.before(box);
+  heading('이번에 몇 번 이길까요?');
+  box.append(el('p',hint,'rule-hint'));
+  if(!me.out){
+   if(me.submitted)box.append(el('p','내 예측 '+s.myBid+' · 다른 직원의 제출을 기다립니다.'));
+   else for(let i=0;i<=(s.event.id===9?10:5);i++)box.append(btn(String(i),()=>action('bid',i)));
+  }
+ }
+ if(s.phase==='score'||s.phase==='end')board.before(box);
+ if(s.phase==='play' && s.turn===s.me && !me.out && s.hand.includes(61) && !(s.table.at(-1)?.card<52)){
+  const reason=s.hand.length===1?'마지막 한 장이라 복사 효과 없이 낼 수 있어요.':s.table.length?'바로 앞이 특수 카드라 지금은 복사할 수 없어요.':'첫 카드로는 복사할 대상이 없어요.';
+  box.append(el('p','최종_진짜최종 · '+reason,'rule-hint'));
+ }
  if(results.length){
   const log=panel();log.append(el('h3','트릭 기록'));
   s.history.forEach((h,i)=>{

@@ -65,3 +65,9 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 #collected-cards h3 { font-size:15px; margin:5px 0; }
 #collected-cards article p { margin:0; font-size:14px; }
 @media(max-width:480px){#collected-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+
+.bid-hand .playing-card:disabled { opacity:1; }
+.bid-hand { margin-bottom:18px; }
+.round-score { border-top:1px solid var(--line); padding:12px 4px; }
+.round-score h3,.round-score p { margin:3px 0; }
+.my-score { background:#edf4ed; padding:12px; border-radius:8px; }
