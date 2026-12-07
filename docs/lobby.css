@@ -236,3 +236,14 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 @media(prefers-reduced-motion:reduce){
  .motion-event .comic-event,.motion-deal > *,.motion-played,.motion-bids span,.motion-turn,.resignation-stamp.motion-stamp,#settlement[open],#settlement[open]::backdrop { animation:none; }
 }
+.motion-phase { animation:phase-in .34s ease-out both; }
+.motion-next-trick,.motion-bid-saved { animation:event-enter .34s ease-out both; }
+.bid-wait { padding:8px 12px; border-radius:6px; background:#e5efe7; }
+#game button { transition:background-color .16s ease,color .16s ease,box-shadow .16s ease,border-color .16s ease; }
+#game .motion-event .comic-event { animation-duration:.62s; }
+#game .motion-bids span { animation-duration:.48s; }
+@keyframes phase-in { from { opacity:.42; transform:translateY(6px); } to { opacity:1; transform:none; } }
+@media(prefers-reduced-motion:reduce){
+ .motion-phase,.motion-next-trick,.motion-bid-saved { animation:none; }
+ #game button { transition:none; }
+}

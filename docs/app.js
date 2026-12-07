@@ -172,7 +172,9 @@ function accept(next){
    (newPlay||next.trick!==previous?.trick||next.turn!==previous?.turn);
   const departures=new Set(next.players.filter(player=>player.out && player.stress>=10 &&
    previous?.players[player.seat]?.out===false).map(player=>player.seat));
-  render({newRound,newPlay,placed,newTurn,departures});
+  const phaseChanged=previous?.phase!==next.phase;
+  const bidSubmitted=next.phase==='bid' && next.myBid!=null && previous?.myBid==null;
+  render({newRound,newPlay,placed,newTurn,departures,phaseChanged,bidSubmitted});
  }
  updateCountdown();
  if(first&&!s.spectating&&s.phase!=='end')startHeartbeat();
@@ -416,10 +418,12 @@ function render(motion={}){
  clearTimeout(trickRevealTimer);
  const revealRemaining=trickRevealUntil-performance.now();
  const revealing=revealRemaining>0;
- if(revealing)trickRevealTimer=setTimeout(()=>render({newTurn:s.phase==='play'&&s.turn===s.me}),Math.ceil(revealRemaining));
+ if(revealing)trickRevealTimer=setTimeout(()=>render({nextTrick:s.phase==='play',newTurn:s.phase==='play'&&s.turn===s.me}),Math.ceil(revealRemaining));
  if(!['score','end'].includes(s.phase) && $('settlement').open)$('settlement').close();
  if(!['score','end'].includes(s.phase))settlementKey=undefined;
  game.dataset.stage=s.phase==='lobby'?'lobby':'match';
+ const eventKey=s.event?s.code+':'+s.round+':'+s.event.id:null;
+ const previousEvent=game.querySelector('.panel.event');
  game.replaceChildren();const panel=(cls='')=>{const box=el('section',undefined,'panel '+cls);game.append(box);return box};
  const name=i=>s.players[i].name+' · '+(i+1)+'번';
  const owner=s.players.find(p=>!p.left)??s.players[0];
@@ -429,7 +433,14 @@ function render(motion={}){
  bar.firstChild.append(el('small',(s.spectating?' · 관전':s.phase==='lobby'?' · 대기실':' · 경기')+' · '+modeName(s.mode)+' · '+(s.round?s.round+'/':'최대 ')+(s.maxRounds??10)+'라운드','meta'));
  const controls=el('div',undefined,'room-controls');
  controls.append(bar.lastChild,btn('방 나가기',leaveRoom));bar.append(controls);
- if(s.event)panel(motion.newRound?'event motion-event':'event').append(eventPanel(s.event.id,s.event.title,s.event.text,s.round));
+ if(eventKey){
+  if(previousEvent?.dataset.eventKey===eventKey)game.append(previousEvent);
+  else{
+   const event=panel(motion.newRound?'event motion-event':'event');
+   event.dataset.eventKey=eventKey;
+   event.append(eventPanel(s.event.id,s.event.title,s.event.text,s.round));
+  }
+ }
  const board=panel('player-board'), people=el('div',undefined,'people');board.append(people);
  const portraits=roomAvatars(s.code);
  for(const p of s.players){const item=el('div',undefined,'person'+(p.seat===s.me?' mine':''));item.append(playerAvatar(p,portraits[p.seat],motion.departures?.has(p.seat)),el('strong',name(p.seat)+(p.seat===s.me?' (나)':'')),el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+p.stress+' / 10'));
@@ -448,12 +459,13 @@ function render(motion={}){
   }
   board.append(audience);
  }
- const me=s.players[s.me]??{out:true},box=panel('round-action'),heading=t=>box.append(el('h2',t));
+ const me=s.players[s.me]??{out:true},box=panel('round-action'+(motion.phaseChanged?' motion-phase':'')),heading=t=>box.append(el('h2',t));
  if(s.phase==='lobby'){heading('출근 대기 · '+s.players.length+'/6');box.append(el('p','한 사람씩 카드를 한 장 내요. 예를 들어 회의가 먼저 나오면 회의 카드를 따라 내고, 보통 가장 높은 회의 카드가 이겨요.','rule-hint'));box.append(s.me===0?btn('게임 시작',()=>action('start'),s.players.length<3):el('p','방장이 시작하면 손패를 받습니다.'));if(s.players.length<3)box.append(el('p','최소 3명이 모이면 시작할 수 있습니다.'));return}
  if(s.revealed?.length)box.append(el('p','공개한 카드 · '+s.revealed.map(t=>name(t.seat)+' '+playedLabel(t.card)).join(' / ')));
  if(s.phase==='choose')heading(s.event.id===11?'오른쪽에 건넬 한 장':'공개할 한 장');
  if(s.phase==='play'){
-  heading('트릭 '+s.trick+' / 5');
+  const turnHeading=el('h2','트릭 '+s.trick+' / 5',motion.nextTrick?'motion-next-trick':'');
+  box.append(turnHeading);
   box.append(el('p',revealing?'트릭 결과를 확인하는 중이에요.':s.turn===s.me?'내 차례입니다. 카드를 한 장 내세요.':name(s.turn)+' 차례입니다.',s.turn===s.me?'turn-banner my-turn'+(motion.newTurn&&!revealing?' motion-turn':''):'turn-banner'));
   if(s.trick===1 && !s.table.length){
    const reveal=el('div',undefined,motion.newPlay?'bid-reveal motion-bids':'bid-reveal');
@@ -538,7 +550,7 @@ function render(motion={}){
   box.append(el('p',hint,'rule-hint'));
   if(!me.out){
    if(s.zeroBidRisk && !me.submitted)box.append(el('p','0번 도전 · 한 번도 안 이기면 스트레스 1 회복. 실패하면 오차 벌점에 +1.','rule-hint'));
-   if(me.submitted)box.append(el('p','내 예측 '+s.myBid+' · 다른 직원의 제출을 기다립니다.'));
+   if(me.submitted)box.append(el('p','내 예측 '+s.myBid+' · 다른 직원의 제출을 기다립니다.',motion.bidSubmitted?'bid-wait motion-bid-saved':'bid-wait'));
    else{
     const draftKey=s.code+':'+s.round;
     if(bidDraft?.key!==draftKey)bidDraft={key:draftKey,value:null};
