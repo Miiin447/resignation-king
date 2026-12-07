@@ -1,5 +1,5 @@
 import {url as hostedUrl,publishableKey} from './config.js';
-import {documentArt} from './scene.js';
+import {specialArt} from './scene.js';
 import {unlockSound,soundEnabled,setSound,playSound,soundForUpdate} from './sound.js';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
@@ -41,9 +41,9 @@ function workFace(node,card){
  illustration.setAttribute('aria-hidden','true');
  node.replaceChildren(top,illustration,el('small',tool),el('strong',task));
 }
-function documentFace(node,index){
- node.classList.add('document-face');
- const image=el('img');image.alt='';image.src=documentArt[index];image.decoding='async';
+function specialFace(node,index){
+ node.classList.add('special-face');
+ const image=el('img');image.alt='';image.src=specialArt[index];image.decoding='async';
  node.replaceChildren(el('small','특수 카드'),image,el('strong',special[index]));
 }
 function btn(txt,action,disabled=false){const b=el('button',txt);b.disabled=disabled;b.onclick=()=>run(action);return b}
@@ -152,9 +152,9 @@ window.addEventListener('storage',e=>{
  if(s && e.key===key+'-room' && e.oldValue===s.code && e.newValue===null)location.replace(location.pathname);
 });
 const specialNotes = [
- ['오늘은 제 자리가 비어 있습니다.','일반 카드에 집니다.'],
- ['잠깐, 대표님 전화입니다.','모든 일반 카드를 이깁니다. 같은 트릭에 업무 지시 캡처가 나오면 캡처가 이깁니다.'],
- ['말씀하신 내용, 여기 있습니다.','같은 트릭에 대표 직통 호출이 있으면 호출을 이깁니다. 호출이 없으면 일반 카드에 집니다.'],
+ ['찾으시는 분은 오늘 연차입니다.','일반 카드에 집니다.'],
+ ['잠깐, 제 자리로 와 보세요.','모든 일반 카드를 이깁니다. 같은 트릭에 업무 지시 캡처가 나오면 캡처가 이깁니다.'],
+ ['어제 이렇게 말씀하셨는데요.','같은 트릭에 대표 직통 호출이 있으면 호출을 이깁니다. 호출이 없으면 일반 카드에 집니다.'],
  ['메신저가 울리기 전에 2층 계단만 내려가면 퇴근.','일반 카드에 집니다. 내면 라운드 정산 때 스트레스가 1 줄어듭니다.']
 ];
 const eventImages=new Map();
@@ -255,9 +255,9 @@ function withCardNote(card,node){
  if(card<52)return node;
  const index=card<55?0:card<57?1:card<59?2:3;
  const [flavor,effect]=specialNotes[index], event=s.event.id;
- if(node.classList.contains('card'))documentFace(node,index);
+ if(node.classList.contains('card'))specialFace(node,index);
  else if(node.classList.contains('played')){
-  const thumb=el('img',undefined,'played-document');thumb.src=documentArt[index];thumb.alt='';node.prepend(thumb);
+  const thumb=el('img',undefined,'played-special');thumb.src=specialArt[index];thumb.alt='';node.prepend(thumb);
  }
  const wrap=el('span',undefined,'special-card'), info=el('button','ⓘ','note-button');
  info.type='button';info.setAttribute('aria-label',face(card)+' 설명');info.setAttribute('aria-expanded','false');
