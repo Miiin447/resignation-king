@@ -51,8 +51,12 @@ async function setup(){
  if(url){
   await new Promise((ok,no)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.min.js';script.onload=ok;script.onerror=()=>no(Error('Supabase 연결 모듈을 불러오지 못했습니다.'));document.head.append(script)});
   client=window.supabase.createClient(url,publishableKey);
-  const {data,error:err}=await client.auth.getSession();if(err)throw err;
-  if(!data.session){const r=await client.auth.signInAnonymously();if(r.error)throw r.error}
+  token=localStorage.getItem(key+'-token');
+  if(!token){
+   const r=await client.functions.invoke('game',{body:{type:'session'}});
+   if(r.error)throw r.error;
+   token=r.data.token;localStorage.setItem(key+'-token',token);
+  }
  }else{
   token=localStorage.getItem(key+'-token');
   if(!token)await newSession();
@@ -61,7 +65,7 @@ async function setup(){
 async function newSession(){const r=await fetch('./api/session',{method:'POST'});if(!r.ok)throw Error('로컬 서버로 실행하거나 배포 연결을 설정하세요.');token=(await r.json()).token;localStorage.setItem(key+'-token',token)}
 async function request(a){
  if(client){
-  const {data,error:err}=await client.functions.invoke('game',{body:a});
+  const {data,error:err}=await client.functions.invoke('game',{body:a,headers:{'x-office-session':token}});
   if(err){const info=await err.context?.json?.().catch(()=>null);throw Error(info?.error||err.message)}return data;
  }
  async function post(){return fetch('./api/game',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(a)})}
@@ -72,7 +76,7 @@ async function request(a){
 function accept(next){
  if(s && s.code===next.code && s.version>=next.version)return;
  const first=!s;s=next;entrance.hidden=true;localStorage.setItem(key+'-room',s.code);render();
- if(first&&client)channel=client.channel('office-'+s.code).on('postgres_changes',{event:'UPDATE',schema:'public',table:'office_ticks',filter:'code=eq.'+s.code},()=>refresh()).subscribe(status=>{if(status==='SUBSCRIBED')refresh()});
+ if(first&&client&&s.signalTopic)channel=client.channel(s.signalTopic).on('broadcast',{event:'update'},()=>refresh()).subscribe(status=>{if(status==='SUBSCRIBED')refresh()});
 }
 async function refresh(){
  if(!s||polling)return;polling=true;
