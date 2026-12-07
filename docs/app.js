@@ -1,3 +1,4 @@
+import {events} from './catalog-events.js';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js';
 import {unlockSound,soundEnabled,setSound,playSound,soundForUpdate} from './sound.js';
@@ -43,25 +44,24 @@ function btn(txt,action,disabled=false){const b=el('button',txt);b.disabled=disa
 let client,token,s,channel,busy=false,polling=false;
 const previewOnly=!url && location.hostname.endsWith('.github.io');
 const key='office-'+location.pathname+'-'+url;
-const collectionPrefix=key+'-played-face-';
-function recordPlayed(state){
- const seen=new Set();
- for(const {card} of [...(state.table||[]),...(state.history||[]).flatMap(trick=>trick.table)]){
-  if(Number.isInteger(card)&&card>=0&&card<60)seen.add(faceIndexFor(card));
- }
- for(const index of seen){
-  if(!localStorage.getItem(collectionPrefix+index))localStorage.setItem(collectionPrefix+index,'1');
+function showCatalogGroup(){
+ const group=$('catalog-group').value;
+ const grid=$('collected-cards');
+ grid.replaceChildren();
+ const isEvent=group==='event',isSpecial=group==='special';
+ $('catalog-rule').textContent=isEvent?'라운드 시작에 공개하며, 그 라운드에만 적용해요.':isSpecial?'어떤 수트에도 낼 수 있어요. 같은 우선순위라면 먼저 낸 카드가 이겨요.':'선도 수트나 으뜸패여야 이길 수 있어요. 보통 같은 수트에서는 높은 숫자가 이기고, 이벤트에 따라 달라져요.';
+ const count=isEvent?events.length:isSpecial?special.length:13;
+ for(let i=0;i<count;i++){
+  const card=Number(group)*13+i;
+  const title=isEvent?events[i][0]:isSpecial?special[i]:playedLabel(card);
+  const effect=isEvent?events[i][1]:isSpecial?specialNotes[i][1]:symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
+  const item=el('article'),img=el('img');img.alt='';img.loading='lazy';
+  img.src=isEvent?'./events/'+i+'.webp':cardArt[isSpecial?52+i:card];
+  item.append(img,el('h3',title),el('p',effect));grid.append(item);
  }
 }
-$('open-collection').onclick=()=>{
- const grid=$('collected-cards');grid.replaceChildren();
- cardArt.forEach((source,index)=>{
-  if(!localStorage.getItem(collectionPrefix+index))return;
-  const img=el('img');img.src=source;img.alt=playedLabel(index<52?index:[52,55,57,59][index-52]);grid.append(img);
- });
- if(!grid.childElementCount)grid.append(el('p','아직 사용한 카드가 없어요.'));
- $('collection').showModal();
-};
+$('catalog-group').onchange=showCatalogGroup;
+$('open-collection').onclick=()=>{showCatalogGroup();$('collection').showModal()};
 const invite=new URL(location.href).searchParams.get('room')?.toUpperCase();
 $('nick').value=localStorage.getItem(key+'-name')||'';
 $('invite').hidden=!invite;
@@ -126,7 +126,7 @@ function accept(next){
  }
  const first=!s, {version,serverNow,waiting,signalTopic,...screen}=next;
  const previous=s&&Object.fromEntries(Object.entries(s).filter(([field])=>!['version','serverNow','waiting','signalTopic'].includes(field)));
- recordPlayed(next);
+
  soundForUpdate(s,next);
  s=next;synchronizedAt=performance.now();
  entrance.hidden=true;localStorage.setItem(key+'-room',s.code);

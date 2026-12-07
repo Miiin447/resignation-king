@@ -43,12 +43,9 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
  .lobby-identity input { flex:1; min-width:120px; }
  .lobby-columns h2 { font-size:19px; }
 }
-.resign-desk { position:relative; isolation:isolate; display:grid; place-items:center; overflow:hidden; border-left:2px solid #23392e; padding:15px; background-color:#e1c39c; background-image:repeating-linear-gradient(0deg,transparent 0 29px,#91684624 30px 31px); }
-.resign-paper { position:relative; width:min(82%,285px); padding:12px 8% 20px; color:#362f2b; background:#fff7e5; border:1px solid #786d5b; box-shadow:5px 5px #e4dcc8,6px 6px #877861,10px 12px 0 #60493042; transform:rotate(-5deg); }
-.resign-paper strong { display:block; text-align:center; font-family:Georgia,"Batang",serif; font-size:clamp(22px,3.8vw,44px); letter-spacing:.17em; margin:0 0 10px; }
-.resign-paper div { padding:5px 0; border-bottom:1px solid #afa491; font-size:clamp(10px,1.25vw,15px); white-space:nowrap; }
-.resign-paper b { position:absolute; right:-8px; bottom:8px; transform:rotate(-10deg); border:3px double currentColor; border-radius:4px; padding:0 4px; color:#ae452d; background:#fff3dc; font-size:clamp(14px,2.2vw,28px); }
-@media(max-width:680px){.resign-desk{padding:8px}.resign-paper{width:96%;padding:10px 8px 23px}.resign-paper strong{margin-bottom:2px}.resign-paper b{bottom:1px;right:1px}}.header-tools { display:flex; align-items:center; gap:7px; }
+.resign-hero { position:relative; overflow:hidden; border-left:2px solid #23392e; }
+.resign-hero img { position:absolute; width:100%; height:100%; object-fit:cover; object-position:50% 20%; }
+.header-tools { display:flex; align-items:center; gap:7px; }
 #open-collection { border-radius:30px; font-size:13px; background:transparent; border-color:#bdc4b9; }
 #collection { width:min(580px,92vw); max-height:82vh; border:1px solid #a9b5a9; border-radius:12px; color:#223a2e; background:#fffdf7; padding:20px; }
 #collection::backdrop { background:#192e27a6; }
@@ -60,3 +57,11 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 .game-guide p { margin:6px 0 12px; }
 .game-guide p,.panel p,.card-note,#collection p { word-break:keep-all; overflow-wrap:anywhere; line-height:1.65; }
 .rule-hint,.score-lines { white-space:pre-line; }
+
+.catalog-filter { margin-top:16px; }
+.catalog-filter select { padding:8px; font:inherit; }
+#collected-cards { grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr)); gap:16px; }
+#collected-cards article { min-width:0; }
+#collected-cards h3 { font-size:15px; margin:5px 0; }
+#collected-cards article p { margin:0; font-size:14px; }
+@media(max-width:480px){#collected-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
