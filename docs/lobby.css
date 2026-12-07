@@ -172,10 +172,11 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
  #game > .round-action { grid-area:action; overflow:auto; }
  #game > .trick-log { grid-area:log; max-height:26vh; overflow:auto; margin:0; padding:10px; }
  #game[data-stage=lobby] { grid-template-rows:auto minmax(0,1fr); grid-template-areas:"room room" "players action"; }
- #game .event .comic-event { grid-template-columns:82px minmax(0,1fr); align-items:center; }
- #game .event .comic-caption { padding:8px; }
- #game .event .comic-caption h2 { font-size:17px; }
- #game .event .comic-caption p { font-size:13px; }
+ #game .event .comic-event { grid-template-columns:1fr; align-items:start; }
+ #game .event .comic-event img { width:100%; height:clamp(140px,23vh,245px); aspect-ratio:auto; object-fit:contain; background:#e6dfcf; }
+ #game .event .comic-caption { padding:10px 12px; }
+ #game .event .comic-caption h2 { font-size:21px; }
+ #game .event .comic-caption p { font-size:15px; }
  #game .player-board .people { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
  #game .player-board .person { padding:6px; font-size:13px; }
  #game .player-avatar { width:60px; height:60px; }
