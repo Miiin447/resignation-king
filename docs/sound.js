@@ -87,7 +87,7 @@ export function soundForUpdate(previous,next){
   return;
  }
  if(newTricks>oldTricks)playSound('trick',.12);
- if(next.phase==='score'&&previous.phase!=='score'&&next.players[next.me].stress>previous.players[previous.me].stress){
+ if(next.me!=null&&previous.me!=null&&next.phase==='score'&&previous.phase!=='score'&&next.players[next.me].stress>previous.players[previous.me].stress){
   playSound('stress',newTricks>oldTricks ? .38 : .12);
  }
 }

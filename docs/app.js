@@ -1,7 +1,7 @@
 import {events} from './catalog-events.js';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=special6';
-import {unlockSound,soundEnabled,setSound,playSound,soundForUpdate} from './sound.js';
+import {unlockSound,soundEnabled,setSound,playSound,soundForUpdate} from './sound.js?v=trickbeat1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle');
@@ -145,6 +145,8 @@ $('chat-form').onsubmit=async event=>{
  }catch(error){$('chat-error').textContent=error.message}
  finally{button.disabled=false}
 };
+let trickRevealUntil=0;
+const trickRevealMs=1300;
 function accept(next){
  if(s&&s.code===next.code&&s.version>next.version)return;
  if(next.timedOut){
@@ -154,6 +156,8 @@ function accept(next){
  const first=!s, {version,serverNow,waiting,signalTopic,chat,...screen}=next;
  const previous=s&&Object.fromEntries(Object.entries(s).filter(([field])=>!['version','serverNow','waiting','signalTopic','chat'].includes(field)));
 
+ if(s?.code!==next.code || s.round!==next.round)trickRevealUntil=0;
+ else if((next.history?.length??0)>(s.history?.length??0))trickRevealUntil=performance.now()+trickRevealMs;
  soundForUpdate(s,next);
  s=next;synchronizedAt=performance.now();
  entrance.hidden=true;localStorage.setItem(key+'-room',s.code);
@@ -440,7 +444,8 @@ function render(){
  }
  const results=(s.history||[]).map((h,i)=>(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1));
  if(results.length && (s.phase==='play' || (!s.forfeitEnd && ['score','end'].includes(s.phase)))){
-  if(!s.table.length){
+  const revealRemaining=trickRevealUntil-performance.now();
+  if(!s.table.length && revealRemaining>0){
    const last=s.history.at(-1);
    const result=el('section',undefined,'last-trick');
    result.append(el('h3','직전 트릭'));
@@ -452,8 +457,9 @@ function render(){
     item.append(card,el('small',s.players[entry.seat].name+(winner?' · 승리':''),'played-by'));
     cards.append(item);
    }
-   result.append(cards,el('p',results.at(-1),'trick-result'));
-   box.append(result);
+   result.append(cards);
+   box.append(result,el('p',results.at(-1),'trick-result'));
+   setTimeout(()=>result.remove(),revealRemaining);
   }else box.append(el('p',results.at(-1),'trick-result'));
  }
  const hint=roundHint(s);if(hint && s.phase!=='bid')box.append(el('p',hint,'rule-hint'));
