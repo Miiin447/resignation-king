@@ -126,7 +126,7 @@ function renderChat(messages){
  if(!messages.length || messages.at(-1).id===lastChatId)return;
  if(!lastChatId)log.replaceChildren();
  for(const message of messages.filter(message=>message.id>lastChatId)){
-  const line=el('p');line.append(el('strong',message.name),el('span',message.text));log.append(line);
+  const line=el('p');line.append(el('strong',message.name+(message.spectator?' · 입사 예정자':'')),el('span',message.text));log.append(line);
  }
  while(log.children.length>40)log.firstElementChild.remove();
  lastChatId=messages.at(-1).id;
@@ -160,7 +160,7 @@ function accept(next){
  renderChat(chat??[]);
  if(!previous||JSON.stringify(screen)!==JSON.stringify(previous))render();
  updateCountdown();
- if(first&&s.phase!=='end')startHeartbeat();
+ if(first&&!s.spectating&&s.phase!=='end')startHeartbeat();
  if(s.phase==='end'){heartbeat?.terminate();heartbeat=null;}
  if(first&&client&&s.signalTopic)channel=client.channel(s.signalTopic).on('broadcast',{event:'update'},()=>refresh()).subscribe(status=>{if(status==='SUBSCRIBED')refresh()});
 }
@@ -178,7 +178,7 @@ function returnToEntrance(){
  location.replace(location.pathname);
 }
 async function leaveRoom(){
- const competing=!['lobby','end'].includes(s.phase)&&!s.players[s.me].out;
+ const competing=!s.spectating&&!['lobby','end'].includes(s.phase)&&!s.players[s.me].out;
  if(competing && !window.confirm('경기를 포기하고 나갈까요? 이 경기에는 다시 참가할 수 없습니다.'))return;
  try{
   const result=await request({type:'leave',code:s.code,phase:s.phase,round:s.round,trick:s.trick??0});
@@ -274,7 +274,7 @@ function trickHint(state){
  const rule='같은 '+name+'끼리는 '+(low?'낮은':'높은')+' 숫자가 이겨요.';
  const exception=trump>=0 && trump!==suit?' 다른 일반 카드 중에는 으뜸패('+symbols[trump]+')만 '+name+' 카드를 이겨요.':' 다른 종류의 일반 카드는 '+name+' 카드를 이길 수 없어요.';
  if(event===10)return '이번에는 선도 수트를 따르지 않아도 돼요. '+rule+exception;
- if(state.players[state.me].out)return name+' 카드가 있으면 같은 종류를 내요. '+rule+exception;
+ if(state.spectating||state.players[state.me].out)return name+' 카드가 있으면 같은 종류를 내요. '+rule+exception;
  if(follows)return name+' 카드가 있으니 '+name+' 또는 지금 낼 수 있는 특수 카드를 고르세요. '+rule+exception;
  return name+' 카드가 없으니 다른 수트를 내도 돼요.'+exception+' '+rule;
 }
@@ -373,13 +373,14 @@ function playerAvatar(player,portrait){
 function render(){
  closeNote();noteId=0;
  handObserver?.disconnect();
+ game.dataset.stage=s.phase==='lobby'?'lobby':'match';
  game.replaceChildren();const panel=(cls='')=>{const box=el('section',undefined,'panel '+cls);game.append(box);return box};
  const name=i=>s.players[i].name+' · '+(i+1)+'번';
  const owner=s.players.find(p=>!p.left)??s.players[0];
  const bar=panel('bar');bar.append(el('h2',owner.name+'의 회의실'),btn('초대 링크 복사',async()=>{
   const link=new URL(location.href);link.search='';link.searchParams.set('room',s.code);await navigator.clipboard.writeText(link.href);error('Teams에 붙여넣을 방 링크를 복사했습니다.');
  }));
- bar.firstChild.append(el('small',' · '+modeName(s.mode)+' · '+(s.round?s.round+'/':'최대 ')+(s.maxRounds??10)+'라운드','meta'));
+ bar.firstChild.append(el('small',(s.spectating?' · 관전':s.phase==='lobby'?' · 대기실':' · 경기')+' · '+modeName(s.mode)+' · '+(s.round?s.round+'/':'최대 ')+(s.maxRounds??10)+'라운드','meta'));
  const controls=el('div',undefined,'room-controls');
  controls.append(bar.lastChild,btn('방 나가기',leaveRoom));bar.append(controls);
  if(s.event)panel('event').append(eventPanel(s.event.id,s.event.title,s.event.text,s.round));
@@ -391,7 +392,17 @@ function render(){
   item.append(el('small',p.bid===0 && s.zeroBidRisk?'0번 도전':'비딩 '+p.bid,'bid-badge'),el('small','획득 '+p.points,'bid-tally'));
  }
  const reconnect=el('div',undefined,'presence-note');reconnect.dataset.reconnectSeat=p.seat;reconnect.hidden=true;item.append(reconnect);people.append(item)}
- const me=s.players[s.me],box=panel('round-action'),heading=t=>box.append(el('h2',t));
+ if(s.spectators?.length){
+  const audience=el('div',undefined,'spectator-board');
+  audience.append(el('h3','관전자 · '+s.spectators.length+'명'));
+  for(const nickname of s.spectators){
+   const profile=el('div',undefined,'spectator-profile');
+   profile.append(el('span',undefined,'spectator-silhouette'),el('strong','입사 예정자'),el('span',nickname));
+   audience.append(profile);
+  }
+  board.append(audience);
+ }
+ const me=s.players[s.me]??{out:true},box=panel('round-action'),heading=t=>box.append(el('h2',t));
  if(s.phase==='lobby'){heading('출근 대기 · '+s.players.length+'/6');box.append(el('p','한 사람씩 카드를 한 장 내요. 예를 들어 회의가 먼저 나오면 회의 카드를 따라 내고, 보통 가장 높은 회의 카드가 이겨요.','rule-hint'));box.append(s.me===0?btn('게임 시작',()=>action('start'),s.players.length<3):el('p','방장이 시작하면 손패를 받습니다.'));if(s.players.length<3)box.append(el('p','최소 3명이 모이면 시작할 수 있습니다.'));return}
  if(s.revealed?.length)box.append(el('p','공개한 카드 · '+s.revealed.map(t=>name(t.seat)+' '+playedLabel(t.card)).join(' / ')));
  if(s.phase==='choose')heading(s.event.id===11?'오른쪽에 건넬 한 장':'공개할 한 장');
@@ -524,8 +535,8 @@ async function listRooms(){
   for(const room of rooms){
    const row=el('div',undefined,'room-row'),copy=el('div');
    copy.append(el('strong',room.host+'의 회의실'),el('small',room.count+' / 6명 · '+modeName(room.mode)+' · 최대 '+(room.maxRounds??(room.mode==='short'?5:10))+'라운드'));
-   const caption=!room.waiting?'게임 중':room.count===6?'만석':'입장';
-   row.append(copy,btn(caption,()=>enter('join',room.code),!joinable(room)));list.append(row);
+   const caption=!room.waiting?'관전':room.count===6?'만석':'입장';
+   row.append(copy,btn(caption,()=>enter(room.waiting?'join':'spectate',room.code),room.waiting&&!joinable(room)));list.append(row);
   }
  }catch(e){directoryState=null;$('rooms').replaceChildren(el('p','방 목록을 불러오지 못했습니다.','meta'))}
  finally{listing=false}

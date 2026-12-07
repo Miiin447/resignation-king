@@ -136,3 +136,10 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
  #chat-log { height:82px; }
  #room-layout .hand-jump { bottom:164px; }
 }
+.spectator-board { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; padding-top:8px; border-top:1px solid var(--line); }
+.spectator-board h3 { flex-basis:100%; margin:0 0 3px; font-size:14px; }
+.spectator-profile { width:90px; display:grid; justify-items:center; gap:3px; padding:7px; background:#ebece4; border-radius:8px; text-align:center; font-size:12px; overflow-wrap:anywhere; }
+.spectator-silhouette { display:block; width:60px; height:60px; position:relative; overflow:hidden; border-radius:6px; background:linear-gradient(105deg,#262e30 15%,#6f7b70 72%,#dfc991 73%); }
+.spectator-silhouette::before,.spectator-silhouette::after { content:""; position:absolute; background:#171f21; left:50%; transform:translateX(-50%); }
+.spectator-silhouette::before { width:22px; height:27px; border-radius:48%; top:9px; }
+.spectator-silhouette::after { width:44px; height:30px; border-radius:50% 50% 0 0; bottom:-4px; }
