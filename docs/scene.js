@@ -54,5 +54,5 @@ export const cardArt = [
  "./cards/52-ebf40d8edc3e.webp",
  "./cards/53-cac6144e4cd4.webp",
  "./cards/54-86b54e96c9d2.webp",
- "./cards/55-734a58490954.webp"
+ "./cards/55-70183fc31493.webp"
 ];
