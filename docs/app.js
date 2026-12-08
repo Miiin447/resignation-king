@@ -159,14 +159,11 @@ $('open-collection').onclick=async()=>{
 const invite=new URL(location.href).searchParams.get('room')?.toUpperCase();
 $('nick').value=localStorage.getItem(key+'-name')||'';
 $('invite').hidden=!invite;
-const nickInput=$('nick'), shareAlias=$('presence-share');
+const nickInput=$('nick');
 const aliasKey=key+'-presence-consent', roomKey=key+'-room';
-let updatePresence, sharedAlias=sessionStorage.getItem(aliasKey)||'';
+let updatePresence, sharedAlias=gameAlias(sessionStorage.getItem(aliasKey));
 let roomInAnotherTab=false;
-sharedAlias=gameAlias(sharedAlias);
 if(sharedAlias)nickInput.value=sharedAlias;
-shareAlias.checked=!!sharedAlias;
-shareAlias.disabled=!gameAlias(nickInput.value);
 
 function publishPresence(){
  if(!updatePresence)return;
@@ -189,12 +186,10 @@ function setAlias(value){
  else sessionStorage.removeItem(aliasKey);
  publishPresence();
 }
-nickInput.addEventListener('input',()=>{
- shareAlias.checked=false;
- shareAlias.disabled=!gameAlias(nickInput.value);
- setAlias('');
+nickInput.addEventListener('change',()=>setAlias(gameAlias(nickInput.value)));
+nickInput.addEventListener('keydown',event=>{
+ if(event.key==='Enter'&&!event.isComposing)setAlias(gameAlias(nickInput.value));
 });
-shareAlias.addEventListener('change',()=>setAlias(shareAlias.checked?gameAlias(nickInput.value):''));
 window.addEventListener('storage',event=>{
  if(event.key!==roomKey)return;
  roomInAnotherTab=!!event.newValue;
@@ -234,7 +229,6 @@ async function startPresence(restored){
   }
   const id=navigator.locks?await navigator.locks.request(idKey,getPresenceId):getPresenceId();
   updatePresence=connectLobbyPresence(client,id,renderPresence);
-  $('presence-consent').hidden=false;
   publishPresence();
  }catch{
   renderPresence(null,'unavailable');
