@@ -520,7 +520,11 @@ header > strong { flex:none; }
 #trick-history .bar { padding:10px 14px; border-bottom:1px solid var(--line); }
 #trick-history .bar button { padding:6px 10px; }
 #trick-history-body { padding:0 14px 10px; overflow:auto; overscroll-behavior:contain; }
-#trick-history-body p { margin:8px 0; padding-bottom:8px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+#trick-history-body article { margin:8px 0; padding-bottom:8px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+#trick-history-body article > p, #game .trick-result > p { margin:0; }
+.trick-stress { display:flex; flex-wrap:wrap; gap:3px 14px; margin:4px 0 0; padding:0; list-style:none; font-size:13px; line-height:1.45; }
+.trick-stress li { min-width:0; overflow-wrap:anywhere; word-break:keep-all; }
+.trick-stress strong { font-variant-numeric:tabular-nums; color:#693d28; }
 @media(min-width:1500px) and (min-height:790px){
  #game .play-arena { --arena-card-limit:max(98px,calc((100dvh - 475px) / 2.8)); }
  #game .play-arena .trick-table { --card-width:min(174px,16.5vh,var(--arena-card-limit),calc((100cqw - 50px) / 6)); }
@@ -546,5 +550,6 @@ header > strong { flex:none; }
  #game .people:has(> :nth-child(5)) .bid-tally { margin-inline-start:3px; }
  #game .play-arena { --arena-card-limit:max(100px,calc((100dvh - 505px) / 2.8)); gap:10px; margin-block:8px; }
  #game > .round-action { padding:10px; }
+ #game .trick-result { margin:6px 0; padding:5px 10px; }
  #game .round-content > .rule-hint { white-space:normal; margin-top:6px; font-size:13px; }
 }

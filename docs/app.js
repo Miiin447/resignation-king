@@ -422,6 +422,18 @@ function playedEffect(entry,table){
  }
  return '';
 }
+function appendTrickStress(container,state,trick){
+ if(!trick.stressEffects?.length)return;
+ const list=el('ul',undefined,'trick-stress');
+ list.setAttribute('aria-label','이번 트릭에서 정산에 반영되는 스트레스');
+ for(const {seat,amount,card} of trick.stressEffects){
+  const source=card===undefined?state.event.title:face(card);
+  const item=el('li',state.players[seat].name+' · '+source+' 효과로 ');
+  item.append(el('strong','스트레스 '+(amount>0?'+'+amount:'−'+Math.abs(amount))));
+  list.append(item);
+ }
+ container.append(list);
+}
 function trickReason(result,event,trick){
  const held=result.table.find(entry=>entry.holds!==undefined);
  const reason=baseTrickReason(result,event,trick);
@@ -831,8 +843,8 @@ function render(motion={}){
  }
  const results=(s.history||[]).map((h,i)=>(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1));
  if(results.length && (s.phase==='play' || (!s.forfeitEnd && ['score','end'].includes(s.phase)))){
+  const last=s.history.at(-1);
   if(revealing){
-   const last=s.history.at(-1);
    const result=el('section',undefined,'last-trick');
    result.append(el('h3','직전 트릭'));
    const cards=el('div',undefined,'cards trick-table');
@@ -847,9 +859,12 @@ function render(motion={}){
     cards.append(item);
    }
    result.append(cards);
-   tableArea.append(result,el('p',results.at(-1),'trick-result'));
-
-  }else tableArea.append(el('p',results.at(-1),'trick-result'));
+   tableArea.append(result);
+  }
+  const summary=el('div',undefined,'trick-result');
+  summary.append(el('p',results.at(-1)));
+  appendTrickStress(summary,s,last);
+  tableArea.append(summary);
  }
  const hint=roundHint(s);
  if(s.hand.length && !me.out){handArea.append(el('h3',s.phase==='choose'&&me.submitted?'선택 완료 · 다른 직원 대기':'내 손패 · '+s.hand.length+'장'));
@@ -931,8 +946,9 @@ function render(motion={}){
   const renderHistory=()=>{
    const log=$('trick-history-body');
    log.replaceChildren(...s.history.map((h,i)=>{
-    const entry=el('p',results[i]);
-    entry.append(el('small',h.table.map(t=>name(t.seat)+' '+playedLabel(t.card)+(t.copiedCard===undefined?'':' ('+label(t.copiedCard)+' 복사)')).join(' / '),'trick-cards'));
+    const entry=el('article');
+    entry.append(el('p',results[i]),el('small',h.table.map(t=>name(t.seat)+' '+playedLabel(t.card)+(t.copiedCard===undefined?'':' ('+label(t.copiedCard)+' 복사)')).join(' / '),'trick-cards'));
+    appendTrickStress(entry,s,h);
     return entry;
    }));
   };
