@@ -202,7 +202,6 @@ export function soundForUpdate(previous,next){
  const waiting=next.waiting??[], oldWaiting=previous.waiting??[];
  if(waiting.some(entry=>!oldWaiting.some(old=>old.seat===entry.seat)))playSound('blocked');
  else if(oldWaiting.some(entry=>!waiting.some(current=>current.seat===entry.seat)&&!next.players[entry.seat]?.left))playSound('reconnect');
- if(next.phase==='lobby'&&before<3&&after>=3)playSound('ready',.17);
  if(next.round>previous.round){playSound('round');return}
  const oldTricks=previous.history?.length??0, newTricks=next.history?.length??0;
  const cardPlayed=newTricks>oldTricks||(next.table?.length??0)>(previous.table?.length??0);

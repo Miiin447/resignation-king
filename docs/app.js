@@ -2,12 +2,20 @@ import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.j
 import {events} from './catalog-events.js?v=growing-hands1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';
-import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate} from './sound.js?v=office-feedback3';
+import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate} from './sound.js?v=lobby-ready2';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
+let readyCuePending=false;
+function announceLobbyReady(delay=0){
+ if(readyCuePending&&playSound('ready',delay))readyCuePending=false;
+}
 volumeInput.value=soundVolume();
-volumeInput.oninput=()=>{setVolume(Number(volumeInput.value));showSoundSetting()};
+volumeInput.oninput=()=>{
+ setVolume(Number(volumeInput.value));
+ if(!soundVolume())readyCuePending=false;
+ showSoundSetting();
+};
 soundPreview.onclick=previewSound;
 function showSoundSetting(){
  const active=soundEnabled();
@@ -18,11 +26,13 @@ function showSoundSetting(){
 }
 showSoundSetting();
 soundButton.onclick=()=>{
- setSound(!soundEnabled());
+ const enabled=!soundEnabled();
+ if(!enabled)readyCuePending=false;
+ setSound(enabled);
  showSoundSetting();
 };
 function unlockInteractionAudio(){
- unlockSound()?.then(()=>announceTurn());
+ unlockSound()?.then(()=>{announceLobbyReady();announceTurn()});
 }
 document.addEventListener('pointerdown',unlockInteractionAudio);
 document.addEventListener('keydown',unlockInteractionAudio);
@@ -104,7 +114,7 @@ function showCatalogGroup(){
  const grid=$('collected-cards');
  grid.replaceChildren();
  const isEvent=group==='event',isSpecial=group==='special';
- $('catalog-rule').textContent=isEvent?'라운드 시작에 공개하며, 그 라운드에만 적용해요.':isSpecial?'선도 수트와 상관없이 낼 수 있어요. 최종_진짜최종의 사용 조건은 아래 설명을 확인하세요.':'선도 수트나 으뜸패여야 이길 수 있어요. 보통 같은 수트에서는 높은 숫자가 이기고, 이벤트에 따라 달라져요.';
+ $('catalog-rule').textContent=isEvent?'라운드마다 이벤트 한 장을 공개해요. 효과는 그 라운드에만 적용돼요.':isSpecial?'특수 카드는 선도 수트와 관계없이 낼 수 있어요. 카드별 사용 조건과 효과는 아래에서 확인하세요.':'보통 선도 수트 중 숫자가 가장 높은 카드가 이겨요. 으뜸패는 다른 수트의 일반 카드를 이겨요. 이벤트에 따라 달라져요.';
  const count=isEvent?events.length:isSpecial?special.length:13;
  for(let i=0;i<count;i++){
   const card=Number(group)*13+i;
@@ -156,6 +166,19 @@ async function request(a){
  const data=await r.json();if(!r.ok)throw Error(data.error);return data;
 }
 const modeName=mode=>mode==='short'?'단축':'정식';
+function updateRoomGuide(state){
+ const rounds=state.maxRounds??(state.mode==='short'?5:10);
+ const stress=state.stressLimit??(state.round>0?10:state.mode==='short'?3:5);
+ $('guide-mode-options').hidden=true;
+ $('guide-mode-title').textContent='이 방의 경기 기준';
+ $('guide-room-profile').hidden=false;
+ $('guide-room-mode').textContent=modeName(state.mode)+' 모드';
+ $('guide-round-limit').textContent='최대 '+rounds+'라운드';
+ $('guide-stress-limit').textContent='스트레스 '+stress+' 이상이면 퇴사';
+ const hand=$('guide-room-hand');
+ hand.hidden=!state.round||!state.trickCount;
+ if(!hand.hidden)hand.textContent='이번 라운드 손패 '+state.trickCount+'장';
+}
 let heartbeat, synchronizedAt=0;
 function updateCountdown(){
  for(const label of game.querySelectorAll('[data-reconnect-seat]')){
@@ -163,7 +186,7 @@ function updateCountdown(){
   label.hidden=!wait;
   if(wait){
    const now=s.serverNow+performance.now()-synchronizedAt;
-   label.textContent='연결 끊김 · 재접속까지 '+Math.max(0,Math.ceil((wait.until-now)/1000))+'초';
+   label.textContent='연결 끊김 · 재접속 가능 시간 '+Math.max(0,Math.ceil((wait.until-now)/1000))+'초';
   }
  }
 }
@@ -303,7 +326,7 @@ let trickRevealTimer;
 function accept(next,sentChat=false){
  if(s&&s.code===next.code&&s.version>next.version)return;
  if(next.timedOut){
-  s=next;sessionStorage.setItem(key+'-notice','재접속 유예 시간이 지나 방에서 나왔습니다.');
+  s=next;sessionStorage.setItem(key+'-notice','재접속 시간이 지나 이 경기에서 탈락했어요.');
   returnToEntrance();return;
  }
  const first=!s, {version,serverNow,waiting,signalTopic,chat,...screen}=next;
@@ -311,10 +334,14 @@ function accept(next,sentChat=false){
 
  if(s?.code!==next.code || s.round!==next.round)trickRevealUntil=0;
  else if((next.history?.length??0)>(s.history?.length??0))trickRevealUntil=performance.now()+trickRevealMs;
+ const readyLobby=next.phase==='lobby'&&roomPlayerCount(next)>=3;
+ if(!readyLobby)readyCuePending=false;
+ else if(!s||s.code!==next.code||roomPlayerCount(s)<3)readyCuePending=soundEnabled()&&soundVolume()>0;
  soundForUpdate(s,next);
  s=next;synchronizedAt=performance.now();
+ announceLobbyReady(.17);
  entrance.hidden=true;localStorage.setItem(key+'-room',s.code);
- $('guide-stress-limit').textContent='스트레스 '+(next.stressLimit??10);
+ updateRoomGuide(next);
  renderChat(chat??[],version,sentChat);
  if(!previous||JSON.stringify(screen)!==JSON.stringify(previous)){
   const newRound=next.round>0 && (!previous||next.round!==previous.round);
@@ -401,7 +428,7 @@ function eventPanel(id, title, rule, round){
  loadEventArt(id,img);
  const text=el('div',undefined,'comic-caption');
  const label=(id<16?'대표':'부대표')+' 이벤트';
- text.append(el('small',round?'DAY '+String(round).padStart(2,'0')+' · '+label:label),
+ text.append(el('small',round?round+'라운드 · '+label:label),
   el(round?'h2':'strong',title));
  const flavor=id===2?'대표가 쿠팡 간식 구매를 흔쾌히 승인합니다.':
   id===5?'대표가 신세계 상품권 10만 원을 건넵니다.':
@@ -478,7 +505,7 @@ function trickHint(state){
  const trump=trumpSuit(event,state.trick);
  if(leadCard===undefined){
   const start=state.table.length?'지금까지는 특수 카드만 나왔어요. ':'';
-  return start+'처음 나온 일반 카드가 따라 낼 종류를 정해요.'+(trump>=0?' 이번 으뜸패는 '+symbols[trump]+'예요.':'');
+  return start+'처음 나온 일반 카드가 선도 수트를 정해요.'+(trump>=0?' 이번 으뜸패는 '+symbols[trump]+'예요.':'');
  }
  const suit=Math.floor(leadCard/13), name=symbols[suit];
  const low=lowWins(event,suit);
@@ -486,16 +513,16 @@ function trickHint(state){
  const rule='같은 '+name+'끼리는 '+(low?'낮은':'높은')+' 숫자가 이겨요.';
  const exception=trump>=0 && trump!==suit?' 다른 일반 카드 중에는 으뜸패('+symbols[trump]+')만 '+name+' 카드를 이겨요.':' 다른 종류의 일반 카드는 '+name+' 카드를 이길 수 없어요.';
  if(event===10)return '이번에는 선도 수트를 따르지 않아도 돼요. '+rule+exception;
- if(state.spectating||state.players[state.me].out)return name+' 카드가 있으면 같은 종류를 내요. '+rule+exception;
+ if(state.spectating||state.players[state.me]?.out)return name+' 카드가 있으면 '+name+'나 사용 가능한 특수 카드를 낼 수 있어요. '+rule+exception;
  if(follows)return name+' 카드가 있으니 '+name+' 또는 지금 낼 수 있는 특수 카드를 고르세요. '+rule+exception;
  return name+' 카드가 없으니 다른 수트를 내도 돼요.'+exception+' '+rule;
 }
 function roundHint(state){
  switch(state.phase){
-  case 'choose':return state.event.id===11?'모두 한 장씩 고르면 오른쪽 사람에게 동시에 건넵니다. 받은 손패로 몇 번 이길지 예측하세요.':'모두 한 장씩 고르면 그 카드가 동시에 공개됩니다. 공개한 카드도 내 손에 남아요.';
-  case 'bid':return '모두 한 장씩 내면 한 트릭이 끝나요. 이번 손패는 '+(state.trickCount??5)+'장입니다. 모두 제출하면 예측을 공개해요.'+(state.event.id===9?' 오늘은 회의로 이기면 2번으로 세요.':'');
+  case 'choose':return state.event.id===11?'고른 카드를 오른쪽 참가자에게 동시에 건네요. 왼쪽에서 받은 카드를 포함한 손패로 비딩해요.':'고른 카드를 동시에 공개해요. 공개한 카드도 손패에 남아 이번 라운드에 쓸 수 있어요.';
+  case 'bid':return '이번 손패는 '+(state.trickCount??5)+'장이에요. 모두 비딩을 제출하면 예측을 동시에 공개해요.'+(state.event.id===9?' 이번 라운드는 회의로 이기면 2번으로 계산해요.':'');
   case 'play':return trickHint(state);
-  case 'score':return '예측과 획득 횟수의 차이만큼 스트레스가 쌓여요. 오늘의 이벤트와 카드 효과까지 더해 '+(state.stressLimit??10)+' 이상이면 퇴사해요.';
+  case 'score':return '비딩 오차와 카드·이벤트 효과를 합산했어요. 이 방에서는 스트레스 '+(state.stressLimit??10)+' 이상이면 퇴사예요.';
   default:return '';
  }
 }
@@ -518,7 +545,7 @@ function withCardNote(card,node){
  const tip=el('span',undefined,'card-note');tip.hidden=true;
  const activeEffect=event===15&&index===2?'오늘은 호출 방어가 무효예요. 호출과 일반 카드에 모두 집니다.':
   event===15&&index===1?'오늘은 모든 일반 카드와 업무 지시 캡처를 이깁니다.':effect;
- tip.append(el('strong',face(card)),el('em','“'+flavor+'”'),el('span',activeEffect+(event===20&&index===0?' 오늘은 연차로 지면 스트레스도 1 늘어요.':'')),el('small','선도 수트와 상관없이 낼 수 있어요.'));
+ tip.append(el('strong',face(card)),el('em','“'+flavor+'”'),el('span',activeEffect+(event===20&&index===0?' 오늘은 연차로 지면 스트레스도 1 늘어요.':'')),el('small',card===61?'바로 앞에 일반 카드가 있어야 내고 복사할 수 있어요. 손패가 이 카드 한 장뿐이면 복사 효과 없이 낼 수 있어요.':'선도 수트와 관계없이 낼 수 있어요.'));
  tip.id='card-note-'+(++noteId);info.setAttribute('aria-controls',tip.id);info.setAttribute('aria-describedby',tip.id);node.setAttribute('aria-describedby',tip.id);
  function show(pin=false){
   if(openNote?.wrap!==wrap){closeNote();openNote={wrap,tip,info,pinned:false}}
@@ -653,7 +680,7 @@ function updateSettlementProgress(){
  const {until,confirmed,total}=settlement;
  const checked=confirmed.includes(s.me);
  const seconds=Math.max(0,Math.ceil((until-s.serverNow-performance.now()+synchronizedAt)/1000));
- const message=confirmed.length+'/'+total+' 확인 · '+(seconds?seconds+'초 뒤 자동 진행':'다음 라운드 준비 중');
+ const message=confirmed.length+'/'+total+' 확인 · '+(seconds?seconds+'초 뒤 다음 라운드':'다음 라운드 준비 중');
  for(const line of [progress,...game.querySelectorAll('.settlement-progress')]){
   if(line.textContent!==message)line.textContent=message;
  }
@@ -765,7 +792,7 @@ function render(motion={}){
  playerName.title=playerName.textContent;
  playerStatus.title=playerStatus.textContent;
  profile.append(playerName,playerStatus);
- if(s.phase==='choose'||s.phase==='bid')profile.append(el('small',p.out?'':p.submitted?'제출 완료':'선택 중'));
+ if(s.phase==='choose'||s.phase==='bid')profile.append(el('small',p.out?'':s.phase==='bid'?(p.submitted?'비딩 제출 완료':'비딩 중'):(p.submitted?'카드 선택 완료':'카드 선택 중')));
  else if(Number.isInteger(p.bid)){
   profile.append(el('small',p.bid===0 && s.zeroBidRisk?'0번 도전':'비딩 '+p.bid,'bid-badge'),el('small','획득 '+p.points,'bid-tally'));
  }
@@ -784,12 +811,20 @@ function render(motion={}){
  const actionPanel=panel('round-action'+(motion.phaseChanged?' motion-phase':''));
  const box=el('div',undefined,'round-content'),heading=t=>box.append(el('h2',t));
  actionPanel.append(box);
- if(s.phase==='lobby'){heading('출근 대기 · '+s.players.length+'/6');box.append(el('p','한 사람씩 카드를 한 장 내요. 예를 들어 회의가 먼저 나오면 회의 카드를 따라 내고, 보통 가장 높은 회의 카드가 이겨요.','rule-hint'));box.append(s.me===0?btn('게임 시작',()=>action('start','round-hand-v1'),s.players.length<3,'none'):el('p','방장이 시작하면 손패를 받습니다.'));if(s.players.length<3)box.append(el('p','최소 3명이 모이면 시작할 수 있습니다.'));return}
+ if(s.phase==='lobby'){
+  const count=roomPlayerCount(s), canStart=count>=3;
+  heading('출근 대기 · '+count+'/6명');
+  const status=el('p',canStart?'게임 시작 가능 · '+count+'명 참가':'3명이 모이면 시작할 수 있어요.',canStart?'lobby-status lobby-ready':'lobby-status');
+  status.setAttribute('role','status');
+  box.append(status);
+  box.append(s.me===0?btn('게임 시작',()=>action('start','round-hand-v1'),!canStart,'none'):el('p','방장이 시작하면 손패를 받아요.'));
+  return;
+ }
  if(s.revealed?.length)box.append(el('p','공개한 카드 · '+s.revealed.map(t=>name(t.seat)+' '+playedLabel(t.card)).join(' / ')));
  if(s.phase==='choose')heading(retiredWatching?'다른 참가자가 카드를 고르는 중':s.event.id===11?'오른쪽에 건넬 한 장':'공개할 한 장');
  const arena=s.phase==='play'?el('div',undefined,'play-arena'):null;
  const tableArea=arena?el('div',undefined,'table-area'):box;
- const handArea=arena&&s.hand.length&&!me.out?el('div',undefined,'hand-area'):box;
+ const handArea=s.hand.length&&!me.out?el('div',undefined,'hand-area'):box;
  if(s.phase==='play'){
   const turnHeading=el('h2','트릭 '+s.trick+' / '+(s.trickCount??5),motion.nextTrick?'motion-next-trick':'');
   const mast=el('div',undefined,'trick-mast');
@@ -802,7 +837,7 @@ function render(motion={}){
    const leader=s.tableLeader;
    const status=el('div',undefined,'trick-status');
    status.append(el('span',s.event.id===10?'수트 자유':lead?'선도 수트 · '+lead:'선도 수트 · 아직 없음'));
-   status.append(el('span',leader?'현재 1위 · '+label(leader.copiedCard??leader.card)+' ('+s.players[leader.seat].name+')':'아직 낸 카드가 없어요.'));
+   status.append(el('span',leader?'이 트릭 1위 · '+label(leader.copiedCard??leader.card)+' ('+s.players[leader.seat].name+')':'아직 낸 카드가 없어요.'));
    box.append(status);
   }
   if(s.trick===1 && !s.table.length){
@@ -872,13 +907,15 @@ function render(motion={}){
   tableArea.append(summary);
  }
  const hint=roundHint(s);
- if(s.hand.length && !me.out){handArea.append(el('h3',s.phase==='choose'&&me.submitted?'선택 완료 · 다른 직원 대기':'내 손패 · '+s.hand.length+'장'));
+ if(s.hand.length && !me.out){
+ if(!arena)box.append(handArea);
+ handArea.append(el('h3',s.phase==='choose'&&me.submitted?'선택 완료 · 다른 직원 대기':'내 손패 · '+s.hand.length+'장'));
  if(s.phase==='play'){
   const progress=el('div',undefined,'hand-progress');
   const gap=me.bid-me.points;
   const status=gap>0?gap+'번 부족':gap===0?'현재 예측과 일치':(-gap)+'번 초과';
   progress.append(el('strong','내 예측 '+me.bid+'번 · 현재 획득 '+me.points+'번'),el('span',status));
-  if(s.event.id===9)progress.append(el('small','회의로 이기면 2번으로 계산해요.'));
+  if(s.event.id===9)progress.append(el('small','이번 라운드는 회의로 이기면 비딩에서 2번으로 계산해요.'));
   handArea.append(progress);
  }
  const handClass=s.phase==='bid'?'cards hand-cards bid-hand':'cards hand-cards';
@@ -886,7 +923,7 @@ function render(motion={}){
  const warning=el('p',undefined,'card-play-warning');
  warning.setAttribute('role','status');
  const row=el('div',undefined,handClass+(motion.newRound?' motion-deal':''));
- row.style.setProperty('--hand-count',s.hand.length);
+ row.style.setProperty('--hand-count',s.trickCount??s.hand.length);
  for(const c of s.hand){
   const allowed=s.phase==='choose'?!me.submitted:choosingCard&&s.legal.includes(c);
   const b=btn('',()=>{
@@ -919,10 +956,9 @@ function render(motion={}){
  if(hint && s.phase!=='bid')box.append(el('p',hint,'rule-hint'));
  if(s.phase==='bid'){
   board.before(actionPanel);
-  heading(retiredWatching?'다른 참가자가 비딩하는 중':'이번에 몇 번 이길까요?');
-  box.append(el('p',hint,'rule-hint'));
+  box.prepend(el('h2',retiredWatching?'다른 참가자가 비딩하는 중':'이번에 몇 번 이길까요?'),el('p',hint,'rule-hint'));
   if(!me.out){
-   if(me.submitted)box.append(el('p','내 예측 '+s.myBid+' · 다른 직원의 제출을 기다립니다.',motion.bidSubmitted?'bid-wait motion-bid-saved':'bid-wait'));
+   if(me.submitted)box.append(el('p','내 예측 '+s.myBid+'번 · 다른 참가자의 비딩을 기다리고 있어요.',motion.bidSubmitted?'bid-wait motion-bid-saved':'bid-wait'));
    else{
     const draftKey=s.code+':'+s.round;
     if(bidDraft?.key!==draftKey)bidDraft={key:draftKey,value:null};
@@ -990,7 +1026,7 @@ async function enter(type,code){
  if(!name){$('nick').focus();throw Error('게임 별명을 입력하세요.')}
 
  localStorage.setItem(key+'-name',name);await ready;
- try{accept(await request({type,name,code,avatar:type==='spectate'?undefined:chosenAvatar,mode:type==='create'?document.querySelector('input[name=mode]:checked').value:undefined}));playSound('join');if(s?.phase==='lobby'&&roomPlayerCount(s)===3)playSound('ready',.17)}catch(e){await listRooms();throw e}
+ try{accept(await request({type,name,code,avatar:type==='spectate'?undefined:chosenAvatar,mode:type==='create'?document.querySelector('input[name=mode]:checked').value:undefined}));playSound('join')}catch(e){await listRooms();throw e}
 }
 const ready=setup();ready.catch(e=>error(e.message));
 $('create').onclick=()=>run(()=>enter('create'));
@@ -1007,6 +1043,7 @@ window.addEventListener('online',()=>heartbeat?.postMessage('pulse'));
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)return;
  heartbeat?.postMessage('pulse');
+ announceLobbyReady();
  announceTurn();
 });
 setInterval(refresh,url?5000:800);window.addEventListener('focus',()=>s?refresh():listRooms());

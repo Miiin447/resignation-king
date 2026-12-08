@@ -42,7 +42,7 @@ layout: null
 <div class="lobby-identity"><label for="nick">게임 별명</label><input id="nick" maxlength="12" placeholder="어떤 이름으로 출근할까요?" autocomplete="off"><button type="button" id="open-avatar" data-sound="open">아바타 · 랜덤</button><button id="invite" data-sound="none" hidden>초대받은 방 입장</button></div>
 <div class="lobby-columns">
 <section class="directory" aria-labelledby="directory-title"><div class="bar"><h2 id="directory-title">열린 회의실</h2><button id="reload-rooms" type="button">↻ 새로고침</button></div><div id="rooms" aria-live="polite"><p class="meta">방을 찾고 있어요…</p></div></section>
-<section class="create-room" aria-labelledby="create-title"><h2 id="create-title">방 만들기</h2><fieldset class="room-modes"><legend>게임 모드</legend><label><input type="radio" name="mode" value="standard" checked><span>정식 <small>최대 10라운드<br>스트레스 5에 퇴사</small></span></label><label><input type="radio" name="mode" value="short"><span>단축 <small>최대 5라운드<br>스트레스 3에 퇴사</small></span></label></fieldset><button id="create" data-sound="none">새 방 만들기 <span aria-hidden="true">→</span></button></section>
+<section class="create-room" aria-labelledby="create-title"><h2 id="create-title">방 만들기</h2><fieldset class="room-modes"><legend>게임 모드</legend><label><input type="radio" name="mode" value="standard" checked><span>정식 <small>최대 10라운드<br>스트레스 5 이상 퇴사</small></span></label><label><input type="radio" name="mode" value="short"><span>단축 <small>최대 5라운드<br>스트레스 3 이상 퇴사</small></span></label></fieldset><button id="create" data-sound="none">새 방 만들기 <span aria-hidden="true">→</span></button></section>
 <aside id="lobby-chat" aria-labelledby="lobby-chat-title">
 <h2 id="lobby-chat-title">로비 채팅</h2>
 <div id="lobby-chat-log" role="log" aria-label="로비 채팅 메시지" tabindex="0"><p>아직 메시지가 없어요.</p></div>
@@ -53,8 +53,48 @@ layout: null
 <h2 id="room-chat-title">방 채팅</h2><div id="chat-log" role="log" aria-label="채팅 메시지" tabindex="0"><p>아직 메시지가 없어요.</p></div>
 <form id="chat-form" autocomplete="off"><input id="chat-input" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="방 메시지" maxlength="240" placeholder="방에 메시지 쓰기" required><button type="submit" data-sound="none">보내기</button></form>
 <p id="chat-error" role="alert"></p></aside></div>
-<details class="game-guide"><summary>게임 방법</summary>
-<section><h3>우리 회사</h3><p>열 명 남짓한 회사에서 모두의 직함은 PM입니다.<br>오늘은 디자인, 내일은 영상 편집을 맡을 수도 있어요.</p></section>
-<section><h3>한 라운드의 흐름</h3><p>첫 라운드는 한 장을 받고, 라운드가 바뀔 때마다 한 장씩 더 받아요.<br>이벤트를 확인한 뒤 몇 트릭을 딸지 비밀리에 제출하면 전원의 예측이 동시에 공개돼요.</p><p>한 사람씩 카드를 내고, 트릭 승자가 다음 트릭을 시작합니다.</p></section>
-<section><h3>어떤 카드를 내나요?</h3><p>회의 카드가 먼저 나오면 손에 있는 회의 카드를 내세요.<br>보통은 가장 높은 회의 카드가 이겨요.</p><p>회의 카드가 없으면 다른 카드를 낼 수 있어요.<br>다른 종류의 일반 카드는 으뜸패일 때만 회의 카드를 이겨요.</p><p>특수 카드는 선도 수트와 상관없이 낼 수 있어요. 최종_진짜최종은 바로 앞에 일반 카드가 있어야 해요. 손패의 ⓘ를 누르면 효과가 보여요.<br>같은 우선순위의 특수 카드는 먼저 낸 쪽이 이겨요.</p></section>
-<section><h3>누가 이기나요?</h3><p>손패를 모두 내면 예측과 실제로 이긴 횟수를 비교해요.</p><p><strong>일반 비딩</strong>은 적중하면 기본 스트레스 변화가 없어요. 초과하거나 모자라면 차이 1회당 +1이에요.</p><p><strong>0 비딩</strong>은 한 번도 이기지 않으면 스트레스가 1 줄어요. 한 번이라도 이기면 오차 벌점에 +1이 붙어요. 예를 들어 0번을 예측하고 1번 이기면 기본 벌점 1에 추가 벌점 1을 더해 스트레스 +2예요.</p><p>이벤트와 특수 카드에 따라 정산은 달라질 수 있고, 스트레스는 0 밑으로 내려가지 않아요.</p><p><span id="guide-stress-limit">스트레스 정식 5 · 단축 3</span> 이상이면 퇴사예요.</p><p>마지막까지 남은 한 사람이 이겨요.<br>마지막 라운드까지 여러 명이 남으면 스트레스가 가장 낮은 사람이 이기고, 동점이면 함께 이겨요.</p></section></details></div></main><script type="module" src="./app.js?v={{ site.github.build_revision }}"></script><script type="module" src="./update-notice.js?v={{ site.github.build_revision }}"></script></body></html>
+<details class="game-guide">
+<summary>게임 방법</summary>
+<section aria-labelledby="guide-mode-title">
+ <h3 id="guide-mode-title">모드별 퇴사 기준</h3>
+ <dl class="guide-modes" id="guide-mode-options">
+  <div><dt>정식 모드</dt><dd>최대 10라운드</dd><dd>스트레스 5 이상이면 퇴사</dd></div>
+  <div><dt>단축 모드</dt><dd>최대 5라운드</dd><dd>스트레스 3 이상이면 퇴사</dd></div>
+ </dl>
+ <dl class="guide-modes" id="guide-room-profile" hidden>
+  <div><dt id="guide-room-mode"></dt><dd id="guide-round-limit"></dd><dd id="guide-stress-limit"></dd><dd id="guide-room-hand" hidden></dd></div>
+ </dl>
+ <p>3~6명이 플레이해요. 스트레스는 라운드 정산에서 적용돼요.</p>
+</section>
+<section>
+ <h3>라운드 순서</h3>
+ <ol>
+  <li>손패와 이번 라운드 이벤트를 확인해요. 새 경기에서는 라운드 번호만큼 카드를 받아요. 1라운드는 1장, 2라운드는 2장이에요.</li>
+  <li>이번 라운드에 몇 번 이길지 비밀리에 예측해요. 이걸 비딩이라고 해요. 모두 제출하면 한꺼번에 공개해요.</li>
+  <li>차례대로 카드 한 장씩 내면 한 트릭이 끝나요. 트릭을 이긴 사람이 다음 트릭의 첫 카드를 내요.</li>
+ </ol>
+</section>
+<section>
+ <h3>어떤 카드를 내나요?</h3>
+ <p>처음 나온 일반 카드의 종류가 <strong>선도 수트</strong>예요. 회의가 먼저 나왔다면 손에 회의 카드가 있을 때 회의를 내요. 보통 같은 수트에서는 숫자가 높은 카드가 이겨요.</p>
+ <p>선도 수트가 없으면 다른 수트의 일반 카드도 낼 수 있어요. 으뜸패는 다른 수트의 일반 카드를 이겨요. 으뜸패가 손에 있어도, 선도 수트가 있으면 선도 수트를 따라야 해요.</p>
+ <p>특수 카드는 선도 수트와 관계없이 낼 수 있어요. <strong>최종_진짜최종</strong>은 바로 앞에 일반 카드가 필요해요. 손패의 ⓘ를 누르면 카드별 효과를 볼 수 있어요.</p>
+</section>
+<section>
+ <h3>비딩과 스트레스</h3>
+ <p><strong>일반 비딩</strong>은 예측을 맞히면 기본 스트레스 변화가 없어요. 초과·미달은 차이 1회당 +1이에요. 예를 들어 2번을 예측하고 1번이나 3번 이기면 +1이에요.</p>
+ <p><strong>0 비딩</strong>은 한 번도 이기지 않으면 스트레스가 1 줄어요. 한 번이라도 이기면 오차 벌점에 +1이 더해져요. 0번을 예측하고 1번 이기면 기본 규칙에서 +2예요.</p>
+ <p>트릭에서 생긴 카드·이벤트 효과는 승리 이유와 함께 표시하고, 라운드 끝에 비딩 벌점까지 합산해요. 스트레스는 0 밑으로 내려가지 않아요.</p>
+</section>
+<section>
+ <h3>정산과 승리</h3>
+ <p>정산에서 현재 순위를 볼 수 있어요. 재직자가 모두 확인하거나 30초가 지나면 다음 라운드가 시작돼요.</p>
+ <p>재직자가 한 명만 남으면 그 사람이 이겨요. 마지막 라운드까지 여러 명이 남으면 그중 스트레스가 가장 낮은 사람이 이겨요. 같은 정산에서 전원이 퇴사하면 그 라운드에 참가한 사람 중 스트레스가 가장 낮은 사람이 이겨요. 동점은 공동 승리예요.</p>
+ <p>경기 종료 후에는 결과를 확인하고 직접 방을 나갈 수 있어요.</p>
+</section>
+<section>
+ <h3>재접속과 관전</h3>
+ <p>연결 끊김이 감지되면 재접속할 시간이 최대 60초 주어져요. 같은 브라우저로 시간 안에 돌아오면 이어서 플레이할 수 있어요. 시간이 지나면 해당 경기에서 탈락해요.</p>
+ <p>스트레스로 퇴사하면 원래 자리에서 관전하고 방 채팅을 계속 쓸 수 있어요.</p>
+</section>
+</details></div></main><script type="module" src="./app.js?v={{ site.github.build_revision }}"></script><script type="module" src="./update-notice.js?v={{ site.github.build_revision }}"></script></body></html>

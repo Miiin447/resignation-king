@@ -79,7 +79,8 @@ summary { cursor: pointer; font-weight: 650; }
 .directory h3 { margin: 0; } .directory .bar { margin-bottom: 8px; } .directory button { padding: 7px 12px; font-size: 14px; } .room-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); } .room-row small { display: block; color: #576a62; } #rooms { max-height: 20rem; overflow-y: auto; }
 .event-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(185px,100%),1fr)); gap: 12px; }
 .comic-event { display: grid; border: 1px solid #8a9086; border-radius: 8px; background: #faf5e9; overflow:hidden; color:#273330; }
-.comic-event img { width:100%; aspect-ratio:1; object-fit:cover; display:block; }
+.comic-event img { width:100%; aspect-ratio:1; object-fit:contain; display:block; }
+.comic-event > img[hidden] { display:block !important; visibility:hidden; }
 .comic-caption { padding:12px; min-width:0; }
 .comic-caption small { color:#4c695d; font-size:11px; font-weight:700; }
 .comic-caption strong { display:block; margin-top:3px; font-size:17px; letter-spacing:-.04em; }
@@ -92,7 +93,7 @@ summary { cursor: pointer; font-weight: 650; }
 @media(max-width:600px){.event-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.comic-caption{padding:8px}.comic-caption strong{font-size:15px}.comic-caption p{font-size:12px}.event .comic-caption p{font-size:14px}}
 .room-modes{border:1px solid var(--line);border-radius:10px;display:flex;flex-wrap:wrap;gap:8px 14px;padding:8px 12px}.room-modes label{display:flex;align-items:center;gap:4px}.room-modes input{width:auto}.presence-note{margin:6px 0;font-size:14px;color:#704720}
 #sound-toggle{padding:6px 10px;font-size:13px} #sound-toggle[aria-pressed=false]{background:white;color:#53615a}
-.cover-card:has(.card-back){align-content:stretch}.card-back{display:grid;place-items:center;border:1px solid currentColor;border-radius:6px;font-weight:750;font-size:clamp(12px,2vw,21px);letter-spacing:-.05em}.event .comic-event:not(:has(img:not([hidden]))){grid-template-columns:1fr}
+.cover-card:has(.card-back){align-content:stretch}.card-back{display:grid;place-items:center;border:1px solid currentColor;border-radius:6px;font-weight:750;font-size:clamp(12px,2vw,21px);letter-spacing:-.05em}
 .event .comic-caption .event-flavor { color:#65543c; font-size:14px; }
 
 .cards { --card-width: 106px; align-items: flex-start; }
