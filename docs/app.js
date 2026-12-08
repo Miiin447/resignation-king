@@ -130,7 +130,7 @@ function showCatalogGroup(){
   const title=isEvent?events[i][0]:isSpecial?special[i]:playedLabel(card);
   const effect=isEvent?((showingRace()&&raceEventText.get(usesPressure())?.[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
   const item=el('article'),img=el('img');img.alt='';img.loading='lazy';
-  img.src=isEvent?'./events/'+i+'.webp?v=leaveheadset1':cardArt[isSpecial?52+i:card];
+  img.src=isEvent?'./events/'+i+'.webp?v=leaveface3':cardArt[isSpecial?52+i:card];
   item.append(img,el('h3',title),el('p',effect));grid.append(item);
  }
 }
@@ -1114,17 +1114,9 @@ async function refreshFeedback(){
  }
 }
 function setFeedbackLocked(locked){feedbackNote.disabled=locked;feedbackSend.disabled=locked}
-function showFeedbackSent(){
- setFeedbackLocked(true);
- feedbackNote.value='';
- feedbackStatus.textContent='의견을 남겨주셔서 고마워요.';
-}
-if(!previewOnly)ready.then(async()=>{
- const {submitted}=await request({type:'feedback-status'});
- if(submitted)showFeedbackSent();
- else setFeedbackLocked(false);
-}).catch(()=>{
- setFeedbackLocked(false);
+let feedbackDraft;
+if(!previewOnly)ready.then(()=>setFeedbackLocked(false)).catch(()=>{
+ feedbackStatus.textContent='연결을 확인하고 페이지를 새로고침해 주세요.';
 });
 $('game-feedback').onsubmit=async event=>{
  event.preventDefault();
@@ -1135,14 +1127,18 @@ $('game-feedback').onsubmit=async event=>{
  feedbackStatus.textContent='보내는 중…';
  try{
   await ready;
-  const {submitted}=await request({type:'feedback-submit',value,publish:true});
+  if(feedbackDraft?.value!==value)feedbackDraft={value,id:crypto.randomUUID()};
+  const {submitted}=await request({type:'feedback-submit',value,publish:true,submissionId:feedbackDraft.id});
   if(!submitted)throw Error('의견을 보내지 못했어요.');
-  showFeedbackSent();
+  feedbackDraft=undefined;
+  feedbackNote.value='';
+  feedbackStatus.textContent='방명록에 남겼어요.';
   playSound('confirm');
   refreshFeedback();
  }catch{
-  setFeedbackLocked(false);
   feedbackStatus.textContent='의견을 보내지 못했어요. 다시 시도해 주세요.';
+ }finally{
+  setFeedbackLocked(false);
  }
 };
 $('create').onclick=()=>run(()=>enter('create'));
