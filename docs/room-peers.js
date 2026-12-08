@@ -22,7 +22,7 @@ export async function roomVerifier(key){
  }catch{return null}
 }
 
-export function connectRoomPeers(channel,onPacket,{spectating=false}={}){
+export function connectRoomPeers(channel,onPacket,{spectating=false,onOutcome=()=>{}}={}){
  const id=crypto.randomUUID();
  const peers=new Map();
  let closed=false;
@@ -34,10 +34,20 @@ export function connectRoomPeers(channel,onPacket,{spectating=false}={}){
   const peer=peers.get(remote);
   if(!peer)return;
   peers.delete(remote);
+  clearTimeout(peer.measureTimer);
+  if(!closed)recordOutcome(peer,false);
   peer.connection.close();
+ }
+ function recordOutcome(peer,success){
+  if(peer.measured)return;
+  peer.measured=true;
+  clearTimeout(peer.measureTimer);
+  onOutcome(success);
  }
  function bind(remote,peer,data){
   peer.data=data;
+  data.onopen=()=>recordOutcome(peer,true);
+  if(data.readyState==='open')recordOutcome(peer,true);
   data.onmessage=({data:message})=>{
    if(typeof message!=='string'||message.length>maxPacketSize)return;
    try{
@@ -50,7 +60,8 @@ export function connectRoomPeers(channel,onPacket,{spectating=false}={}){
  function create(remote){
   if(peers.size>=(spectating?2:maxPeers))return;
   const connection=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
-  const peer={connection,data:null};
+  const peer={connection,data:null,measured:false};
+  peer.measureTimer=setTimeout(()=>recordOutcome(peer,false),15000);
   peers.set(remote,peer);
   connection.ondatachannel=({channel:data})=>bind(remote,peer,data);
   connection.onconnectionstatechange=()=>{
