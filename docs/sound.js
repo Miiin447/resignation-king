@@ -1,6 +1,7 @@
 const preference='resignation-king-effects';
 let enabled=localStorage.getItem(preference)!=='off';
 let context, master, paper;
+const masterVolume=.62;
 const AudioEngine=window.AudioContext||window.webkitAudioContext;
 
 export function unlockSound(){
@@ -9,7 +10,7 @@ export function unlockSound(){
   if(!context){
    context=new AudioEngine();
    master=context.createGain();
-   master.gain.value=.42;
+   master.gain.value=masterVolume;
    master.connect(context.destination);
    paper=context.createBuffer(1,Math.ceil(context.sampleRate*.11),context.sampleRate);
    const samples=paper.getChannelData(0);
@@ -24,7 +25,7 @@ export function soundEnabled(){return enabled}
 export function setSound(value){
  enabled=value;
  localStorage.setItem(preference,value?'on':'off');
- if(master)master.gain.setTargetAtTime(value ? .42 : 0,context.currentTime,.008);
+ if(master)master.gain.setTargetAtTime(value ? masterVolume : 0,context.currentTime,.008);
  if(value)unlockSound();
 }
 function note(at,frequency,end,seconds,level,type='sine'){
@@ -53,8 +54,8 @@ export function playSound(cue,delay=0){
  const at=context.currentTime+.012+delay;
  switch(cue){
   case 'card':
-   strike(at,1700,.064,.32);
-   note(at+.009,172,91,.043,.19,'triangle');
+   strike(at,1700,.064,.39);
+   note(at+.009,205,122,.046,.24,'triangle');
    break;
   case 'round':
    strike(at,2400,.046,.22);
@@ -67,7 +68,7 @@ export function playSound(cue,delay=0){
    if(cue==='win')note(at+.164,784,780,.21,.19,'triangle');
    break;
   case 'stress':
-   note(at,113,64,.13,.31,'triangle');
+   note(at,128,78,.13,.27,'triangle');
    strike(at+.009,560,.096,.24);
    break;
   case 'end':
