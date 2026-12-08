@@ -332,7 +332,7 @@ function accept(next,sentChat=false){
  updateCountdown();
  updateSettlementProgress();
  if(first&&!s.spectating&&s.phase!=='end')startHeartbeat();
- if(s.phase==='end'){heartbeat?.terminate();heartbeat=null;updateReturnCountdown();}
+ if(s.phase==='end'){heartbeat?.terminate();heartbeat=null;}
  if(first&&client&&s.signalTopic)channel=client.channel(s.signalTopic).on('broadcast',{event:'update'},()=>refresh()).subscribe(status=>{if(status==='SUBSCRIBED')refresh()});
 }
 async function refresh(){
@@ -588,15 +588,42 @@ function scoreCard(state,player,name){
  card.append(el('p',effects.join(' → ')));
  return card;
 }
+function renderRanking(state){
+ const ranking=$('settlement-ranking');
+ const winners=new Set(state.phase==='end'?state.winners:[]);
+ const participants=state.players.filter(player=>!player.left).sort((a,b)=>a.stress-b.stress||a.seat-b.seat);
+ const first=participants.filter(player=>winners.has(player.seat));
+ const active=participants.filter(player=>!player.out&&!winners.has(player.seat));
+ const retired=participants.filter(player=>player.out&&!winners.has(player.seat));
+ const list=el('ol',undefined,'ranking-list');
+ function appendRow(player,rank){
+  const row=el('li',undefined,player.seat===state.me?'ranking-mine':'');
+  const name=el('span',player.name,'ranking-name');
+  if(player.seat===state.me)name.append(el('small',' (나)'));
+  row.append(el('strong',rank,'ranking-place'),name,el('span','스트레스 '+player.stress,'ranking-stress'));
+  list.append(row);
+ }
+ for(const player of first)appendRow(player,first.length>1?'공동 1위':'1위');
+ let rank=0;
+ for(const [index,player] of active.entries()){
+  if(index===0||active[index-1].stress!==player.stress)rank=first.length+index+1;
+  const tied=active[index-1]?.stress===player.stress||active[index+1]?.stress===player.stress;
+  appendRow(player,(tied?'공동 ':'')+rank+'위');
+ }
+ for(const player of retired)appendRow(player,'퇴사');
+ ranking.replaceChildren(el('h3',state.phase==='end'?'최종 순위':'현재 순위'),
+  list.childElementCount?list:el('p','순위를 표시할 참가자가 없어요.'));
+}
 function renderSettlement(state,title,players){
  const dialog=$('settlement');
  const key=state.code+':'+state.round+':'+state.phase;
+ renderRanking(state);
  if(settlementKey!==key){
   settlementKey=key;
   $('settlement-error').textContent='';
   const mine=players.find(player=>player.seat===state.me);
   $('settlement-title').textContent=title;
-  const body=$('settlement-body');
+  const body=$('settlement-breakdown');
   body.replaceChildren();
   if(mine){
    body.append(scoreCard(state,mine,mine.name));
@@ -610,8 +637,6 @@ function renderSettlement(state,title,players){
    for(const player of others)breakdown.append(scoreCard(state,player,player.name));
    body.append(breakdown);
   }
-  $('settlement-countdown').hidden=state.phase!=='end';
-
   setTimeout(()=>{
    if(settlementKey===key && !dialog.open && !$('collection').open)dialog.showModal();
   },Math.max(0,trickRevealUntil-performance.now()));
@@ -642,32 +667,15 @@ function updateSettlementProgress(){
  }
 }
 $('settlement-next').onclick=()=>run(()=>action('next'));
-let returnDeadline, returnFailed=false;
 async function exitSettlement(){
  const alert=$('settlement-error');
  alert.textContent='';
  try{await leaveRoom()}catch(failure){
-  returnFailed=true;
   alert.textContent=failure.message;
   error(failure.message);
  }
 }
 $('settlement-leave').onclick=()=>run(exitSettlement);
-function updateReturnCountdown(){
- if(s?.phase!=='end')return;
- if(!returnDeadline){
-  const storageKey=key+'-results-'+s.code;
-  returnDeadline=Number(sessionStorage.getItem(storageKey))||Date.now()+30_000;
-  sessionStorage.setItem(storageKey,String(returnDeadline));
- }
- const seconds=Math.max(0,Math.ceil((returnDeadline-Date.now())/1000));
- const message=returnFailed?'방 나가기로 로비에 돌아갈 수 있어요.':seconds?' '+seconds+'초 뒤 로비로 돌아가요.':'로비로 돌아가는 중이에요.';
- for(const element of document.querySelectorAll('.return-countdown')){
-  if(element.textContent!==message)element.textContent=message;
- }
- if(!seconds&&!returnFailed&&!busy)run(exitSettlement);
-}
-
 function roomAvatars(code){
  const portraits=[0,1,2,3,4,5];
  let seed=2166136261;
@@ -825,20 +833,17 @@ function render(motion={}){
  if(s.phase==='score'||s.phase==='end'){
   const title=s.phase==='end'?(s.winners.length?'승리 · '+s.winners.map(name).join(', '):'경기 종료'):'라운드 정산';
   heading(title);
-  if(!s.forfeitEnd){
-   const scored=s.players.filter(p=>!p.left && p.bid!==null && s.history.some(h=>h.table.some(t=>t.seat===p.seat)));
-   renderSettlement(s,title,scored);
-   box.append(btn('정산 다시 보기',()=>$('settlement').showModal()));
-   if(s.settlement){
-    box.append(el('p',undefined,'settlement-progress'));
-    if(s.me!==null&&!me.out){
-     const confirm=btn('정산 확인',()=>action('next'),false,'none');
-     confirm.className='settlement-confirm';
-     box.append(confirm);
-    }
+  const scored=s.forfeitEnd?[]:s.players.filter(p=>!p.left && p.bid!==null && s.history.some(h=>h.table.some(t=>t.seat===p.seat)));
+  renderSettlement(s,title,scored);
+  box.append(btn(s.forfeitEnd?'결과 다시 보기':'정산 다시 보기',()=>$('settlement').showModal()));
+  if(s.settlement){
+   box.append(el('p',undefined,'settlement-progress'));
+   if(s.me!==null&&!me.out){
+    const confirm=btn('정산 확인',()=>action('next'),false,'none');
+    confirm.className='settlement-confirm';
+    box.append(confirm);
    }
   }
-  if(s.phase==='end')box.append(el('p',undefined,'return-countdown'));
   if(s.forfeitEnd)box.append(el('p','남은 재직자가 한 명 이하라 경기가 종료됐습니다.'));
  }
  const results=(s.history||[]).map((h,i)=>(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1));
@@ -997,7 +1002,7 @@ listRooms();
 refreshLobbyChat();
 setInterval(listRooms,4000);
 setInterval(refreshLobbyChat,4000);
-setInterval(()=>{updateCountdown();updateReturnCountdown();updateSettlementProgress()},500);
+setInterval(()=>{updateCountdown();updateSettlementProgress()},500);
 window.addEventListener('online',()=>heartbeat?.postMessage('pulse'));
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)return;

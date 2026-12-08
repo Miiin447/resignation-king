@@ -252,7 +252,6 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 #settlement-leave { margin-inline-end:auto; color:#783336; background:#fffdf7; }
 #settlement-error { margin:0 0 8px; color:#983747; }
 #settlement-error:empty { display:none; }
-.return-countdown { font-size:14px; color:#53635b; }
 
 .trick-entry { position:relative; }
 .hold-stamp { position:absolute; z-index:2; top:32%; left:50%; padding:2px 9px; border:2px solid currentColor; border-radius:4px; transform:translateX(-50%) rotate(-12deg); background:#fff1d9; color:#8e251f; pointer-events:none; }
@@ -344,7 +343,7 @@ header > strong { flex:none; }
 #settlement[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; overflow:hidden; }
 #settlement-body { min-height:0; overflow:auto; overscroll-behavior:contain; }
 .settlement-footer { padding:10px 18px 12px; background:#fffdf7; border-top:1px solid var(--line); }
-.settlement-footer .settlement-progress, .settlement-footer .return-countdown {
+.settlement-footer .settlement-progress {
  margin:0 0 8px; padding:0; font-size:14px; color:#435e54;
 }
 #settlement .settlement-actions button { min-height:42px; padding:7px 12px; white-space:nowrap; }
@@ -396,7 +395,7 @@ header > strong { flex:none; }
  .settlement-header { padding:12px 14px; }
  #settlement-body, .settlement-footer { padding:10px 12px; }
  #settlement .settlement-actions { gap:5px; }
- #settlement .settlement-actions button { font-size:14px; padding-inline:8px; }
+ #settlement .settlement-actions button { min-height:44px; font-size:14px; padding-inline:8px; }
 }
 
 #mobile-chat-toggle { display:none; }
@@ -552,4 +551,20 @@ header > strong { flex:none; }
  #game > .round-action { padding:10px; }
  #game .trick-result { margin:6px 0; padding:5px 10px; }
  #game .round-content > .rule-hint { white-space:normal; margin-top:6px; font-size:13px; }
+}
+
+#settlement-ranking { margin-bottom:12px; }
+#settlement-ranking h3 { margin:0 0 6px; font-size:17px; }
+.ranking-list { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
+.ranking-list li {
+ display:grid; grid-template-columns:60px minmax(0,1fr) max-content; align-items:baseline;
+ gap:6px; padding:6px 8px; border-radius:6px; background:#f2f4ef; font-size:14px; line-height:1.4;
+}
+.ranking-list .ranking-mine { background:#e4efe5; }
+.ranking-place, .ranking-stress { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.ranking-name { overflow-wrap:anywhere; word-break:keep-all; }
+.ranking-name small { white-space:nowrap; }
+.ranking-stress { color:#4a6055; }
+@media(max-width:420px){
+ .ranking-list li { padding-inline:6px; }
 }
