@@ -298,7 +298,7 @@ function updateRoomGuide(state){
  hand.hidden=!state.round||!state.trickCount;
  if(!hand.hidden)hand.textContent='이번 라운드 손패 '+state.trickCount+'장';
 }
-let heartbeat, synchronizedAt=0;
+let heartbeat, synchronizedAt=0, roomRealtime=false, roomUpdatePending=false;
 function updateCountdown(){
  for(const label of game.querySelectorAll('[data-reconnect-seat]')){
   const wait=s?.waiting?.find(p=>String(p.seat)===label.dataset.reconnectSeat);
@@ -615,13 +615,34 @@ function accept(next,sentChat=false){
  updateSettlementProgress();
  if(first&&!s.spectating&&s.phase!=='end')startHeartbeat();
  if(s.phase==='end'){heartbeat?.terminate();heartbeat=null;}
- if(first&&client&&s.signalTopic)channel=client.channel(s.signalTopic).on('broadcast',{event:'update'},()=>refresh()).subscribe(status=>{if(status==='SUBSCRIBED')refresh()});
+ if(first&&client&&s.signalTopic){
+  const code=s.code;
+  channel=client.channel(s.signalTopic).on('broadcast',{event:'update'},()=>{
+   if(polling)roomUpdatePending=true;
+   else refresh();
+  }).subscribe(status=>{
+   if(s?.code!==code)return;
+   roomRealtime=status==='SUBSCRIBED';
+   refresh();
+  });
+ }
+}
+function pollRoom(){
+ if(roomRealtime&&performance.now()-synchronizedAt<20000)return;
+ refresh();
 }
 async function refresh(){
  if(!s||polling||document.hidden)return;polling=true;
  const code=s.code;
  try{const next=await request({type:'read',code});if(s?.code!==code)return;accept(next);if($('error').dataset.offline){error('');delete $('error').dataset.offline}}
- catch(e){error(e.message);$('error').dataset.offline='1'}finally{polling=false}
+ catch(e){error(e.message);$('error').dataset.offline='1'}
+ finally{
+  polling=false;
+  if(roomUpdatePending){
+   roomUpdatePending=false;
+   refresh();
+  }
+ }
 }
 async function action(type,value){
  const next=await request({type,value,code:s.code,round:s.round,phase:s.phase,trick:s.trick??0});
@@ -1418,7 +1439,6 @@ for(const event of ['pointerdown','keydown','wheel','touchstart']){
  document.addEventListener(event,resumeLobbyPolling,{passive:true});
 }
 refreshVisibleLobby();
-setInterval(pollWhileActive,30000,refreshFeedback);
 setInterval(pollWhileActive,8000,listRooms);
 setInterval(pollWhileActive,4000,refreshLobbyChat);
 setInterval(()=>{updateCountdown();updateSettlementProgress()},500);
@@ -1431,7 +1451,7 @@ document.addEventListener('visibilitychange',()=>{
  announceLobbyReady();
  announceTurn();
 });
-setInterval(refresh,url?5000:800);
+setInterval(pollRoom,url?5000:800);
 window.addEventListener('focus',()=>{
  if(s)refresh();
  else if(!resumeLobbyPolling())listRooms();
