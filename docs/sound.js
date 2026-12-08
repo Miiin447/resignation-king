@@ -6,6 +6,80 @@ const volumePreference='resignation-king-volume';
 const masterVolume=1.85, defaultVolume=80;
 const outputGain=()=>masterVolume*volume/defaultVolume+Math.max(0,volume-defaultVolume)*.0375;
 const peakVolumeBoost=()=>1+Math.max(0,volume-defaultVolume)/(100-defaultVolume);
+const musicPreference='resignation-king-music-volume';
+const storedMusic=localStorage.getItem(musicPreference);
+let musicLevel=storedMusic!==null&&Number.isFinite(Number(storedMusic))
+ ? Math.min(100,Math.max(0,Number(storedMusic))) : 28;
+let musicScene='lobby', musicGain, musicDuck, playingMusic, musicRequest=0, duckUntil=0;
+const tracks=new Map();
+export const musicVolume=()=>musicLevel;
+export function setMusicVolume(value){
+ musicLevel=Math.min(100,Math.max(0,value));
+ localStorage.setItem(musicPreference,String(musicLevel));
+ updateMusicGain();
+ if(musicLevel&&context?.state==='running')syncMusic();
+}
+export function setMusicScene(scene){
+ if(scene===musicScene)return;
+ musicScene=scene;
+ syncMusic();
+}
+function updateMusicGain(){
+ if(!musicGain)return;
+ musicGain.gain.setTargetAtTime(document.hidden?0:musicLevel*.003,context.currentTime,.12);
+}
+document.addEventListener('visibilitychange',()=>{
+ updateMusicGain();
+ if(!document.hidden)syncMusic();
+});
+function getTrack(scene){
+ if(!tracks.has(scene)){
+  const url=new URL('./audio/'+scene+'.mp3',import.meta.url);
+  const loading=fetch(url).then(response=>{
+   if(!response.ok)throw new Error('Music unavailable');
+   return response.arrayBuffer();
+  }).then(buffer=>context.decodeAudioData(buffer)).catch(error=>{
+   tracks.delete(scene);
+   throw error;
+  });
+  tracks.set(scene,loading);
+ }
+ return tracks.get(scene);
+}
+async function syncMusic(){
+ if(!musicGain||document.hidden||!musicLevel||playingMusic?.scene===musicScene)return;
+ const request=++musicRequest, scene=musicScene;
+ try{
+  const buffer=scene==='end'?null:await getTrack(scene);
+  if(request!==musicRequest||scene!==musicScene||document.hidden||!musicLevel)return;
+  const at=context.currentTime, fade=.55;
+  if(playingMusic){
+   const old=playingMusic;
+   old.gain.gain.cancelAndHoldAtTime(at);
+   old.gain.gain.linearRampToValueAtTime(0,at+fade);
+   old.source.stop(at+fade+.04);
+   playingMusic=null;
+  }
+  if(!buffer)return;
+  const source=context.createBufferSource(), gain=context.createGain();
+  source.buffer=buffer;
+  source.loop=true;
+  gain.gain.setValueAtTime(0,at);
+  gain.gain.linearRampToValueAtTime(1,at+fade);
+  source.connect(gain).connect(musicGain);
+  source.start(at);
+  playingMusic={scene,source,gain};
+ }catch{
+  // A failed track should never interrupt game audio or play.
+ }
+}
+function duckMusic(at,length){
+ if(!musicDuck)return;
+ duckUntil=Math.max(at+length,duckUntil);
+ musicDuck.gain.cancelScheduledValues(at);
+ musicDuck.gain.setTargetAtTime(.24,at,.04);
+ musicDuck.gain.setTargetAtTime(1,duckUntil,.18);
+}
 let volume=savedVolume();
 function savedVolume(){
  const stored=localStorage.getItem(volumePreference);
@@ -58,6 +132,11 @@ async function prepareAudio(){
    master=context.createGain();
    master.gain.value=enabled?outputGain():0;
    master.connect(mix);
+   musicGain=context.createGain();
+   musicDuck=context.createGain();
+   musicGain.gain.value=0;
+   musicGain.connect(musicDuck).connect(limiter);
+   updateMusicGain();
    paper=context.createBuffer(1,Math.ceil(context.sampleRate*.18),context.sampleRate);
    const samples=paper.getChannelData(0);
    for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
@@ -67,7 +146,7 @@ async function prepareAudio(){
  }catch{return false}
 }
 export function unlockSound(){
- if(enabled)return prepareAudio();
+ if(enabled||musicLevel)return prepareAudio().then(ok=>{if(ok)syncMusic();return ok});
 }
 export function soundEnabled(){return enabled}
 export async function setSound(value){
@@ -122,8 +201,9 @@ export function playSound(cue,delay=0){
    chime(at,cue==='open'?[430,610]:[610,430],{step:.08,length:.15,level:.10,type:'sine'});
    break;
   case 'bid-confirm':
-   strike(at,1400,.15,.24);
-   chime(at+.025,[523,698,932],{step:.105,length:.26,level:.21});
+   strike(at,730,.16,.25);
+   note(at,166,88,.14,.21,'triangle');
+   chime(at+.105,[523,784],{step:.09,length:.27,level:.18});
    break;
   case 'confirm':
    strike(at,1260,.12,.21);
@@ -139,8 +219,9 @@ export function playSound(cue,delay=0){
    chime(at,[400,600,800],{step:.11,length:.22,level:.16});
    break;
   case 'card':
-   strike(at,1700,.13,.34);
-   note(at+.018,205,122,.12,.22,'triangle');
+   strike(at,2650,.074,.21);
+   strike(at+.045,1170,.105,.27);
+   note(at+.047,183,90,.13,.18,'triangle');
    break;
   case 'round':
    strike(at,2400,.052,.22);
@@ -151,8 +232,17 @@ export function playSound(cue,delay=0){
    note(at+.28,392,392,.32,.12,'sine');
    break;
   case 'trick':
+   chime(at,[494,659],{step:.079,length:.15});
+   break;
   case 'win':
-   chime(at,cue==='win'?[494,659,784]:[494,659],{step:.079,length:.15});
+  case 'resign-win':
+   if(cue==='resign-win'){
+    strike(at,2100,.15,.23);
+    strike(at+.18,710,.18,.32);
+    note(at+.18,151,75,.22,.22,'triangle');
+   }
+   chime(at+.29,[523,659,784,1046],{step:.12,length:.36,level:.18});
+   note(at+.52,262,261,.57,.13);
    break;
   case 'stress':
    note(at,128,78,.13,.27,'triangle');
@@ -184,11 +274,12 @@ export function playSound(cue,delay=0){
    chime(at+.035,[622,831],{step:.085,length:.15,level:.15});
    break;
   case 'turn':
-   chime(at,[740,988,1245],{step:.105,length:.24,level:.21,type:'sine'});
-   note(at+.11,494,494,.20,.08,'triangle');
+   chime(at,[740,1109],{step:.17,length:.34,level:.23,type:'sine'});
+   note(at+.17,554,554,.32,.09,'triangle');
    break;
   default:return false;
  }
+ if(['turn','bids','bid-confirm','round','round-end','win','resign-win'].includes(cue))duckMusic(at,.65);
  return true;
 }
 export async function playInteractionSound(cue){
@@ -212,14 +303,16 @@ export function soundForUpdate(previous,next){
  const ownBid=previous.phase==='bid'&&previous.myBid==null&&next.myBid!=null;
  if(ownBid)playSound('bid-confirm');
  if(next.phase==='play'&&previous.phase==='bid')playSound('bids',ownBid ? .43 : 0);
+ const won=next.phase==='end'&&next.winners.includes(next.me);
+ const winCue=next.exitRace&&next.players[next.me]?.out?'resign-win':'win';
  const newSettlement=['score','end'].includes(next.phase)&&!['score','end'].includes(previous.phase)&&newTricks>oldTricks;
  if(newTricks>oldTricks)playSound('trick',.12);
  if(!newSettlement){
-  if(next.phase==='end'&&previous.phase!=='end')playSound(next.winners.includes(next.me)?'win':'end',.17);
+  if(next.phase==='end'&&previous.phase!=='end')playSound(won?winCue:'end',.17);
   return;
  }
- playSound(next.phase==='end'&&next.winners.includes(next.me)?'win':'round-end',2.75);
+ playSound(won?winCue:'round-end',2.75);
  const player=next.players[next.me],beforePlayer=previous.players[previous.me];
- if(player?.out&&!beforePlayer?.out)playSound('retire',2.63);
- else if(player?.stress>beforePlayer?.stress)playSound('stress',2.63);
+ if(player?.out&&!beforePlayer?.out&&!won)playSound('retire',2.63);
+ else if(!won&&player?.stress>beforePlayer?.stress)playSound('stress',2.63);
 }

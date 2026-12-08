@@ -2,10 +2,18 @@ import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.j
 import {events} from './catalog-events.js?v=stapler1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';
-import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate} from './sound.js?v=peak-volume2';
+import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,setMusicScene} from './sound.js?v=office-music1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
+const musicInput=$('music-volume'), musicValue=$('music-value');
+musicInput.value=musicVolume();
+musicValue.textContent=musicVolume()+'%';
+musicInput.oninput=()=>{
+ setMusicVolume(Number(musicInput.value));
+ musicValue.textContent=musicVolume()+'%';
+ unlockSound();
+};
 let readyCuePending=false;
 function announceLobbyReady(delay=0){
  if(readyCuePending&&playSound('ready',delay))readyCuePending=false;
@@ -490,6 +498,7 @@ function accept(next,sentChat=false){
  const readyLobby=next.phase==='lobby'&&roomPlayerCount(next)>=3;
  if(!readyLobby)readyCuePending=false;
  else if(!s||s.code!==next.code||roomPlayerCount(s)<3)readyCuePending=soundEnabled()&&soundVolume()>0;
+ setMusicScene(next.phase==='lobby'?'lobby':next.phase==='end'?'end':'match');
  soundForUpdate(s,next);
  s=next;synchronizedAt=performance.now();
  announceLobbyReady(.17);
