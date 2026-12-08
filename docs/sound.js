@@ -11,7 +11,8 @@ const storedMusic=localStorage.getItem(musicPreference);
 let musicLevel=storedMusic!==null&&Number.isFinite(Number(storedMusic))
  ? Math.min(100,Math.max(0,Number(storedMusic))) : 36;
 let musicScene='lobby', musicGain, musicDuck, playingMusic, musicRequest=0, duckUntil=0;
-const tracks=new Map();
+const audioBuffers=new Map();
+let stampBuffer, stampLoading;
 export const musicVolume=()=>musicLevel;
 export function setMusicVolume(value){
  musicLevel=Math.min(100,Math.max(0,value));
@@ -31,25 +32,25 @@ function updateMusicGain(){
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden&&context?.state!=='running'&&context)unlockSound();
 });
-function getTrack(scene){
- if(!tracks.has(scene)){
-  const url=new URL('./audio/'+scene+'.mp3',import.meta.url);
+function loadAudio(file){
+ if(!audioBuffers.has(file)){
+  const url=new URL('./audio/'+file,import.meta.url);
   const loading=fetch(url).then(response=>{
-   if(!response.ok)throw new Error('Music unavailable');
+   if(!response.ok)throw new Error('Audio unavailable');
    return response.arrayBuffer();
   }).then(buffer=>context.decodeAudioData(buffer)).catch(error=>{
-   tracks.delete(scene);
+   audioBuffers.delete(file);
    throw error;
   });
-  tracks.set(scene,loading);
+  audioBuffers.set(file,loading);
  }
- return tracks.get(scene);
+ return audioBuffers.get(file);
 }
 async function syncMusic(){
  if(!musicGain||!musicLevel||playingMusic?.scene===musicScene)return;
  const request=++musicRequest, scene=musicScene;
  try{
-  const buffer=scene==='end'?null:await getTrack(scene);
+  const buffer=scene==='end'?null:await loadAudio(scene==='lobby'?'lobby-jazz.mp3':'match.mp3');
   if(request!==musicRequest||scene!==musicScene||!musicLevel)return;
   const at=context.currentTime, fade=.55;
   if(playingMusic){
@@ -141,6 +142,9 @@ async function prepareAudio(){
    for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
   }
   if(context.state==='suspended')await context.resume();
+  if(enabled&&!stampBuffer&&!stampLoading){
+   stampLoading=loadAudio('approval-stamp.wav').then(buffer=>{stampBuffer=buffer},()=>{}).finally(()=>{stampLoading=null});
+  }
   return context.state==='running';
  }catch{return false}
 }
@@ -200,8 +204,16 @@ export function playSound(cue,delay=0){
    chime(at,cue==='open'?[430,610]:[610,430],{step:.08,length:.15,level:.10,type:'sine'});
    break;
   case 'bid-confirm':
-   strike(at,730,.16,.25);
-   note(at,166,88,.14,.21,'triangle');
+   if(stampBuffer){
+    const source=context.createBufferSource(), gain=context.createGain();
+    source.buffer=stampBuffer;
+    gain.gain.value=.46;
+    source.connect(gain).connect(master);
+    source.start(at);
+   }else{
+    strike(at,730,.16,.25);
+    note(at,166,88,.14,.21,'triangle');
+   }
    chime(at+.105,[523,784],{step:.09,length:.27,level:.18});
    break;
   case 'confirm':
