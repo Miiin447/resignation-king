@@ -2,7 +2,7 @@ import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.j
 import {events} from './catalog-events.js?v=restroom25';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';
-import {unlockSound,soundEnabled,setSound,playSound,soundForUpdate} from './sound.js?v=balanced2';
+import {unlockSound,soundEnabled,setSound,playSound,roomPlayerCount,soundForUpdate} from './sound.js?v=officecues1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle');
@@ -156,19 +156,30 @@ function startHeartbeat(){
  heartbeat.postMessage({code:s.code,endpoint,headers});
 }
 const chatCursors=new Map();
-function appendMessages(log,messages){
- const last=chatCursors.get(log)??0;
- if(!messages.length||messages.at(-1).id<=last)return;
+function appendMessages(log,messages,revision){
+ const previous=chatCursors.get(log);
+ if(previous && revision<previous.revision)return;
+ const last=messages.at(-1)?.id??0;
+ const first=messages[0]?.id??0;
+ if(previous && previous.first===first && previous.last===last){
+  previous.revision=revision;
+  return;
+ }
+ chatCursors.set(log,{first,last,revision});
  const pinned=log.scrollHeight-log.scrollTop-log.clientHeight<28;
- if(!last)log.replaceChildren();
- for(const message of messages.filter(message=>message.id>last)){
+ const oldTop=log.scrollTop;
+ if(!messages.length){
+  log.replaceChildren(el('p','아직 메시지가 없어요.'));
+  return;
+ }
+ const rows=messages.map(message=>{
   const line=el('p');
   line.append(el('strong',message.name+(message.spectator?' · 입사 예정자':'')),el('span',message.text));
-  log.append(line);
- }
- while(log.children.length>40)log.firstElementChild.remove();
- chatCursors.set(log,messages.at(-1).id);
- if(pinned)log.scrollTop=log.scrollHeight;
+  return line;
+ });
+ log.replaceChildren(...rows);
+ log.scrollTop=pinned?log.scrollHeight:oldTop;
+ if(previous && last>previous.last)playSound('chat');
 }
 let readingLobbyChat=false;
 async function refreshLobbyChat(){
@@ -176,10 +187,10 @@ async function refreshLobbyChat(){
  readingLobbyChat=true;
  try{
   await ready;
-  const {messages}=await request({type:'lobby-chat-read'});
+  const {messages,version}=await request({type:'lobby-chat-read'});
   const log=$('lobby-chat-log');
   if(!messages.length&&!chatCursors.has(log))log.firstElementChild.textContent='아직 메시지가 없어요.';
-  appendMessages(log,messages);
+  appendMessages(log,messages,version);
  }catch(error){
   const log=$('lobby-chat-log');
   if(!chatCursors.has(log))log.firstElementChild.textContent=error.message;
@@ -194,21 +205,21 @@ $('lobby-chat-form').onsubmit=async event=>{
  button.disabled=true;alert.textContent='';
  try{
   await ready;
-  const {messages}=await request({type:'lobby-chat-send',name,value:text});
-  appendMessages($('lobby-chat-log'),messages);
+  const {messages,version}=await request({type:'lobby-chat-send',name,value:text});
+  appendMessages($('lobby-chat-log'),messages,version);
   localStorage.setItem(key+'-name',name);
   if(input.value.trim()===text)input.value='';
  }catch(error){alert.textContent=error.message}
  finally{button.disabled=false}
 };
-function renderChat(messages){
+function renderChat(messages,version){
  const stack=$('chat-stack');
  if(stack.hidden){
   stack.append($('lobby-chat'));
   stack.hidden=false;
   $('room-chat').hidden=false;
  }
- appendMessages($('chat-log'),messages);
+ appendMessages($('chat-log'),messages,version);
 }
 $('chat-form').onsubmit=async event=>{
  event.preventDefault();
@@ -241,7 +252,7 @@ function accept(next){
  s=next;synchronizedAt=performance.now();
  entrance.hidden=true;localStorage.setItem(key+'-room',s.code);
  $('guide-stress-limit').textContent=next.stressLimit??10;
- renderChat(chat??[]);
+ renderChat(chat??[],version);
  if(!previous||JSON.stringify(screen)!==JSON.stringify(previous)){
   const newRound=next.round>0 && (!previous||next.round!==previous.round);
   const newPlay=next.phase==='play' && previous?.phase!=='play';
@@ -278,7 +289,10 @@ async function leaveRoom(){
  if(competing && !window.confirm('경기를 포기하고 나갈까요? 이 경기에는 다시 참가할 수 없습니다.'))return;
  try{
   const result=await request({type:'leave',code:s.code,phase:s.phase,round:s.round,trick:s.trick??0});
-  if(result.left)returnToEntrance();
+  if(result.left){
+   if(playSound('leave'))await new Promise(resolve=>setTimeout(resolve,155));
+   returnToEntrance();
+  }
  }catch(e){
   const legacyLocal=!url && ['현재 단계에서 처리할 수 없는 행동입니다.','퇴사 후에는 관전할 수 있습니다.'].includes(e.message);
   if(!legacyLocal)throw e;
@@ -557,7 +571,11 @@ function render(motion={}){
  clearTimeout(trickRevealTimer);
  const revealRemaining=trickRevealUntil-performance.now();
  const revealing=revealRemaining>0;
- if(revealing)trickRevealTimer=setTimeout(()=>render({nextTrick:s.phase==='play',newTurn:s.phase==='play'&&s.turn===s.me}),Math.ceil(revealRemaining));
+ if(revealing)trickRevealTimer=setTimeout(()=>{
+  const myTurn=s.phase==='play'&&s.turn===s.me;
+  if(myTurn)playSound('turn');
+  render({nextTrick:s.phase==='play',newTurn:myTurn});
+ },Math.ceil(revealRemaining));
  if(!['score','end'].includes(s.phase) && $('settlement').open)$('settlement').close();
  if(!['score','end'].includes(s.phase))settlementKey=undefined;
  game.dataset.stage=s.phase==='lobby'?'lobby':'match';
@@ -753,7 +771,7 @@ async function enter(type,code){
  if(!name){$('nick').focus();throw Error('게임 별명을 입력하세요.')}
 
  localStorage.setItem(key+'-name',name);await ready;
- try{accept(await request({type,name,code,avatar:type==='spectate'?undefined:chosenAvatar,mode:type==='create'?document.querySelector('input[name=mode]:checked').value:undefined}))}catch(e){await listRooms();throw e}
+ try{accept(await request({type,name,code,avatar:type==='spectate'?undefined:chosenAvatar,mode:type==='create'?document.querySelector('input[name=mode]:checked').value:undefined}));playSound('join');if(s?.phase==='lobby'&&roomPlayerCount(s)===3)playSound('ready',.17)}catch(e){await listRooms();throw e}
 }
 const ready=setup();ready.catch(e=>error(e.message));
 $('create').onclick=()=>run(()=>enter('create'));

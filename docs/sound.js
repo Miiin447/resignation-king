@@ -1,7 +1,7 @@
 const preference='resignation-king-effects';
 let enabled=localStorage.getItem(preference)!=='off';
 let context, master, paper;
-const masterVolume=.62;
+const masterVolume=.82;
 const AudioEngine=window.AudioContext||window.webkitAudioContext;
 
 export function unlockSound(){
@@ -49,8 +49,13 @@ function strike(at,frequency,seconds,level){
  source.connect(filter).connect(envelope).connect(master);
  source.start(at);source.stop(at+seconds+.01);
 }
+// Short office-style chimes synthesize locally with the other effects.
+function chime(at,frequencies,{step=.1,length=.17,level=.17,type='triangle'}={}){
+ frequencies.forEach((frequency,index)=>
+  note(at+index*step,frequency,frequency*.997,length,level,type));
+}
 export function playSound(cue,delay=0){
- if(!enabled||document.hidden||context?.state!=='running')return;
+ if(!enabled||document.hidden||context?.state!=='running')return false;
  const at=context.currentTime+.012+delay;
  switch(cue){
   case 'card':
@@ -58,37 +63,77 @@ export function playSound(cue,delay=0){
    note(at+.009,205,122,.046,.24,'triangle');
    break;
   case 'round':
-   strike(at,2400,.046,.22);
-   note(at+.035,560,490,.09,.16,'triangle');
+   strike(at,2400,.052,.22);
+   chime(at+.035,[523,659,784,1046],{step:.11,length:.27,level:.21});
+   break;
+  case 'round-end':
+   chime(at,[784,659,523],{step:.14,length:.3,level:.22});
+   note(at+.28,392,392,.32,.12,'sine');
    break;
   case 'trick':
   case 'win':
-   note(at,494,490,.105,.16,'triangle');
-   note(at+.079,659,653,.15,.17,'triangle');
-   if(cue==='win')note(at+.164,784,780,.21,.19,'triangle');
+   chime(at,cue==='win'?[494,659,784]:[494,659],{step:.079,length:.15});
    break;
   case 'stress':
    note(at,128,78,.13,.27,'triangle');
    strike(at+.009,560,.096,.24);
    break;
-  case 'end':
-   note(at,392,386,.16,.17,'triangle');
-   note(at+.12,294,289,.20,.17,'triangle');
+  case 'retire':
+   strike(at,880,.1,.33);
+   note(at,155,69,.18,.27,'triangle');
    break;
+  case 'end':
+   chime(at,[392,294],{step:.12,length:.22});
+   break;
+  case 'join':
+   strike(at,1120,.042,.24);
+   chime(at+.03,[540,810],{step:.055,length:.12,level:.13});
+   break;
+  case 'leave':
+   note(at,294,182,.13,.18,'triangle');
+   strike(at+.04,770,.085,.27);
+   break;
+  case 'chat':
+   chime(at,[988,1319],{step:.065,length:.105,level:.14,type:'sine'});
+   break;
+  case 'ready':
+   chime(at,[659,784,1046],{step:.086,length:.21,level:.19});
+   break;
+  case 'bids':
+   strike(at,1950,.05,.19);
+   chime(at+.035,[622,831],{step:.085,length:.15,level:.15});
+   break;
+  case 'turn':
+   note(at,784,778,.13,.14);
+   break;
+  default:return false;
  }
+ return true;
+}
+export function roomPlayerCount(state){
+ return state.players?.filter(player=>!player.left).length??0;
 }
 export function soundForUpdate(previous,next){
  if(!previous||previous.code!==next.code||next.timedOut)return;
+ const before=roomPlayerCount(previous),after=roomPlayerCount(next);
+ const presenceShift=after-before+(next.spectators?.length??0)-(previous.spectators?.length??0);
+ if(presenceShift)playSound(presenceShift>0?'join':'leave');
+ if(next.phase==='lobby'&&before<3&&after>=3)playSound('ready',.17);
  if(next.round>previous.round){playSound('round');return}
  const oldTricks=previous.history?.length??0, newTricks=next.history?.length??0;
  const cardPlayed=newTricks>oldTricks||(next.table?.length??0)>(previous.table?.length??0);
  if(cardPlayed)playSound('card');
- if(next.phase==='end'&&previous.phase!=='end'){
-  playSound(next.winners.includes(next.me)?'win':'end',cardPlayed ? .12 : 0);
+ if(next.phase==='play'&&previous.phase==='bid')playSound('bids');
+ if(next.phase==='play'&&next.turn===next.me&&newTricks===oldTricks&&
+    (previous.turn!==next.turn||previous.phase!=='play'))playSound('turn',previous.phase==='bid'?.26:.13);
+ const newSettlement=['score','end'].includes(next.phase)&&!['score','end'].includes(previous.phase)&&newTricks>oldTricks;
+ if(newTricks>oldTricks)playSound('trick',.12);
+ if(!newSettlement){
+  if(next.phase==='end'&&previous.phase!=='end')playSound(next.winners.includes(next.me)?'win':'end',.17);
   return;
  }
- if(newTricks>oldTricks)playSound('trick',.12);
- if(next.me!=null&&previous.me!=null&&next.phase==='score'&&previous.phase!=='score'&&next.players[next.me].stress>previous.players[previous.me].stress){
-  playSound('stress',newTricks>oldTricks ? .38 : .12);
- }
+ playSound(next.phase==='end'&&next.winners.includes(next.me)?'win':'round-end',2.75);
+ const player=next.players[next.me],beforePlayer=previous.players[previous.me];
+ if(player?.out&&!beforePlayer?.out)playSound('retire',2.63);
+ else if(player?.stress>beforePlayer?.stress)playSound('stress',2.63);
 }
