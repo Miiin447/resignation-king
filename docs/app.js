@@ -1,4 +1,4 @@
-import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=wardrobe1';
+import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=originaltone1';
 import {events} from './catalog-events.js?v=restroom25';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';
@@ -49,9 +49,9 @@ const avatarKey=key+'-avatar';
 let chosenAvatar=null;
 try{
  const savedAvatar=JSON.parse(localStorage.getItem(avatarKey));
- if(validAvatar(savedAvatar))chosenAvatar=savedAvatar;
+ if(validAvatar(savedAvatar))chosenAvatar=Object.fromEntries(Object.keys(avatarOptions).map(option=>[option,savedAvatar[option]]));
 }catch{}
-const avatarLabels={gender:'성별 표현',hair:'헤어스타일',face:'얼굴형',glasses:'안경',hairColor:'머리색',skin:'피부톤',outfit:'복장'};
+const avatarLabels={gender:'성별 표현',hair:'헤어스타일',face:'얼굴형',glasses:'안경',hairColor:'머리색',outfit:'복장'};
 const avatarInputs=Object.entries(avatarOptions).map(([option,values])=>{
  const field=el('label',avatarLabels[option]),select=el('select');
  select.setAttribute('aria-label',avatarLabels[option]);

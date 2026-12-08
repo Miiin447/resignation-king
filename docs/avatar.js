@@ -4,10 +4,9 @@ export const avatarOptions={
  face:['둥근형','타원형','각진형','턱이 좁은형'],
  glasses:['끔','켬'],
  hairColor:['검정','짙은 갈색','밤색','회갈색'],
- skin:['밝은 베이지','따뜻한 베이지','구릿빛','짙은 갈색'],
  outfit:['카디건','셔츠','후드','재킷']
 };
-export const defaultAvatar={gender:0,hair:1,face:0,glasses:0,hairColor:0,skin:1,outfit:0};
+export const defaultAvatar={gender:0,hair:1,face:0,glasses:0,hairColor:0,outfit:0};
 export function validAvatar(value){
  return value && Object.entries(avatarOptions).every(([key,choices])=>
   Number.isInteger(value[key]) && value[key]>=0 && value[key]<choices.length);
@@ -15,7 +14,6 @@ export function validAvatar(value){
 const art=new Map();
 const appearances=new Map();
 const hairTint=[[0,0,0],[16,6,2],[35,10,0],[19,18,17]];
-const skinTint=[[13,12,10],[0,0,0],[-24,-27,-29],[-43,-48,-51]];
 const size=192;
 // Eye centers in the cropped portrait grid, grouped by hair row and face column.
 const eyeHeights=[[80,78,76,85,81],[85,84,84,85,82]];
@@ -42,28 +40,19 @@ function getOutfit(outfit){
  return art.get(key);
 }
 function fade(value,range){return Math.max(0,Math.min(1,value/range))}
-function tintPortrait(ctx,settings){
- if(!settings.hairColor&&settings.skin===1)return;
+function tintHair(ctx,hairColor){
+ if(!hairColor)return;
  const pixels=ctx.getImageData(0,0,size,size);
  const data=pixels.data;
- const background=(Math.floor(size*.5)*size+8)*4;
- const skinChroma=data[background]-data[background+1];
+ const tint=hairTint[hairColor];
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   const offset=(y*size+x)*4;
   const r=data[offset],g=data[offset+1],b=data[offset+2];
   const px=x/size,py=y/size;
   const hairRegion=py<.38||(py<.73&&(px<.34||px>.66));
-  let tint, weight;
-  if(hairRegion && px>.18 && px<.83 && r<134 && g<116 && b<107){
-   tint=hairTint[settings.hairColor];
-   weight=Math.min(fade(134-r,32),fade(116-g,27));
-  }else if(px>.2&&px<.82 && r>102){
-   const warmth=r-g-Math.max(24,skinChroma+3);
-   const center=1-fade(Math.abs(px-.51)-.23,.09);
-   tint=skinTint[settings.skin];
-   weight=Math.min(center,fade(warmth,10),fade(g-b-13,10));
-  }
-  if(tint)for(let c=0;c<3;c++)data[offset+c]+=tint[c]*weight;
+  if(!hairRegion || px<=.18 || px>=.83 || r>=134 || g>=116 || b>=107)continue;
+  const weight=Math.min(fade(134-r,32),fade(116-g,27));
+  for(let c=0;c<3;c++)data[offset+c]+=tint[c]*weight;
  }
  ctx.putImageData(pixels,0,0);
 }
@@ -100,7 +89,7 @@ function drawPortrait(settings){
    const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
    const ctx=canvas.getContext('2d',{willReadFrequently:true});
    ctx.drawImage(image,0,0,size,size);
-   tintPortrait(ctx,settings);
+   tintHair(ctx,settings.hairColor);
    if(outfit)drawOutfit(ctx,outfit,settings);
    if(settings.glasses){
     const height=eyeHeights[settings.gender][settings.hair];
