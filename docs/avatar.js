@@ -21,9 +21,7 @@ const eyeColumns=[
  [[82,120],[88,124],[86,122],[83,120]],
  [[76,118],[78,119],[77,120],[77,118]]
 ];
-function getArt(gender,hair,face,outfit){
- const base=gender+'-'+hair+'-'+face;
- const key=outfit?base+'-'+outfit:base;
+function getArt(key){
  if(!art.has(key)){
   const image=new Image();
   image.src='./portrait-parts/'+key+'.webp';
@@ -48,28 +46,44 @@ function tintHair(ctx,hairColor){
  }
  ctx.putImageData(pixels,0,0);
 }
-function drawGlasses(ctx,points){
- const [left,right]=points;
- ctx.strokeStyle='#493934';ctx.lineWidth=2.4;ctx.lineCap='round';
- for(const [x,y] of points){
-  ctx.beginPath();ctx.ellipse(x,y+1,13,10,-.03,0,Math.PI*2);ctx.stroke();
+// Find the pupil near the portrait grid's expected eye location.
+function eyeCenter(ctx,x,y){
+ const radius=6,span=2*radius+1;
+ const pixels=ctx.getImageData(x-radius,y-radius,span,span).data;
+ let total=0,dx=0,dy=0;
+ for(let row=0;row<span;row++)for(let col=0;col<span;col++){
+  const offset=(row*span+col)*4;
+  const dark=Math.max(0,115-pixels[offset]);
+  const weight=dark*dark*Math.exp(-((col-radius)**2+(row-radius)**2)/22);
+  total+=weight;
+  dx+=(col-radius)*weight;
+  dy+=(row-radius)*weight;
  }
- ctx.beginPath();ctx.moveTo(left[0]+13,left[1]);ctx.quadraticCurveTo((left[0]+right[0])/2,left[1]-4,right[0]-13,right[1]);
- ctx.moveTo(left[0]-13,left[1]-1);ctx.lineTo(left[0]-19,left[1]-4);
- ctx.moveTo(right[0]+13,right[1]-1);ctx.lineTo(right[0]+19,right[1]-4);ctx.stroke();
+ return total?[x+dx/total,y+dy/total]:[x,y];
+}
+function drawGlasses(ctx,image,settings){
+ const height=eyeHeights[settings.gender][settings.hair];
+ const [left,right]=eyeColumns[settings.gender][settings.face].map(x=>eyeCenter(ctx,x,height));
+ const width=(right[0]-left[0])/.51;
+ const frameHeight=image.height/image.width*width;
+ ctx.save();
+ ctx.translate((left[0]+right[0])/2,(left[1]+right[1])/2);
+ ctx.rotate(Math.atan2(right[1]-left[1],right[0]-left[0]));
+ ctx.drawImage(image,-width/2,-frameHeight*.46,width,frameHeight);
+ ctx.restore();
 }
 function drawPortrait(settings){
  const key=Object.keys(avatarOptions).map(option=>settings[option]).join('-');
  if(!appearances.has(key)){
-  const drawing=getArt(settings.gender,settings.hair,settings.face,settings.outfit).then(image=>{
+  const base=[settings.gender,settings.hair,settings.face].join('-');
+  const image=getArt(settings.outfit?base+'-'+settings.outfit:base);
+  const frames=settings.glasses?getArt('glasses-round'):null;
+  const drawing=Promise.all([image,frames]).then(([portrait,glasses])=>{
    const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
    const ctx=canvas.getContext('2d',{willReadFrequently:true});
-   ctx.drawImage(image,0,0,size,size);
+   ctx.drawImage(portrait,0,0,size,size);
    tintHair(ctx,settings.hairColor);
-   if(settings.glasses){
-    const height=eyeHeights[settings.gender][settings.hair];
-    drawGlasses(ctx,eyeColumns[settings.gender][settings.face].map(x=>[x,height]));
-   }
+   if(glasses)drawGlasses(ctx,glasses,settings);
    return canvas;
   }).catch(error=>{appearances.delete(key);throw error});
   appearances.set(key,drawing);

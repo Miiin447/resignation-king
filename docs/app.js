@@ -1,8 +1,8 @@
-import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=fittedwardrobe1';
+import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=roundframes1';
 import {events} from './catalog-events.js?v=restroom25';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';
-import {unlockSound,soundEnabled,setSound,playSound,roomPlayerCount,soundForUpdate} from './sound.js?v=officecues1';
+import {unlockSound,soundEnabled,setSound,playSound,roomPlayerCount,soundForUpdate} from './sound.js?v=feedbackswitch1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle');
@@ -15,7 +15,6 @@ showSoundSetting();
 soundButton.onclick=()=>{
  setSound(!soundEnabled());
  showSoundSetting();
- playSound('card');
 };
 document.addEventListener('pointerdown',unlockSound);
 document.addEventListener('keydown',unlockSound);

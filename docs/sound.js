@@ -1,34 +1,43 @@
 const preference='resignation-king-effects';
 let enabled=localStorage.getItem(preference)!=='off';
-let context, master, paper;
+let context, master, feedback, paper;
+let soundChange=0;
 const masterVolume=.82;
 const AudioEngine=window.AudioContext||window.webkitAudioContext;
 
-export function unlockSound(){
- if(!enabled||!AudioEngine)return;
+async function prepareAudio(){
+ if(!AudioEngine)return false;
  try{
   if(!context){
    context=new AudioEngine();
    master=context.createGain();
-   master.gain.value=masterVolume;
+   master.gain.value=enabled?masterVolume:0;
    master.connect(context.destination);
+   feedback=context.createGain();
+   feedback.gain.value=masterVolume;
+   feedback.connect(context.destination);
    paper=context.createBuffer(1,Math.ceil(context.sampleRate*.11),context.sampleRate);
    const samples=paper.getChannelData(0);
    for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
   }
-  if(context.state==='suspended')context.resume().catch(()=>{});
- }catch{
-  // A device without usable audio can still play the game.
- }
+  if(context.state==='suspended')await context.resume();
+  return context.state==='running';
+ }catch{return false}
+}
+export function unlockSound(){
+ if(enabled)return prepareAudio();
 }
 export function soundEnabled(){return enabled}
-export function setSound(value){
+export async function setSound(value){
  enabled=value;
  localStorage.setItem(preference,value?'on':'off');
  if(master)master.gain.setTargetAtTime(value ? masterVolume : 0,context.currentTime,.008);
- if(value)unlockSound();
+ const change=++soundChange;
+ if(!await prepareAudio()||change!==soundChange)return;
+ const tones=value?[586,880]:[740,440];
+ chime(context.currentTime+.012,tones,{step:.085,length:.17,level:.23},feedback);
 }
-function note(at,frequency,end,seconds,level,type='sine'){
+function note(at,frequency,end,seconds,level,type='sine',output=master){
  const oscillator=context.createOscillator();
  const envelope=context.createGain();
  oscillator.type=type;
@@ -37,7 +46,7 @@ function note(at,frequency,end,seconds,level,type='sine'){
  envelope.gain.setValueAtTime(.0001,at);
  envelope.gain.exponentialRampToValueAtTime(level,at+.005);
  envelope.gain.exponentialRampToValueAtTime(.0001,at+seconds);
- oscillator.connect(envelope).connect(master);
+ oscillator.connect(envelope).connect(output);
  oscillator.start(at);oscillator.stop(at+seconds+.01);
 }
 function strike(at,frequency,seconds,level){
@@ -50,9 +59,9 @@ function strike(at,frequency,seconds,level){
  source.start(at);source.stop(at+seconds+.01);
 }
 // Short office-style chimes synthesize locally with the other effects.
-function chime(at,frequencies,{step=.1,length=.17,level=.17,type='triangle'}={}){
+function chime(at,frequencies,{step=.1,length=.17,level=.17,type='triangle'}={},output=master){
  frequencies.forEach((frequency,index)=>
-  note(at+index*step,frequency,frequency*.997,length,level,type));
+  note(at+index*step,frequency,frequency*.997,length,level,type,output));
 }
 export function playSound(cue,delay=0){
  if(!enabled||document.hidden||context?.state!=='running')return false;
