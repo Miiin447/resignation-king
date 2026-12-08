@@ -459,3 +459,11 @@ header > strong { flex:none; }
   bottom:calc(max(14px,env(safe-area-inset-bottom)) + 106px);
  }
 }
+
+#copy-notice {
+ position:fixed; z-index:10; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+ width:max-content; max-width:calc(100% - 24px); margin:0; padding:8px 14px; pointer-events:none;
+ border-radius:9px; background:#234d40; color:#fffdf7; box-shadow:0 3px 14px #17292133;
+ font-size:14px; font-weight:650;
+}
+#copy-notice:empty { opacity:0; }

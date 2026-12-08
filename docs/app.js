@@ -107,6 +107,7 @@ const invite=new URL(location.href).searchParams.get('room')?.toUpperCase();
 $('nick').value=localStorage.getItem(key+'-name')||'';
 $('invite').hidden=!invite;
 function error(msg){$('error').textContent=msg}
+let copyNoticeTimer;
 error(sessionStorage.getItem(key+'-notice')||'');sessionStorage.removeItem(key+'-notice');
 async function run(fn){if(busy)return;busy=true;error('');try{await fn()}catch(e){error(e.message);if(s)await refresh()}finally{busy=false}}
 async function setup(){
@@ -657,7 +658,15 @@ function render(motion={}){
  const name=i=>s.players[i].name+' · '+(i+1)+'번';
  const owner=s.players.find(p=>!p.left)??s.players[0];
  const bar=panel('bar');bar.append(el('h2',owner.name+'의 회의실'),btn('초대 링크 복사',async()=>{
-  const link=new URL(location.href);link.search='';link.searchParams.set('room',s.code);await navigator.clipboard.writeText(link.href);error('Teams에 붙여넣을 방 링크를 복사했습니다.');
+  const link=new URL(location.href);
+  link.search='';
+  link.hash='';
+  link.searchParams.set('room',s.code);
+  await navigator.clipboard.writeText(link.href);
+  const notice=$('copy-notice');
+  notice.textContent='방 링크를 복사했습니다.';
+  clearTimeout(copyNoticeTimer);
+  copyNoticeTimer=setTimeout(()=>{notice.textContent=''},2400);
  }));
  const roomTitle=el('div',undefined,'room-title');
  roomTitle.append(bar.firstChild,el('p',(s.spectating?'관전':s.phase==='lobby'?'대기실':'경기')+' · '+modeName(s.mode)+' · '+(s.round?s.round+'/':'최대 ')+(s.maxRounds??10)+'라운드','meta'));
