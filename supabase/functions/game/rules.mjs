@@ -1,0 +1,373 @@
+export const suits = ['AI','수작업','간식','회의'];
+export const specials = ['연차','대표 직통 호출','업무 지시 캡처','기적의 칼퇴근','저한테 말씀 안 하셨는데요?','최종_진짜최종','그 건은 보류할게요','저희 회사가 하겠습니다','팀즈 좀 봐주세요'];
+export const events = [
+ ['AI 절대주의','AI가 으뜸패'],
+ ['인간의 사고력','수작업이 으뜸패'],
+ ['오늘은 기분이 좋습니다','간식이 으뜸패'],
+ ['긴급 전사회의','회의가 으뜸패'],
+ ['예상치랑 왜 다르죠?','비딩 오차 벌점 2배'],
+ ['유화 정책','비딩 적중 시 스트레스 1 회복'],
+ ['방향성이 바뀌었습니다','낮은 숫자가 높은 숫자를 이깁니다'],
+ ['AI 구독 만료','AI로 승리할 때마다 스트레스 +1'],
+ ['오전과 오후가 다릅니다','1~3트릭은 AI, 4트릭부터 수작업이 으뜸패'],
+ ['회의를 위한 회의','회의로 이기면 비딩 정산에서 2트릭으로 계산'],
+ ['자율적으로 하세요','으뜸패 없이 아무 수트나 낼 수 있습니다'],
+ ['조직개편','비딩 전 오른쪽 직원에게 한 장 전달'],
+ ['일찍 끝났으면 이것도','첫 트릭 승자 스트레스 +1'],
+ ['선택과 집중','비딩 전에 각자 한 장 공개'],
+ ['오늘 안에 해주세요','마지막 트릭 승자 스트레스 +2'],
+ ['제가 언제 그랬죠?','업무 지시 캡처의 호출 방어 무효'],
+ ['있네? 먹어볼까?','간식으로 승리할 때마다 스트레스 +1'],
+ ['냉장고 습격','간식끼리는 낮은 숫자가 승리'],
+ ['부스러기의 역습','마지막 트릭 승자 스트레스 +2'],
+ ['쓰레기는 그대로','첫 트릭과 마지막 트릭 승자 스트레스 +1'],
+ ['영원히 승인되지 않는 연차','연차로 패배할 때마다 스트레스 +1'],
+ ['업무 재분배','비딩 초과 달성 시 스트레스 +1'],
+ ['과자 파티','간식이 으뜸패, 간식으로 승리할 때마다 스트레스 +1'],
+ ['평화로운 출장','추가 규칙 없이 진행합니다'],
+ ['화장실 사용 불가','같은 직원이 두 트릭을 연속으로 이기면 스트레스 +1. 직원마다 라운드에 한 번만 적용돼요.'],
+ ["아까 '대충'이라고 하셨죠?",'트릭 2위는 스트레스 +1. 직원마다 라운드에 한 번만 적용돼요. 패배형 카드와 보류된 카드는 순위에서 제외해요.'],
+ ['그렇게 하시면 안 돼요','이번 라운드에서 비딩 벌점이 가장 큰 직원은 스트레스 +1. 동점자는 모두 적용하고, 최고 벌점이 0이면 적용하지 않아요.'],
+ ['스테이플러 수집가','수작업 카드로 처음 트릭을 이긴 직원은 다음 트릭의 시작권을 오른쪽 직원에게 넘겨요.']
+];
+export const raceEvents={
+ 4:'비딩에 실패한 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 퇴사 게이지에 반영해요.',
+ 5:'비딩을 맞히면 스트레스 +1.',
+ 7:'AI로 트릭을 이길 때마다 스트레스 +1.',
+ 12:'첫 트릭 승자는 스트레스 +1.',
+ 14:'마지막 트릭 승자는 스트레스 +1.',
+ 16:'간식으로 트릭을 이길 때마다 스트레스 +1.',
+ 18:'마지막 트릭 승자는 스트레스 +1.',
+ 19:'첫 트릭과 마지막 트릭 승자는 각각 스트레스 +1. 트릭이 하나면 한 번만 적용돼요.',
+ 20:'연차로 트릭에서 질 때마다 스트레스 +1.',
+ 21:'비딩보다 많이 이긴 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 퇴사 게이지에 반영해요.',
+ 22:'간식이 으뜸패예요. 간식으로 트릭을 이길 때마다 스트레스 +1.',
+ 24:'두 트릭을 연속으로 이기면 스트레스 +1. 직원마다 라운드에 한 번만 적용돼요.',
+ 25:'트릭 2위는 스트레스 +1. 직원마다 라운드에 한 번만 적용돼요. 패배형 카드와 보류된 카드는 제외해요.',
+ 26:'비딩 오차가 가장 큰 직원 모두 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 퇴사 게이지에 반영해요. 전원 적중하면 효과가 없어요.'
+};
+export const legacyRaceEvents={
+ ...raceEvents,
+ 4:'비딩에 실패하면 이번 라운드 퇴사 게이지 −1.',
+ 21:'비딩보다 많이 이기면 이번 라운드 퇴사 게이지 −1.',
+ 26:'이번 라운드에서 비딩 오차가 가장 큰 직원 모두 퇴사 게이지 −1. 전원 적중하면 효과가 없어요.'
+};
+export const deck = Array.from({length:65},(_,i)=>i).filter(c=>c!==53 && c!==54);
+export const suit = c => c < 52 ? Math.floor(c/13) : -1;
+const kind = c => c<52 ? -1 : c<55 ? 0 : c<57 ? 1 : c<59 ? 2 : c-56;
+export const label = c => c<52 ? suits[suit(c)]+' '+(c%13+1) : specials[kind(c)];
+function requireRule(ok,msg){if(!ok) throw new Error(msg)}
+function shuffle(list){
+ const a=[...list];
+ for(let i=a.length-1;i>0;i--){
+  const n=i+1, bound=2**32-(2**32%n);
+  let v;
+  do {v=crypto.getRandomValues(new Uint32Array(1))[0]} while(v>=bound);
+  const j=v%n;
+  [a[i],a[j]]=[a[j],a[i]];
+ }
+ return a;
+}
+const stressLimit = state => state.stressLimit??(state.round>0?10:state.mode==='short'?3:5);
+export const roundLimit = state => state.mode==='short'?(state.maxRounds??(state.round>0?3:5)):10;
+const handSize = state => state.handGrowth ? state.round : 5;
+const bidMaximum = state => handSize(state)*(state.event===9?2:1);
+export function room(mode='standard',exitRace=false,carryPressure=false){return {mode,...(exitRace?{exitRace:true,...(carryPressure?{carryPressure:true}:{})}:{}),phase:'lobby',round:0,players:[],order:[],table:[],history:[],winners:[],remaining:shuffle(events.map((_,i)=>i))}}
+const active = s => s.players.filter(p=>!p.out);
+const avatarLimits={gender:2,hair:5,face:4,glasses:2,hairColor:4,outfit:4};
+function normalizeAvatar(value){
+ if(value==null||value.gender===2)return null;
+ requireRule(typeof value==='object' && !Array.isArray(value),'아바타 설정을 확인하세요.');
+ const options=Object.entries(avatarLimits);
+ requireRule(options.every(([key,max])=>Number.isInteger(value[key])&&value[key]>=0&&value[key]<max),'아바타 설정을 확인하세요.');
+ return Object.fromEntries(options.map(([key])=>[key,value[key]]));
+}
+function join(s,uid,name,avatar){
+ if(s.players.some(p=>p.uid===uid))return;
+ requireRule(s.phase==='lobby' && s.players.length<6,'참가 가능한 대기실이 아닙니다.');
+ requireRule(typeof name==='string' && name.trim().length>=1 && name.trim().length<=12,'별명을 1~12자로 입력하세요.');
+ s.players.push({uid,seat:s.players.length,name:name.trim(),avatar:normalizeAvatar(avatar),stress:0,out:false,hand:[],bid:null,choice:null,points:0,delta:0});
+}
+function deal(s){
+ s.maxRounds=roundLimit(s);
+ s.stressLimit=stressLimit(s);
+ s.zeroBidRisk=true;
+ delete s.scoreUntil;
+ delete s.scoreConfirmed;
+ s.round++;
+ const cards=shuffle(deck), players=active(s);
+ s.event=s.remaining.pop();
+ for(const p of players){
+  Object.assign(p,{hand:cards.splice(0,handSize(s)),points:0,bid:null,choice:null,delta:0});
+  delete p.raceScore;
+ }
+ const start=s.leader===undefined?(s.exitRace?shuffle(players)[0].seat:0):(s.leader+1)%s.players.length;
+ const first=players.findIndex(p=>p.seat>=start);
+ const i=Math.max(0,first);
+ s.order=[...players.slice(i),...players.slice(0,i)].map(p=>p.seat);
+ s.leader=s.order[0]; s.turn=s.leader; s.trick=1; s.table=[]; s.history=[]; s.revealed=[];
+ s.phase=[11,13].includes(s.event)?'choose':'bid';
+}
+export function legal(s,p){
+ const lead=s.table.map(t=>suit(t.card)).find(x=>x>=0);
+ const free=s.event===10 || lead===undefined || !p.hand.some(c=>suit(c)===lead);
+ const canCopy=s.table.at(-1)?.card<52;
+ return p.hand.filter(c=>(free || suit(c)===lead || c>=52) && (c!==61 || canCopy || p.hand.length===1));
+}
+function leadSuit(table){
+ return table.map(entry=>suit(entry.card)).find(family=>family>=0);
+}
+function effectiveSuit(entry,lead){
+ return entry.card===63?(lead??-1):suit(entry.copiedCard??entry.card);
+}
+function regularStrength(family,number,lead,trump,event){
+ const reversed=event===6||(event===17&&family===2);
+ return (family===trump?50:family===lead?30:1)+(reversed?14-number:number);
+}
+function trumpSuit(event,trick){
+ return event<4?event:event===22?2:event===8?(trick<=3?0:1):-1;
+}
+function rankTrick(table,event,trick){
+ const lead=leadSuit(table);
+ const trump=trumpSuit(event,trick);
+ const call=table.some(t=>kind(t.card)===1);
+ function rank(entry){
+  const c=entry.copiedCard??entry.card;
+  if(kind(c)===2 && call && event!==15)return 100;
+  if(kind(c)===1)return 90;
+  const family=effectiveSuit(entry,lead);
+  if(family<0)return 0;
+  return regularStrength(family,entry.card===63?14:c%13+1,lead,trump,event);
+ }
+ const held=new Set(table.filter(entry=>entry.holds!==undefined).map(entry=>entry.holds));
+ return table.filter(entry=>!held.has(entry.seat))
+  .map((entry,index)=>({entry,index,strength:rank(entry),copied:entry.copiedCard!==undefined}))
+  .sort((a,b)=>b.strength-a.strength||Number(b.copied)-Number(a.copied)||(a.copied?b.index-a.index:a.index-b.index));
+}
+export function winning(table,event,trick){
+ return rankTrick(table,event,trick)[0].entry;
+}
+export function advanceSettlement(s,now){
+ if(s.phase!=='score'||s.awaitingSurvivor!==undefined)return false;
+ const players=active(s).filter(p=>!p.left);
+ if(players.every(p=>s.scoreConfirmed?.includes(p.seat))||s.scoreUntil<=now){
+  deal(s);
+  return true;
+ }
+ if(s.scoreUntil===undefined){
+  s.scoreUntil=now+30_000;
+  return true;
+ }
+ return false;
+}
+function settleRace(s,players){
+ const highestError=s.event===26?Math.max(0,...players.map(p=>Math.abs(p.bid-p.points))):0;
+ for(const p of players){
+  const error=Math.abs(p.bid-p.points);
+  const base=p.bid===0?(error?-1:2):error?0:1;
+  const missedEvent=s.event===4||(s.event===21&&p.points>p.bid)||(highestError>0&&error===highestError);
+  const carried=Boolean(s.carryPressure&&p.pendingPressure);
+  const correction=Math.sign(p.delta+Number(carried)+(s.event===5?1:0));
+  const legacyMissPenalty=!s.carryPressure&&missedEvent;
+  const combined=error?Math.min(base,legacyMissPenalty?-1:0):Math.min(2,base+correction);
+  if(s.carryPressure)p.pendingPressure=error>0&&missedEvent&&s.round<roundLimit(s);
+  const before=p.stress;
+  p.stress=Math.max(0,before+combined);
+  p.raceScore={base,modifier:combined-base,change:p.stress-before,...(carried?{carried:true}:{})};
+  p.out=p.stress>=stressLimit(s);
+ }
+ const resigned=players.filter(p=>p.out);
+ if(resigned.length||s.round>=roundLimit(s)){
+  const best=Math.max(...players.map(p=>p.stress));
+  s.winners=(resigned.length?resigned:players.filter(p=>p.stress===best)).map(p=>p.seat);
+  s.phase='end';
+ }else s.phase='score';
+}
+export function settle(s){
+ for(const p of s.players)if(p.left)p.out=true;
+ const players=active(s);
+ if(s.exitRace)return settleRace(s,players);
+ for(const p of players){
+  const error=Math.abs(p.bid-p.points);
+  p.penalty=error*(s.event===4?2:1)+(s.event===21&&p.points>p.bid?1:0)-(s.event===5&&!error?1:0);
+  if(s.zeroBidRisk && p.bid===0)p.penalty+=p.points===0?-1:1;
+ }
+ if(s.event===26){
+  const highestPenalty=Math.max(0,...players.map(p=>p.penalty));
+  if(highestPenalty>0){
+   for(const p of players)if(p.penalty===highestPenalty)p.penalty++;
+  }
+ }
+ for(const p of players){
+  p.stress=Math.max(0,p.stress+p.delta+p.penalty);
+  p.out=p.stress>=stressLimit(s);
+ }
+ const alive=active(s);
+ if(alive.length<=1 || s.round>=roundLimit(s)){
+  const pool=alive.length?alive:players, min=Math.min(...pool.map(p=>p.stress));
+  s.winners=pool.filter(p=>p.stress===min).map(p=>p.seat); s.phase='end';
+ }else s.phase='score';
+}
+function play(s,p,c){
+ requireRule(p.seat===s.turn && legal(s,p).includes(c),'차례와 선도 수트를 확인하세요.');
+ const entry={seat:p.seat,card:c};
+ if(c===61 && s.table.at(-1)?.card<52)entry.copiedCard=s.table.at(-1).card;
+ if(c===62){
+  const lead=leadSuit(s.table),trump=trumpSuit(s.event,s.trick);
+  let best=-Infinity;
+  for(const candidate of s.table.filter(play=>play.card<52)){
+   const rank=regularStrength(suit(candidate.card),candidate.card%13+1,lead,trump,s.event);
+   if(rank>best){entry.holds=candidate.seat;best=rank}
+  }
+ }
+ p.hand.splice(p.hand.indexOf(c),1);s.table.push(entry);
+ const order=s.order;
+ s.turn=order[(order.indexOf(p.seat)+1)%order.length];
+ if(s.table.length!==order.length)return;
+ const [first,second]=rankTrick(s.table,s.event,s.trick);
+ const win=first.entry, w=s.players[win.seat], e=s.event, family=effectiveSuit(win,leadSuit(s.table));
+ const stressEffects=[];
+ function applyStress(seat,amount,card){
+  if(s.exitRace)amount=Math.sign(amount);
+  s.players[seat].delta+=amount;
+  stressEffects.push(card===undefined?{seat,amount}:{seat,amount,card});
+ }
+ w.points+=e===9&&family===3?2:1;
+ let winnerStress=0;
+ if(e===24 && s.history.at(-1)?.winner===w.seat){
+  const alreadyPenalized=s.history.some((result,index)=>
+   result.winner===w.seat && s.history[index-1]?.winner===w.seat);
+  if(!alreadyPenalized)winnerStress++;
+ }
+ if((e===7&&family===0)||([16,22].includes(e)&&family===2))winnerStress++;
+ if(s.trick===1&&[12,19].includes(e))winnerStress++;
+ const lastTrick=s.trick===handSize(s);
+ if(lastTrick)winnerStress+=([14,18].includes(e)?2:e===19?1:0);
+ if(winnerStress)applyStress(w.seat,winnerStress);
+ if(e===25 && second?.strength>0){
+  const seat=second.entry.seat;
+  if(!s.history.some(result=>result.stressEffects?.some(effect=>effect.seat===seat&&effect.card===undefined)))applyStress(seat,1);
+ }
+ for(const t of s.table){
+  if(kind(t.card)===3 || (kind(t.card)===4 && t.seat!==win.seat))applyStress(t.seat,-1,t.card);
+  if(t.card===64)applyStress(t.seat,t.seat===win.seat?1:-2,t.card);
+  if(e===20 && kind(t.card)===0 && t.seat!==win.seat)applyStress(t.seat,1);
+ }
+ const result={winner:w.seat,table:s.table,stressEffects};
+ if(e===27&&family===1&&!lastTrick&&!w.left&&!s.history.some(trick=>trick.nextLead!==undefined)){
+  const afterWinner=order.indexOf(w.seat)+1;
+  const clockwise=order.slice(afterWinner).concat(order.slice(0,afterWinner));
+  const nextLead=clockwise.find(seat=>seat!==w.seat&&!s.players[seat].left);
+  if(nextLead!==undefined)result.nextLead=nextLead;
+ }
+ s.history.push(result);
+ s.table=[];
+ s.turn=result.nextLead??w.seat;
+ if(lastTrick)settle(s);else s.trick++;
+}
+function leave(s,p){
+ if(s.phase==='lobby'){
+  s.players.splice(p.seat,1);
+  s.players.forEach((player,i)=>{player.seat=i});
+  if(!s.players.length)s.phase='closed';
+  return;
+ }
+ p.left=true;
+ if(s.phase==='end'||p.out)return;
+ const remaining=active(s).filter(player=>!player.left);
+ if(remaining.length<=1)finishSurvivor(s,remaining[0]?.seat);
+ else if(s.phase==='score')p.out=true;
+}
+export function expireSeats(s,seats,disconnected=[]){
+ if(!seats.length)return;
+ if(s.phase==='lobby'){
+  const expired=s.players.filter(p=>seats.includes(p.seat));
+  s.expiredLobby=[...(s.expiredLobby??[]),...expired.map(p=>p.uid)].slice(-24);
+  for(const p of expired)delete s.presence[p.uid];
+  s.players=s.players.filter(p=>!seats.includes(p.seat));
+  s.players.forEach((p,i)=>{p.seat=i});
+  if(!s.players.length)s.phase='closed';
+  return;
+ }
+ for(const seat of seats)Object.assign(s.players[seat],{left:true,timedOut:true});
+ const remaining=active(s).filter(p=>!p.left);
+ if(remaining.length===1&&disconnected.includes(remaining[0].seat)){
+  s.awaitingSurvivor=remaining[0].seat;
+ }else if(remaining.length<=1){
+  finishSurvivor(s,remaining[0]?.seat);
+ }else if(s.phase==='score'){
+  for(const seat of seats)s.players[seat].out=true;
+ }else advanceVacantSeats(s);
+}
+export function finishSurvivor(state,seat){
+ delete state.awaitingSurvivor;
+ state.phase='end';
+ state.winners=seat===undefined?[]:[seat];
+ state.forfeitEnd=true;
+}
+function advanceVacantSeats(s){
+ // Finish the current round in seat order, including cards already on the table.
+ for(;;){
+  let player, command;
+  if(s.phase==='choose'){
+   player=active(s).find(p=>p.left && p.choice===null);
+   if(player)command={type:'choose',value:player.hand[0]};
+  }else if(s.phase==='bid'){
+   player=active(s).find(p=>p.left && p.bid===null);
+   if(player)command={type:'bid',value:0};
+  }else if(s.phase==='play' && s.players[s.turn].left){
+   player=s.players[s.turn];command={type:'play',value:legal(s,player)[0]};
+  }
+  if(!command)return;
+  move(s,player,command);
+ }
+}
+export function act(s,uid,a){
+ if(a.type==='join'){join(s,uid,a.name,a.avatar);return}
+ const p=s.players.find(p=>p.uid===uid);
+ requireRule(p && !p.left,'참가자만 접근할 수 있습니다.');
+ if(a.type==='leave')leave(s,p);
+ else move(s,p,a);
+ advanceVacantSeats(s);
+}
+function move(s,p,a){
+ if(a.type==='start' && s.phase==='lobby' && p.seat===0 && s.players.length>=3){
+  s.handGrowth=!!s.exitRace||a.value==='round-hand-v1';
+  deal(s);
+  return;
+ }
+ if(a.type==='next' && s.phase==='score' && !p.out){
+  s.scoreConfirmed??=[];
+  if(!s.scoreConfirmed.includes(p.seat))s.scoreConfirmed.push(p.seat);
+  return;
+ }
+ requireRule(!p.out,'퇴사 후에는 관전할 수 있습니다.');
+ const players=active(s);
+ if(a.type==='choose' && s.phase==='choose' && p.choice===null && p.hand.includes(a.value)){
+  p.choice=a.value;
+  if(players.every(x=>x.choice!==null)){
+   if(s.event===13)s.revealed=players.map(x=>({seat:x.seat,card:x.choice}));
+   else players.forEach((x,i)=>{x.hand[x.hand.indexOf(x.choice)]=players[(i+players.length-1)%players.length].choice});
+   s.phase='bid';
+  }
+  return;
+ }
+ if(a.type==='bid' && s.phase==='bid' && p.bid===null && Number.isInteger(a.value) && a.value>=0 && a.value<=bidMaximum(s)){
+  requireRule(!s.exitRace||a.value!==0||p.stress>=1||p.left,'0 비딩은 퇴사 게이지 1칸부터 도전할 수 있어요.');
+  p.bid=a.value;if(players.every(x=>x.bid!==null))s.phase='play';return;
+ }
+ if(a.type==='play' && s.phase==='play'){play(s,p,a.value);return}
+ throw new Error('현재 단계에서 처리할 수 없는 행동입니다.');
+}
+export function view(s,uid,spectating=false){
+ const me=s.players.find(p=>p.uid===uid && !p.left);requireRule(me||spectating,'참가자만 접근할 수 있습니다.');
+ const {phase,round,event,trick,turn,table,history,winners,revealed}=s;
+ const visible=['play','score','end'].includes(phase);
+ return {phase,round,...(s.exitRace?{exitRace:true,...(s.carryPressure?{carryPressure:true}:{})}:{}),stressLimit:stressLimit(s),zeroBidRisk:!!s.zeroBidRisk,mode:s.mode??'standard',maxRounds:roundLimit(s),event:event===undefined?null:{id:event,title:events[event][0],text:(s.exitRace && (s.carryPressure?raceEvents:legacyRaceEvents)[event])||events[event][1]},trick,turn,history,table,winners,revealed,
+  trickCount:round?handSize(s):null,bidMax:round?bidMaximum(s):null,
+  me:me?.seat??null,hand:me?.hand??[],legal:me&&phase==='play'&&turn===me.seat?legal(s,me):[],myBid:me?.bid??null,
+  tableLeader:phase==='play'&&table.length?winning(table,event,trick):null,
+  settlement:phase==='score'?{until:s.scoreUntil,confirmed:(s.scoreConfirmed??[]).filter(seat=>!s.players[seat].out&&!s.players[seat].left),total:active(s).filter(p=>!p.left).length}:null,
+  forfeitEnd:!!s.forfeitEnd,players:s.players.map(p=>({seat:p.seat,name:p.name,avatar:p.avatar??null,out:p.out,left:!!p.left,timedOut:!!p.timedOut,stress:p.stress,points:p.points,delta:p.delta,penalty:p.penalty,...(p.raceScore?{raceScore:p.raceScore}:{}),...(p.pendingPressure?{pendingPressure:true}:{}),
+   bid:visible?p.bid:null,submitted:phase==='choose'?p.choice!==null:p.bid!==null}))};
+}

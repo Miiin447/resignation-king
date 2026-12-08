@@ -1,3 +1,4 @@
+import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
 import {events} from './catalog-events.js?v=stapler1';
@@ -266,8 +267,13 @@ async function setup(){
  else await loadSession();
 }
 async function newSession(){const r=await fetch('./api/session',{method:'POST'});if(!r.ok)throw Error('로컬 서버로 실행하거나 배포 연결을 설정하세요.');token=(await r.json()).token;localStorage.setItem(key+'-token',token)}
+let roomPeers, verifyPeerSnapshot, peerTag, peerRefreshTimer, peerRefreshVersion;
+const roomChanges=new Set(['start','bid','choose','play','next','chat']);
 async function request(a){
  if(client){
+  if(peerSyncAvailable&&(a.code||a.type==='create')){
+   a={...a,peerSync:true,peerKey:!s,peerPublish:roomPeers?.connected===true&&roomChanges.has(a.type)};
+  }
   const {data,error:err}=await client.functions.invoke('game',{body:a,headers:{'x-office-session':token}});
   if(err){const info=await err.context?.json?.().catch(()=>null);throw Error(info?.error||err.message)}return data;
  }
@@ -314,7 +320,7 @@ function startHeartbeat(){
  heartbeat.onmessage=({data})=>{if(s?.code===data.code)accept(data)};
  const endpoint=client?url+'/functions/v1/game':new URL('./api/game',location.href).href;
  const headers={'Content-Type':'application/json',...(client?{apikey:publishableKey,'x-office-session':token}:{Authorization:'Bearer '+token})};
- heartbeat.postMessage({code:s.code,endpoint,headers});
+ heartbeat.postMessage({code:s.code,endpoint,headers,peerSync:!!client&&peerSyncAvailable});
 }
 function lobbyPages(list,{newestLast=false}={}){
  const nav=el('nav',undefined,'lobby-pager lobby-pager-empty');
@@ -576,12 +582,45 @@ $('chat-form').onsubmit=async event=>{
 let trickRevealUntil=0;
 const trickRevealMs=2850;
 let trickRevealTimer;
+function queueRoomRefresh(){
+ if(polling)roomUpdatePending=true;
+ else refresh();
+}
+function roomChanged({payload}){
+ const version=payload?.version;
+ if(Number.isSafeInteger(version)&&version<=s.version)return;
+ if(!Number.isSafeInteger(version)||!roomPeers?.connected){
+  queueRoomRefresh();
+  return;
+ }
+ peerRefreshVersion=Math.max(peerRefreshVersion??0,version);
+ if(peerRefreshTimer)return;
+ peerRefreshTimer=setTimeout(()=>{
+  peerRefreshTimer=undefined;
+  const wanted=peerRefreshVersion;
+  peerRefreshVersion=undefined;
+  if(s&&s.version<wanted)queueRoomRefresh();
+ },250);
+}
+async function applyPeerSnapshot([shared,tags,signature]){
+ if(!s||document.hidden||!verifyPeerSnapshot||shared?.code!==s.code||!Number.isSafeInteger(shared.version)||shared.version<=s.version)return;
+ if(!s.spectating&&(typeof peerTag!=='string'||tags?.[s.me]!==peerTag))return;
+ const serverTime=s.serverNow+performance.now()-synchronizedAt;
+ if(!Number.isFinite(shared.serverNow)||Math.abs(shared.serverNow-serverTime)>15000)return;
+ if(!await verifyPeerSnapshot(shared,tags,signature)||s?.code!==shared.code||s.version>=shared.version)return;
+ if(!s.spectating&&(typeof peerTag!=='string'||tags?.[s.me]!==peerTag))return;
+ accept({...shared,me:s.me,hand:s.hand,legal:s.legal,myBid:s.myBid,spectating:s.spectating,signalTopic:s.signalTopic,peerTag});
+}
 function accept(next,sentChat=false){
  if(s&&s.code===next.code&&s.version>next.version)return;
  if(next.timedOut){
   s=next;sessionStorage.setItem(key+'-notice','재접속 시간이 지나 이 경기에서 탈락했어요.');
   returnToEntrance();return;
  }
+ const {peerKey,peerTag:nextTag,peerProof,...state}=next;
+ if(peerProof)roomPeers?.publish(next);
+ peerTag=nextTag;
+ next=state;
  const first=!s, {version,serverNow,waiting,signalTopic,chat,...screen}=next;
  const previous=s&&Object.fromEntries(Object.entries(s).filter(([field])=>!['version','serverNow','waiting','signalTopic','chat'].includes(field)));
 
@@ -617,14 +656,20 @@ function accept(next,sentChat=false){
  if(s.phase==='end'){heartbeat?.terminate();heartbeat=null;}
  if(first&&client&&s.signalTopic){
   const code=s.code;
-  channel=client.channel(s.signalTopic).on('broadcast',{event:'update'},()=>{
-   if(polling)roomUpdatePending=true;
-   else refresh();
+  channel=client.channel(s.signalTopic).on('broadcast',{event:'update'},message=>{
+   if(s?.code===code)roomChanged(message);
   }).subscribe(status=>{
    if(s?.code!==code)return;
    roomRealtime=status==='SUBSCRIBED';
+   if(roomRealtime)roomPeers?.announce();
    refresh();
   });
+  if(peerKey)roomVerifier(peerKey).then(verifier=>{
+   if(!verifier||s?.code!==code)return;
+   verifyPeerSnapshot=verifier;
+   roomPeers=connectRoomPeers(channel,packet=>applyPeerSnapshot(packet).catch(()=>{}),{spectating:s.spectating});
+   if(roomRealtime)roomPeers.announce();
+  }).catch(()=>{});
  }
 }
 function pollRoom(){
@@ -652,6 +697,8 @@ async function action(type,value){
 function returnToEntrance(){
  if(localStorage.getItem(roomKey)===s?.code)localStorage.removeItem(roomKey);
  updatePresence?.('hidden');
+ roomPeers?.close();
+ clearTimeout(peerRefreshTimer);
  heartbeat?.terminate();
  s=null;
  location.replace(location.pathname);
