@@ -524,6 +524,27 @@ function withCardNote(card,node){
 }
 let noteId=0, trickLogOpen=false;
 let handObserver, bidDraft, settlementKey;
+function bidOutcomes(state){
+ const event=state.event.id;
+ const rate=event===4?2:1;
+ const reward=event===5?1:0;
+ const panel=el('div',undefined,'bid-outcomes');
+ const regular=el('div',undefined,'bid-outcome');
+ regular.append(el('strong',state.zeroBidRisk?'일반 비딩':'비딩 정산'),
+  el('p',reward?'적중하면 스트레스 −1.':'적중하면 스트레스가 그대로예요.'),
+  el('p','초과하거나 모자라면 차이 1회당 스트레스 +'+rate+'.'));
+ panel.append(regular);
+ if(state.zeroBidRisk){
+  const zero=el('div',undefined,'bid-outcome zero-outcome');
+  zero.append(el('strong','0 비딩'),
+   el('p','한 번도 이기지 않으면 스트레스 −'+(1+reward)+'.'),
+   el('p','한 번이라도 이기면 오차 벌점에 스트레스 +1 추가.'));
+  panel.append(zero);
+ }
+ if(event===21)panel.append(el('p','이번 이벤트에서는 예측보다 많이 이기면 스트레스 +1이 더 붙어요.','bid-event-note'));
+ return panel;
+}
+
 function scoreCard(state,player,name){
  const mine=player.seat===state.me;
  const card=el('article',undefined,'round-score'+(mine?' my-score':''));
@@ -863,7 +884,6 @@ function render(motion={}){
   heading('이번에 몇 번 이길까요?');
   box.append(el('p',hint,'rule-hint'));
   if(!me.out){
-   if(s.zeroBidRisk && !me.submitted)box.append(el('p','0번 도전 · 한 번도 안 이기면 스트레스 1 회복. 실패하면 오차 벌점에 +1.','rule-hint'));
    if(me.submitted)box.append(el('p','내 예측 '+s.myBid+' · 다른 직원의 제출을 기다립니다.',motion.bidSubmitted?'bid-wait motion-bid-saved':'bid-wait'));
    else{
     const draftKey=s.code+':'+s.round;
@@ -879,7 +899,7 @@ function render(motion={}){
     }
     for(let i=0;i<=(s.bidMax??(s.event.id===9?10:5));i++)choices.append(btn(String(i),()=>{bidDraft.value=i;updateChoice()},false,'select'));
     updateChoice();
-    box.append(choices,confirm);
+    box.append(bidOutcomes(s),choices,confirm);
    }
   }
  }

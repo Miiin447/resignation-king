@@ -469,3 +469,10 @@ header > strong { flex:none; }
 #copy-notice:empty { opacity:0; }
 
 #game .hand-cards:has(> :nth-child(6)) { flex-wrap:wrap; row-gap:10px; }
+
+.bid-outcomes { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr)); gap:6px; margin-block:8px; }
+.bid-outcome { padding:6px 9px; border:1px solid var(--line); border-radius:7px; background:#f2f5ef; }
+.bid-outcome strong { font-size:14px; }
+#game .bid-outcome p, #game .bid-event-note { margin:2px 0 0; font-size:13px; line-height:1.4; }
+.zero-outcome { background:#faf3e5; }
+.bid-event-note { grid-column:1/-1; }
