@@ -1,4 +1,4 @@
-import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=alignedframes1';
+import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=clean-portrait-frame1';
 import {events} from './catalog-events.js?v=growing-hands1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';
