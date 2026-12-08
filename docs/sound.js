@@ -3,7 +3,8 @@ let enabled=localStorage.getItem(preference)!=='off';
 let context, master, paper;
 let soundChange=0;
 const volumePreference='resignation-king-volume';
-const masterVolume=1.35, defaultVolume=80;
+const masterVolume=1.85, defaultVolume=80;
+const outputGain=()=>masterVolume*volume/defaultVolume+Math.max(0,volume-defaultVolume)*.0375;
 let volume=savedVolume();
 function savedVolume(){
  const stored=localStorage.getItem(volumePreference);
@@ -21,7 +22,7 @@ function updateGain(){
  const now=context.currentTime;
  master.gain.cancelScheduledValues(now);
  if(!enabled)master.gain.setValueAtTime(0,now);
- else master.gain.setTargetAtTime(masterVolume*volume/defaultVolume,now,.008);
+ else master.gain.setTargetAtTime(outputGain(),now,.008);
 }
 export async function previewSound(){
  if(enabled&&volume>0&&await prepareAudio()&&enabled)playSound('turn');
@@ -35,14 +36,23 @@ async function prepareAudio(){
   if(!context){
    context=new AudioEngine();
    const mix=context.createDynamicsCompressor();
-   mix.threshold.value=-8;
+   mix.threshold.value=-6;
    mix.knee.value=5;
    mix.ratio.value=8;
    mix.attack.value=.002;
    mix.release.value=.095;
-   mix.connect(context.destination);
+   const headroom=context.createGain();
+   headroom.gain.value=.5;
+   const limiter=context.createWaveShaper();
+   limiter.curve=Float32Array.from({length:2049},(_,i)=>{
+    const sample=(i/1024-1)*2;
+    const magnitude=Math.abs(sample);
+    const knee=.78, margin=.18;
+    return Math.sign(sample)*(magnitude<=knee?magnitude:knee+margin*Math.tanh((magnitude-knee)/margin));
+   });
+   mix.connect(headroom).connect(limiter).connect(context.destination);
    master=context.createGain();
-   master.gain.value=enabled?masterVolume*volume/defaultVolume:0;
+   master.gain.value=enabled?outputGain():0;
    master.connect(mix);
    paper=context.createBuffer(1,Math.ceil(context.sampleRate*.18),context.sampleRate);
    const samples=paper.getChannelData(0);
@@ -94,9 +104,36 @@ function chime(at,frequencies,{step=.1,length=.17,level=.17,type='triangle'}={})
   note(at+index*step,frequency,frequency*.997,length,level,type));
 }
 export function playSound(cue,delay=0){
- if(!enabled||document.hidden||context?.state!=='running')return false;
+ if(!enabled||!volume||document.hidden||context?.state!=='running')return false;
  const at=context.currentTime+.012+delay;
  switch(cue){
+  case 'tap':
+   note(at,490,320,.16,.11,'sine');
+   break;
+  case 'select':
+   chime(at,[520,650],{step:.06,length:.15,level:.10,type:'sine'});
+   break;
+  case 'open':
+  case 'close':
+   chime(at,cue==='open'?[430,610]:[610,430],{step:.08,length:.15,level:.10,type:'sine'});
+   break;
+  case 'bid-confirm':
+   strike(at,1400,.15,.24);
+   chime(at+.025,[523,698,932],{step:.105,length:.26,level:.21});
+   break;
+  case 'confirm':
+   strike(at,1260,.12,.21);
+   chime(at+.025,[440,587],{step:.085,length:.21,level:.15});
+   break;
+  case 'chat-send':
+   chime(at,[740,1110],{step:.08,length:.19,level:.14,type:'sine'});
+   break;
+  case 'blocked':
+   chime(at,[310,235],{step:.11,length:.19,level:.15,type:'sine'});
+   break;
+  case 'reconnect':
+   chime(at,[400,600,800],{step:.11,length:.22,level:.16});
+   break;
   case 'card':
    strike(at,1700,.13,.34);
    note(at+.018,205,122,.12,.22,'triangle');
@@ -143,11 +180,15 @@ export function playSound(cue,delay=0){
    chime(at+.035,[622,831],{step:.085,length:.15,level:.15});
    break;
   case 'turn':
-   chime(at,[784,988],{step:.075,length:.19,level:.14,type:'sine'});
+   chime(at,[740,988,1245],{step:.105,length:.24,level:.21,type:'sine'});
+   note(at+.11,494,494,.20,.08,'triangle');
    break;
   default:return false;
  }
  return true;
+}
+export async function playInteractionSound(cue){
+ if(!playSound(cue)&&enabled&&volume&&await prepareAudio())playSound(cue);
 }
 export function roomPlayerCount(state){
  return state.players?.filter(player=>!player.left).length??0;
@@ -157,14 +198,17 @@ export function soundForUpdate(previous,next){
  const before=roomPlayerCount(previous),after=roomPlayerCount(next);
  const presenceShift=after-before+(next.spectators?.length??0)-(previous.spectators?.length??0);
  if(presenceShift)playSound(presenceShift>0?'join':'leave');
+ const waiting=next.waiting??[], oldWaiting=previous.waiting??[];
+ if(waiting.some(entry=>!oldWaiting.some(old=>old.seat===entry.seat)))playSound('blocked');
+ else if(oldWaiting.some(entry=>!waiting.some(current=>current.seat===entry.seat)&&!next.players[entry.seat]?.left))playSound('reconnect');
  if(next.phase==='lobby'&&before<3&&after>=3)playSound('ready',.17);
  if(next.round>previous.round){playSound('round');return}
  const oldTricks=previous.history?.length??0, newTricks=next.history?.length??0;
  const cardPlayed=newTricks>oldTricks||(next.table?.length??0)>(previous.table?.length??0);
  if(cardPlayed)playSound('card');
- if(next.phase==='play'&&previous.phase==='bid')playSound('bids');
- if(next.phase==='play'&&next.turn===next.me&&newTricks===oldTricks&&
-    (previous.turn!==next.turn||previous.phase!=='play'))playSound('turn',previous.phase==='bid'?.26:.13);
+ const ownBid=previous.phase==='bid'&&previous.myBid==null&&next.myBid!=null;
+ if(ownBid)playSound('bid-confirm');
+ if(next.phase==='play'&&previous.phase==='bid')playSound('bids',ownBid ? .43 : 0);
  const newSettlement=['score','end'].includes(next.phase)&&!['score','end'].includes(previous.phase)&&newTricks>oldTricks;
  if(newTricks>oldTricks)playSound('trick',.12);
  if(!newSettlement){
