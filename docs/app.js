@@ -757,6 +757,10 @@ function render(motion={}){
  if(s.phase==='lobby'){heading('출근 대기 · '+s.players.length+'/6');box.append(el('p','한 사람씩 카드를 한 장 내요. 예를 들어 회의가 먼저 나오면 회의 카드를 따라 내고, 보통 가장 높은 회의 카드가 이겨요.','rule-hint'));box.append(s.me===0?btn('게임 시작',()=>action('start','round-hand-v1'),s.players.length<3,'none'):el('p','방장이 시작하면 손패를 받습니다.'));if(s.players.length<3)box.append(el('p','최소 3명이 모이면 시작할 수 있습니다.'));return}
  if(s.revealed?.length)box.append(el('p','공개한 카드 · '+s.revealed.map(t=>name(t.seat)+' '+playedLabel(t.card)).join(' / ')));
  if(s.phase==='choose')heading(s.event.id===11?'오른쪽에 건넬 한 장':'공개할 한 장');
+ const arena=s.phase==='play'?el('div',undefined,'play-arena'):null;
+ const tableArea=arena?el('div',undefined,'table-area'):box;
+ const handArea=arena&&s.hand.length&&!me.out?el('div',undefined,'hand-area'):box;
+ if(arena&&(s.trickCount??5)<=5&&handArea!==box)arena.classList.add('side-by-side');
  if(s.phase==='play'){
   const turnHeading=el('h2','트릭 '+s.trick+' / '+(s.trickCount??5),motion.nextTrick?'motion-next-trick':'');
   const mast=el('div',undefined,'trick-mast');
@@ -781,6 +785,10 @@ function render(motion={}){
    }
    box.append(reveal);
   }
+  tableArea.append(el('h3','테이블','table-heading'));
+  arena.append(tableArea);
+  if(handArea!==box)arena.append(handArea);
+  box.append(arena);
   if(s.table.length && !revealing){
    const table=el('div',undefined,'cards trick-table');
    for(const [index,t] of s.table.entries()){
@@ -790,7 +798,7 @@ function render(motion={}){
     played.append(withCardNote(t.card,card),el('small',name(t.seat)+playedEffect(t,s.table),'played-by'));
     table.append(played);
    }
-   box.append(table);
+   tableArea.append(table);
   }
  }
  if(s.phase==='score'||s.phase==='end'){
@@ -830,25 +838,26 @@ function render(motion={}){
     cards.append(item);
    }
    result.append(cards);
-   box.append(result,el('p',results.at(-1),'trick-result'));
+   tableArea.append(result,el('p',results.at(-1),'trick-result'));
 
-  }else box.append(el('p',results.at(-1),'trick-result'));
+  }else tableArea.append(el('p',results.at(-1),'trick-result'));
  }
  const hint=roundHint(s);
- if(s.hand.length && !me.out){box.append(el('h3',s.phase==='choose'&&me.submitted?'선택 완료 · 다른 직원 대기':'내 손패 · '+s.hand.length+'장'));
+ if(s.hand.length && !me.out){handArea.append(el('h3',s.phase==='choose'&&me.submitted?'선택 완료 · 다른 직원 대기':'내 손패 · '+s.hand.length+'장'));
  if(s.phase==='play'){
   const progress=el('div',undefined,'hand-progress');
   const gap=me.bid-me.points;
   const status=gap>0?gap+'번 부족':gap===0?'현재 예측과 일치':(-gap)+'번 초과';
   progress.append(el('strong','내 예측 '+me.bid+'번 · 현재 획득 '+me.points+'번'),el('span',status));
   if(s.event.id===9)progress.append(el('small','회의로 이기면 2번으로 계산해요.'));
-  box.append(progress);
+  handArea.append(progress);
  }
  const handClass=s.phase==='bid'?'cards hand-cards bid-hand':'cards hand-cards';
  const choosingCard=s.phase==='play'&&!revealing&&s.turn===s.me;
  const warning=el('p',undefined,'card-play-warning');
  warning.setAttribute('role','status');
  const row=el('div',undefined,handClass+(motion.newRound?' motion-deal':''));
+ row.style.setProperty('--hand-count',s.hand.length);
  for(const c of s.hand){
   const allowed=s.phase==='choose'?!me.submitted:choosingCard&&s.legal.includes(c);
   const b=btn('',()=>{
@@ -867,7 +876,7 @@ function render(motion={}){
   row.append(withCardNote(c,b));
  }
  warning.id='card-play-warning';
- box.append(row,warning);
+ handArea.append(row,warning);
  if(s.phase==='play' && !revealing && s.turn===s.me && s.legal.length){
   const jump=btn('내 차례 · 손패로 이동',()=>{
    row.querySelector('button.playing-card.can-play')?.focus({preventScroll:true});
@@ -958,5 +967,9 @@ setInterval(listRooms,4000);
 setInterval(refreshLobbyChat,4000);
 setInterval(()=>{updateCountdown();updateReturnCountdown();updateSettlementProgress()},500);
 window.addEventListener('online',()=>heartbeat?.postMessage('pulse'));
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)heartbeat?.postMessage('pulse')});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)return;
+ heartbeat?.postMessage('pulse');
+ announceTurn();
+});
 setInterval(refresh,url?5000:800);window.addEventListener('focus',()=>s?refresh():listRooms());

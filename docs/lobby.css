@@ -476,3 +476,31 @@ header > strong { flex:none; }
 #game .bid-outcome p, #game .bid-event-note { margin:2px 0 0; font-size:13px; line-height:1.4; }
 .zero-outcome { background:#faf3e5; }
 .bid-event-note { grid-column:1/-1; }
+
+.table-heading { display:none; }
+@media(min-width:1500px) and (min-height:790px) {
+ body:has(#game[data-phase=play]) header,
+ main:has(#game[data-phase=play]) { width:calc(100% - 32px); }
+ #game[data-phase=play] .round-content { width:100%; }
+ #game .play-arena { margin-block:12px; display:grid; min-width:0; gap:14px; }
+ #game .play-arena.side-by-side { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); }
+ #game .table-area, #game .hand-area { min-width:0; padding:10px; border:1px solid var(--line); border-radius:10px; }
+ #game .table-area { background:#f3f5ef; }
+ #game .hand-area {
+  display:grid; grid-template-columns:auto minmax(0,1fr); align-content:start; align-items:baseline;
+  column-gap:12px; background:#fffdf7;
+ }
+ #game .hand-area > .hand-cards, #game .hand-area > .card-play-warning { grid-column:1/-1; }
+ #game .hand-area > .hand-progress { margin:0 0 6px; }
+ #game .table-heading { display:block; }
+ #game .play-arena h3 { margin-top:0; }
+ #game .play-arena .cards { justify-content:center; gap:10px; }
+ #game .play-arena .trick-table { --card-width:min(152px,14.5vh,calc((100cqw - 50px) / 6)); }
+ #game .play-arena .hand-cards {
+  --card-width:min(160px,15.5vh,calc((100cqw - (var(--hand-count) - 1) * 10px) / var(--hand-count)));
+  flex-wrap:nowrap;
+ }
+ #game .play-arena:not(.side-by-side) .hand-cards { --card-width:min(160px,15.5vh,calc((100cqw - (max(5,var(--hand-count)) - 1) * 10px) / max(5,var(--hand-count)))); }
+ #game .play-arena .last-trick { padding:0; background:transparent; }
+ #game .play-arena .table-area:has(.last-trick) > .table-heading { display:none; }
+}
