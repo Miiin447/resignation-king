@@ -1,0 +1,113 @@
+import {dispatch,sweep} from './service.mjs';
+import {peerSnapshots} from './peer-snapshot.mjs';
+const url=Deno.env.get('SUPABASE_URL')!;
+const service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+const headers={apikey:service,Authorization:'Bearer '+service,'Content-Type':'application/json'};
+const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info, x-office-session','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'};
+const encoder=new TextEncoder();
+const signingKey=crypto.subtle.importKey('raw',encoder.encode(service),{name:'HMAC',hash:'SHA-256'},false,['sign','verify']);
+async function sign(value:string){
+ const bytes=new Uint8Array(await crypto.subtle.sign('HMAC',await signingKey,encoder.encode(value)));
+ return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function sessionUser(token:string){
+ const match=/^([a-f0-9-]{36})\.([a-f0-9]{64})$/.exec(token);
+ if(!match)return null;
+ const signature=Uint8Array.from(match[2].match(/../g)!,part=>parseInt(part,16));
+ return await crypto.subtle.verify('HMAC',await signingKey,signature,encoder.encode('office-session:'+match[1]))?match[1]:null;
+}
+const addPeerSnapshot=peerSnapshots(sign);
+const endpoint=url+'/rest/v1/office_games';
+async function database(path:string,init:RequestInit={},target=endpoint){
+ const r=await fetch(target+path,{...init,headers:{...headers,...init.headers}});
+ if(!r.ok)throw Error('데이터베이스 요청 실패');
+ return r.json();
+}
+const lobbyChatEndpoint=url+'/rest/v1/office_lobby_chat';
+const feedbackEndpoint=url+'/rest/v1/office_feedback';
+const feedbackKey=(uid:string,submissionId?:string)=>sign('office-feedback:'+uid+(submissionId?':'+submissionId:''));
+const store={
+ async hasFeedback(uid:string){
+  const key=await feedbackKey(uid);
+  const rows=await database('?select=author_key&author_key=eq.'+key,{},feedbackEndpoint);
+  return rows.length===1;
+ },
+ async listFeedback(limit:number){
+  return database('?select=note,date:created_at&published=is.true&order=created_at.desc,author_key.asc&limit='+limit,{},feedbackEndpoint);
+ },
+ async saveFeedback(uid:string,note:string,published:boolean,submissionId?:string){
+  await database('?on_conflict=author_key',{
+   method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},
+   body:JSON.stringify({author_key:await feedbackKey(uid,submissionId),note,published})
+  },feedbackEndpoint);
+ },
+ async readLobbyChat(){
+  const [chat]=await database('?id=eq.1&select=version,messages',{},lobbyChatEndpoint);
+  return chat;
+ },
+ async saveLobbyChat(version:number,messages:object[]){
+  const rows=await database('?id=eq.1&version=eq.'+version,{
+   method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({version:version+1,messages})
+  },lobbyChatEndpoint);
+  return rows.length===1;
+ },
+ async art(id:number){
+  const rows=await database('?select=image&id=eq.'+id,{},url+'/rest/v1/office_event_art');
+  if(!rows[0])throw Error('이벤트 그림을 찾을 수 없습니다.');
+  return rows[0].image;
+ },
+ async list(){
+  const rooms=[];
+  const directory=url+'/rest/v1/office_directory';
+  let cursor='';
+  for(;;){
+   const batch=await database('?select=code,host,count,waiting,mode&order=code.asc&limit=100'+cursor,{},directory);
+   const runningShort=batch.filter((room:{waiting:boolean;mode:string})=>!room.waiting && room.mode==='short');
+   const limits=new Map<string,number>();
+   if(runningShort.length){
+    const codes=runningShort.map((room:{code:string})=>encodeURIComponent(room.code)).join(',');
+    const rows=await database('?select=code,maxRounds:state->>maxRounds&code=in.('+codes+')');
+    for(const row of rows)limits.set(row.code,Number(row.maxRounds)||3);
+   }
+   for(const room of batch)rooms.push({...room,maxRounds:room.mode==='short'?(room.waiting?5:limits.get(room.code)??3):10});
+   if(batch.length<100)return rooms;
+   cursor='&code=gt.'+encodeURIComponent(batch[batch.length-1].code);
+  }
+ },
+ async create(code:string,state:object){
+  const withTopic={...state,signalTopic:'office-'+await sign('office-room:'+code)};
+  const rows=await database('?on_conflict=code',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},body:JSON.stringify({code,state:withTopic,version:1})});
+  return rows.length===1;
+ },
+ async get(code:string){return (await database('?select=state,version&code=eq.'+code))[0]},
+ async save(code:string,version:number,state:object){
+  const rows=await database('?code=eq.'+code+'&version=eq.'+version,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({state,version:version+1})});
+  return rows.length===1;
+ }
+};
+Deno.serve(async req=>{
+ if(req.method==='OPTIONS')return new Response('ok',{headers:cors});
+ const reply=(body:object,status:number)=>Response.json(body,{status,headers:cors});
+ if(req.method!=='POST')return reply({error:'POST 요청이 필요합니다.'},405);
+ try{
+  const payload=await req.json();
+  if(payload?.type==='sweep'){
+   const supplied=req.headers.get('x-office-sweep')??'';
+   if(!/^[a-f0-9]{64}$/.test(supplied))return reply({error:'접근이 제한됩니다.'},403);
+   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(supplied))),b=>b.toString(16).padStart(2,'0')).join('');
+   const [match]=await database('?select=name&name=eq.sweep&secret_hash=eq.'+hash,{},url+'/rest/v1/office_jobs');
+   if(!match)return reply({error:'접근이 제한됩니다.'},403);
+   await sweep(store);
+   return reply({ok:true},200);
+  }
+  if(payload?.type==='session'){
+   const id=crypto.randomUUID();
+   return reply({token:id+'.'+await sign('office-session:'+id)},200);
+  }
+  const id=await sessionUser(req.headers.get('x-office-session')??'');
+  if(!id)return reply({error:'게임 세션이 필요합니다.'},401);
+  const result=await dispatch(store,id,payload,Date.now,addPeerSnapshot);
+  if('hand' in result)return reply({...result,signalTopic:'office-'+await sign('office-room:'+result.code)},200);
+  return reply(result,200);
+ }catch(e){return reply({error:e instanceof Error?e.message:'요청 실패'},400)}
+});

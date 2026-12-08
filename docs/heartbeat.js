@@ -5,7 +5,7 @@ async function pulse(){
  pending=true;
  try{
   const response=await fetch(current.endpoint,{
-   method:'POST',headers:current.headers,body:JSON.stringify({type:'pulse',code:current.code}),
+   method:'POST',headers:current.headers,body:JSON.stringify({type:'pulse',code:current.code,peerSync:current.peerSync}),
    signal:AbortSignal.timeout(8000)
   });
   if(response.ok&&config===current)postMessage(await response.json());

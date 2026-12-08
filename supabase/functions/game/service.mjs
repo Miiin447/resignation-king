@@ -1,0 +1,172 @@
+import {room,act,view,expireSeats,finishSurvivor,advanceSettlement,raceEvents,legacyRaceEvents} from './rules.mjs';
+
+
+const silenceMs=30_000;
+const graceMs=60_000;
+const pulseIntervalMs=10_000;
+const dayMs=86_400_000, seoulOffsetMs=9*3_600_000;
+function todayMessages(messages,now){
+ const midnight=Math.floor((now+seoulOffsetMs)/dayMs)*dayMs-seoulOffsetMs;
+ return messages.filter(message=>message.sentAt>=midnight);
+}
+const open=state=>state.phase!=='end'&&state.phase!=='closed';
+const tracked=p=>!p.out&&!p.left;
+function deadline(lastSeen){return lastSeen+silenceMs+graceMs}
+function expire(state,now){
+ if(!open(state)||!state.presence)return false;
+ const seats=state.players.filter(p=>tracked(p)&&deadline(state.presence[p.uid]??Infinity)<=now).map(p=>p.seat);
+ const disconnected=state.players.filter(p=>tracked(p)&&(state.presence[p.uid]??Infinity)+silenceMs<=now).map(p=>p.seat);
+ expireSeats(state,seats,disconnected);
+ return seats.length>0;
+}
+function snapshot(code,version,state,uid,now){
+ const me=state.players.find(p=>p.uid===uid);
+ if(me?.timedOut)return {code,version,timedOut:true};
+ const spectator=state.spectators?.[uid];
+ const result=view(state,uid,!!spectator);
+ const waiting=open(state)?state.players.flatMap(p=>{
+  const last=state.presence?.[p.uid];
+  return tracked(p)&&last!==undefined&&last+silenceMs<=now?[{seat:p.seat,until:deadline(last)}]:[];
+ }):[];
+ return {code,version,...result,spectators:Object.values(state.spectators??{}).map(entry=>entry.name),spectating:!!spectator,chat:todayMessages(state.chat??[],now).map(({sentAt,...message})=>message),serverNow:now,waiting};
+}
+export async function sweep(store, now=Date.now){
+ const rooms=await store.list();
+ const results=await Promise.allSettled(rooms.map(async({code})=>{
+  for(let i=0;i<12;i++){
+   const record=await store.get(code);
+   if(!record)return;
+   const time=now();
+   const expired=expire(record.state,time);
+   if(!advanceSettlement(record.state,time)&&!expired)return;
+   if(await store.save(code,record.version,record.state))return;
+  }
+  throw Error('방의 연결 상태를 정리하지 못했습니다.');
+ }));
+ if(results.some(result=>result.status==='rejected'))throw Error('일부 방의 연결 상태 확인에 실패했습니다.');
+}
+const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function code(){return Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>alphabet[n%32]).join('')}
+async function lobbyChat(store,uid,request,now){
+ function response(messages,version){
+  return {version,messages:todayMessages(messages,now).map(({id,name,text})=>({id,name,text}))};
+ }
+ if(request.type==='lobby-chat-read'){
+  const chat=await store.readLobbyChat();
+  return response(chat.messages,chat.version);
+ }
+ const name=typeof request.name==='string'?request.name.trim():'';
+ const text=typeof request.value==='string'?request.value.trim():'';
+ if(!name||name.length>12)throw Error('별명을 1~12자로 입력하세요.');
+ if(!text||text.length>240)throw Error('메시지를 1~240자로 입력하세요.');
+ for(let attempt=0;attempt<12;attempt++){
+  const {version,messages}=await store.readLobbyChat();
+  const last=messages.findLast(message=>message.sender===uid);
+  if(last && now-last.sentAt<1500)throw Error('잠시 뒤에 다시 보내세요.');
+  const next=[...todayMessages(messages,now),{id:version+1,name,text,sender:uid,sentAt:now}].slice(-40);
+  if(await store.saveLobbyChat(version,next))return response(next,version+1);
+ }
+ throw Error('채팅이 지연되고 있어요. 다시 보내 주세요.');
+}
+export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot){
+ function respond(code,version,state,viewer,now){
+  const result=snapshot(code,version,state,viewer,now);
+  return addPeerSnapshot?addPeerSnapshot(result,state,view,a):result;
+ }
+ if(!uid || !a || typeof a!=='object')throw Error('요청 정보를 확인하세요.');
+ if(a.type==='lobby-chat-read'||a.type==='lobby-chat-send')return lobbyChat(store,uid,a,clock());
+ if(a.type==='feedback-status')return {submitted:await store.hasFeedback(uid)};
+ if(a.type==='feedback-list')return {notes:await store.listFeedback(30)};
+ if(a.type==='feedback-submit'){
+  const note=typeof a.value==='string'?a.value.trim():'';
+  if(!note||note.length>160||/[\r\n\u2028\u2029]/u.test(note))throw Error('의견을 한 줄로 1~160자 입력하세요.');
+  const submissionId=a.submissionId;
+  if(submissionId!==undefined&&(typeof submissionId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(submissionId)))throw Error('메모 정보를 확인해 주세요.');
+  await store.saveFeedback(uid,note,a.publish===true,submissionId);
+  return {submitted:true};
+ }
+ if(a.type==='list')return {rooms:await store.list()};
+ if(a.type==='race-guide')return {events:a.legacyPressure===true?legacyRaceEvents:raceEvents};
+ if(a.type==='create'){
+  if(a.mode!==undefined&&!['standard','short'].includes(a.mode))throw Error('게임 모드를 확인하세요.');
+  const state=room(a.mode,true,true);act(state,uid,{type:'join',name:a.name,avatar:a.avatar});
+  state.presence={[uid]:clock()};
+  for(let i=0;i<8;i++){
+   const key=code();
+   if(await store.create(key,state))return respond(key,1,state,uid,clock());
+  }
+  throw Error('방 생성이 지연되고 있습니다.');
+ }
+ if(!/^[A-Z2-9]{6}$/.test(a.code))throw Error('방 코드를 확인하세요.');
+ for(let i=0;i<12;i++){
+  const record=await store.get(a.code);
+  if(!record)throw Error('방을 찾을 수 없습니다.');
+  const {state,version}=record;
+  const now=clock();
+  const me=state.players.find(p=>p.uid===uid);
+  const expired=expire(state,now);
+  if(advanceSettlement(state,now)||expired){
+   if(!await store.save(a.code,version,state))continue;
+   if(me&&!state.players.includes(me))return {code:a.code,version:version+1,timedOut:true};
+   continue;
+  }
+  const member=me&&!me.left;
+  const spectator=state.spectators?.[uid];
+  if(a.type==='spectate'){
+   if(member||spectator)return respond(a.code,version,state,uid,now);
+   if(me || !open(state) || state.phase==='lobby')throw Error('진행 중인 방에 관전으로 입장할 수 있습니다.');
+   const name=typeof a.name==='string'?a.name.trim():'';
+   if(!name || name.length>12)throw Error('별명을 1~12자로 입력하세요.');
+   state.spectators??={};
+   state.spectators[uid]={name};
+   if(!await store.save(a.code,version,state))continue;
+   return respond(a.code,version+1,state,uid,now);
+  }
+  if(a.type==='leave'&&spectator){
+   delete state.spectators[uid];
+   delete state.lastChat?.[uid];
+   if(!await store.save(a.code,version,state))continue;
+   return {left:true};
+  }
+  if(a.type==='chat'){
+   if(!member&&!spectator)throw Error('방에 입장한 사람만 채팅할 수 있습니다.');
+   const message=typeof a.value==='string'?a.value.trim():'';
+   if(!message || message.length>240)throw Error('메시지를 1~240자로 입력하세요.');
+   state.lastChat??={};
+   if(now-(state.lastChat[uid]??-Infinity)<750)throw Error('잠시 뒤에 다시 보내세요.');
+   state.lastChat[uid]=now;
+   state.chat=[...todayMessages(state.chat??[],now),{id:version+1,sentAt:now,name:me?.name??spectator.name,spectator:!!spectator,text:message}].slice(-40);
+   if(!await store.save(a.code,version,state))continue;
+   return respond(a.code,version+1,state,uid,now);
+  }
+  if(a.type==='art'){
+   if((!member&&!spectator)||state.event===undefined||a.event!==state.event)throw Error('공개된 이벤트만 볼 수 있습니다.');
+   return {image:await store.art(state.event)};
+  }
+  if(a.type==='leave'&&!member)return {left:true};
+  if(me?.timedOut||(a.type!=='join'&&state.expiredLobby?.includes(uid)))return {code:a.code,version,timedOut:true};
+  if(member&&state.awaitingSurvivor===me.seat&&['pulse','play','choose','bid','next'].includes(a.type)){
+   finishSurvivor(state,me.seat);
+   if(!await store.save(a.code,version,state))continue;
+   return respond(a.code,version+1,state,uid,now);
+  }
+  if(a.type==='read'||a.type==='pulse'||(a.type==='join'&&member)){
+   if(a.type==='pulse'&&member&&tracked(me)&&open(state)&&now-(state.presence?.[uid]??-Infinity)>=pulseIntervalMs){
+    state.presence??=Object.fromEntries(state.players.filter(tracked).map(p=>[p.uid,now]));
+    state.presence[uid]=now;
+    if(!await store.save(a.code,version,state))continue;
+    return respond(a.code,version+1,state,uid,now);
+   }
+   return respond(a.code,version,state,uid,now);
+  }
+  if(a.type!=='join' && (a.round!==state.round || a.phase!==state.phase || a.trick!==(state.trick??0)))throw Error('게임이 이미 진행되었습니다. 현재 화면을 확인하세요.');
+  act(state,uid,a);
+  advanceSettlement(state,now);
+  if(a.type==='join'&&state.expiredLobby)state.expiredLobby=state.expiredLobby.filter(id=>id!==uid);
+  state.presence??=Object.fromEntries(state.players.filter(tracked).map(p=>[p.uid,now]));
+  if(a.type==='leave'){delete state.presence[uid];delete state.lastChat?.[uid];}
+  else state.presence[uid]=now;
+  if(await store.save(a.code,version,state))return a.type==='leave'?{left:true}:respond(a.code,version+1,state,uid,now);
+ }
+ throw Error('동시 요청이 많습니다. 다시 시도하세요.');
+}
