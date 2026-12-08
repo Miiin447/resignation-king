@@ -785,5 +785,5 @@ body:has(#entrance:not([hidden])) #lobby-chat-log > p { overflow-wrap:anywhere; 
 #presence-aliases { max-height:100px; overflow:auto; margin-block:5px; }
 #presence-aliases ul { margin:0 0 5px; padding-inline-start:22px; overflow-wrap:anywhere; }
 #presence-aliases p { margin:0 0 5px; }
-#presence-consent { margin-top:5px; }
+.lobby-presence > label { display:inline-block; margin-top:5px; }
 #presence-share { margin:0 4px 0 0; vertical-align:middle; }
