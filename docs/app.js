@@ -1400,18 +1400,39 @@ function refreshVisibleLobby(){
  refreshLobbyChat(true);
  refreshFeedback();
 }
+const lobbyIdleMs=120000;
+let lastLobbyActivity=Date.now();
+function lobbyIsIdle(){
+ return !s&&Date.now()-lastLobbyActivity>=lobbyIdleMs;
+}
+function resumeLobbyPolling(){
+ const wasIdle=lobbyIsIdle();
+ lastLobbyActivity=Date.now();
+ if(wasIdle)refreshVisibleLobby();
+ return wasIdle;
+}
+function pollWhileActive(refreshPanel){
+ if(!lobbyIsIdle())refreshPanel();
+}
+for(const event of ['pointerdown','keydown','wheel','touchstart']){
+ document.addEventListener(event,resumeLobbyPolling,{passive:true});
+}
 refreshVisibleLobby();
-setInterval(refreshFeedback,30000);
-setInterval(listRooms,8000);
-setInterval(refreshLobbyChat,4000);
+setInterval(pollWhileActive,30000,refreshFeedback);
+setInterval(pollWhileActive,8000,listRooms);
+setInterval(pollWhileActive,4000,refreshLobbyChat);
 setInterval(()=>{updateCountdown();updateSettlementProgress()},500);
 window.addEventListener('online',()=>heartbeat?.postMessage('pulse'));
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)return;
  heartbeat?.postMessage('pulse');
  refresh();
- refreshVisibleLobby();
+ if(!resumeLobbyPolling())refreshVisibleLobby();
  announceLobbyReady();
  announceTurn();
 });
-setInterval(refresh,url?5000:800);window.addEventListener('focus',()=>s?refresh():listRooms());
+setInterval(refresh,url?5000:800);
+window.addEventListener('focus',()=>{
+ if(s)refresh();
+ else if(!resumeLobbyPolling())listRooms();
+});
