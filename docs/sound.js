@@ -2,7 +2,7 @@ const preference='resignation-king-effects';
 let enabled=localStorage.getItem(preference)!=='off';
 let context, master, feedback, paper;
 let soundChange=0;
-const masterVolume=.82;
+const masterVolume=1.35;
 const AudioEngine=window.AudioContext||window.webkitAudioContext;
 
 async function prepareAudio(){
@@ -10,12 +10,19 @@ async function prepareAudio(){
  try{
   if(!context){
    context=new AudioEngine();
+   const mix=context.createDynamicsCompressor();
+   mix.threshold.value=-8;
+   mix.knee.value=5;
+   mix.ratio.value=8;
+   mix.attack.value=.002;
+   mix.release.value=.095;
+   mix.connect(context.destination);
    master=context.createGain();
    master.gain.value=enabled?masterVolume:0;
-   master.connect(context.destination);
+   master.connect(mix);
    feedback=context.createGain();
    feedback.gain.value=masterVolume;
-   feedback.connect(context.destination);
+   feedback.connect(mix);
    paper=context.createBuffer(1,Math.ceil(context.sampleRate*.11),context.sampleRate);
    const samples=paper.getChannelData(0);
    for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
@@ -45,6 +52,7 @@ function note(at,frequency,end,seconds,level,type='sine',output=master){
  oscillator.frequency.exponentialRampToValueAtTime(end,at+seconds);
  envelope.gain.setValueAtTime(.0001,at);
  envelope.gain.exponentialRampToValueAtTime(level,at+.005);
+ envelope.gain.exponentialRampToValueAtTime(level*.66,at+Math.min(.035,seconds*.4));
  envelope.gain.exponentialRampToValueAtTime(.0001,at+seconds);
  oscillator.connect(envelope).connect(output);
  oscillator.start(at);oscillator.stop(at+seconds+.01);
@@ -103,7 +111,7 @@ export function playSound(cue,delay=0){
    strike(at+.04,770,.085,.27);
    break;
   case 'chat':
-   chime(at,[988,1319],{step:.065,length:.105,level:.14,type:'sine'});
+   chime(at,[988,1319],{step:.065,length:.105,level:.17,type:'sine'});
    break;
   case 'ready':
    chime(at,[659,784,1046],{step:.086,length:.21,level:.19});
@@ -113,7 +121,7 @@ export function playSound(cue,delay=0){
    chime(at+.035,[622,831],{step:.085,length:.15,level:.15});
    break;
   case 'turn':
-   note(at,784,778,.13,.14);
+   note(at,784,778,.13,.17);
    break;
   default:return false;
  }

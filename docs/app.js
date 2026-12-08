@@ -2,7 +2,7 @@ import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.j
 import {events} from './catalog-events.js?v=restroom25';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';
-import {unlockSound,soundEnabled,setSound,playSound,roomPlayerCount,soundForUpdate} from './sound.js?v=feedbackswitch1';
+import {unlockSound,soundEnabled,setSound,playSound,roomPlayerCount,soundForUpdate} from './sound.js?v=strongermix1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle');
