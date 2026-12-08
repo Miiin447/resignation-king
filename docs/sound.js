@@ -3,13 +3,13 @@ let enabled=localStorage.getItem(preference)!=='off';
 let context, master, makeupGain, paper;
 let soundChange=0;
 const volumePreference='resignation-king-volume';
-const masterVolume=1.85, defaultVolume=80;
-const outputGain=()=>masterVolume*volume/defaultVolume+Math.max(0,volume-defaultVolume)*.0375;
-const peakVolumeBoost=()=>1+Math.max(0,volume-defaultVolume)/(100-defaultVolume);
+const masterVolume=1.85, defaultVolume=90;
+const outputGain=()=>masterVolume*volume/80+Math.max(0,volume-80)*.0375;
+const effectsMakeup=()=>.95+Math.max(0,volume-80)*.0275;
 const musicPreference='resignation-king-music-volume';
 const storedMusic=localStorage.getItem(musicPreference);
 let musicLevel=storedMusic!==null&&Number.isFinite(Number(storedMusic))
- ? Math.min(100,Math.max(0,Number(storedMusic))) : 28;
+ ? Math.min(100,Math.max(0,Number(storedMusic))) : 36;
 let musicScene='lobby', musicGain, musicDuck, playingMusic, musicRequest=0, duckUntil=0;
 const tracks=new Map();
 export const musicVolume=()=>musicLevel;
@@ -26,11 +26,10 @@ export function setMusicScene(scene){
 }
 function updateMusicGain(){
  if(!musicGain)return;
- musicGain.gain.setTargetAtTime(document.hidden?0:musicLevel*.003,context.currentTime,.12);
+ musicGain.gain.setTargetAtTime(musicLevel*.008,context.currentTime,.12);
 }
 document.addEventListener('visibilitychange',()=>{
- updateMusicGain();
- if(!document.hidden)syncMusic();
+ if(!document.hidden&&context?.state!=='running'&&context)unlockSound();
 });
 function getTrack(scene){
  if(!tracks.has(scene)){
@@ -47,11 +46,11 @@ function getTrack(scene){
  return tracks.get(scene);
 }
 async function syncMusic(){
- if(!musicGain||document.hidden||!musicLevel||playingMusic?.scene===musicScene)return;
+ if(!musicGain||!musicLevel||playingMusic?.scene===musicScene)return;
  const request=++musicRequest, scene=musicScene;
  try{
   const buffer=scene==='end'?null:await getTrack(scene);
-  if(request!==musicRequest||scene!==musicScene||document.hidden||!musicLevel)return;
+  if(request!==musicRequest||scene!==musicScene||!musicLevel)return;
   const at=context.currentTime, fade=.55;
   if(playingMusic){
    const old=playingMusic;
@@ -99,7 +98,7 @@ function updateGain(){
  if(!enabled)master.gain.setValueAtTime(0,now);
  else master.gain.setTargetAtTime(outputGain(),now,.008);
  makeupGain.gain.cancelScheduledValues(now);
- makeupGain.gain.setTargetAtTime(.75*peakVolumeBoost(),now,.008);
+ makeupGain.gain.setTargetAtTime(effectsMakeup(),now,.008);
 }
 export async function previewSound(){
  if(enabled&&volume>0&&await prepareAudio()&&enabled)playSound('turn');
@@ -120,7 +119,7 @@ async function prepareAudio(){
    mix.release.value=.095;
    makeupGain=context.createGain();
    // The limiter curve below expects half-scale input.
-   makeupGain.gain.value=.75*peakVolumeBoost();
+   makeupGain.gain.value=effectsMakeup();
    const limiter=context.createWaveShaper();
    limiter.curve=Float32Array.from({length:2049},(_,i)=>{
     const sample=(i/1024-1)*2;
@@ -187,7 +186,7 @@ function chime(at,frequencies,{step=.1,length=.17,level=.17,type='triangle'}={})
   note(at+index*step,frequency,frequency*.997,length,level,type));
 }
 export function playSound(cue,delay=0){
- if(!enabled||!volume||document.hidden||context?.state!=='running')return false;
+ if(!enabled||!volume||context?.state!=='running')return false;
  const at=context.currentTime+.012+delay;
  switch(cue){
   case 'tap':
@@ -219,9 +218,9 @@ export function playSound(cue,delay=0){
    chime(at,[400,600,800],{step:.11,length:.22,level:.16});
    break;
   case 'card':
-   strike(at,2650,.074,.21);
-   strike(at+.045,1170,.105,.27);
-   note(at+.047,183,90,.13,.18,'triangle');
+   strike(at,2650,.105,.24);
+   strike(at+.045,1170,.15,.31);
+   note(at+.047,183,96,.19,.21,'triangle');
    break;
   case 'round':
    strike(at,2400,.052,.22);
@@ -264,7 +263,7 @@ export function playSound(cue,delay=0){
    strike(at+.08,770,.15,.25);
    break;
   case 'chat':
-   chime(at,[988,1319],{step:.085,length:.18,level:.17,type:'sine'});
+   chime(at,[988,1319],{step:.10,length:.23,level:.17,type:'sine'});
    break;
   case 'ready':
    chime(at,[659,784,1046],{step:.086,length:.21,level:.19});
@@ -274,8 +273,8 @@ export function playSound(cue,delay=0){
    chime(at+.035,[622,831],{step:.085,length:.15,level:.15});
    break;
   case 'turn':
-   chime(at,[740,1109],{step:.17,length:.34,level:.23,type:'sine'});
-   note(at+.17,554,554,.32,.09,'triangle');
+   chime(at,[740,1109],{step:.19,length:.42,level:.21,type:'sine'});
+   note(at+.19,554,554,.38,.085,'triangle');
    break;
   default:return false;
  }
