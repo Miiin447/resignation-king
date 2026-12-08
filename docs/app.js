@@ -1,3 +1,4 @@
+import {connectLobbyPresence,gameAlias} from './lobby-presence.js';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
 import {events} from './catalog-events.js?v=stapler1';
 import {url as hostedUrl,publishableKey} from './config.js';
@@ -158,6 +159,88 @@ $('open-collection').onclick=async()=>{
 const invite=new URL(location.href).searchParams.get('room')?.toUpperCase();
 $('nick').value=localStorage.getItem(key+'-name')||'';
 $('invite').hidden=!invite;
+const nickInput=$('nick'), shareAlias=$('presence-share');
+const aliasKey=key+'-presence-consent', roomKey=key+'-room';
+let updatePresence, sharedAlias=sessionStorage.getItem(aliasKey)||'';
+let roomInAnotherTab=false;
+sharedAlias=gameAlias(sharedAlias);
+if(sharedAlias)nickInput.value=sharedAlias;
+shareAlias.checked=!!sharedAlias;
+shareAlias.disabled=!gameAlias(nickInput.value);
+
+function publishPresence(){
+ if(!updatePresence)return;
+ if(!s){
+  updatePresence(roomInAnotherTab?'hidden':'main',sharedAlias);
+  return;
+ }
+ const player=s.players[s.me];
+ if(s.spectating||!player||player.left||player.out||player.bot||s.phase==='end'||s.timedOut){
+  updatePresence('hidden');
+ }else if(s.phase==='lobby'){
+  updatePresence('room',player.name===sharedAlias?sharedAlias:'');
+ }else{
+  updatePresence('playing');
+ }
+}
+function setAlias(value){
+ sharedAlias=value;
+ if(value)sessionStorage.setItem(aliasKey,value);
+ else sessionStorage.removeItem(aliasKey);
+ publishPresence();
+}
+nickInput.addEventListener('input',()=>{
+ shareAlias.checked=false;
+ shareAlias.disabled=!gameAlias(nickInput.value);
+ setAlias('');
+});
+shareAlias.addEventListener('change',()=>setAlias(shareAlias.checked?gameAlias(nickInput.value):''));
+window.addEventListener('storage',event=>{
+ if(event.key!==roomKey)return;
+ roomInAnotherTab=!!event.newValue;
+ publishPresence();
+});
+
+function renderPresence(summary,state){
+ const counts=$('presence-counts'), aliases=$('presence-aliases');
+ const label=summary
+  ? '접속 '+(summary.main+summary.room+summary.playing)+'명 · 메인 대기 '+summary.main+'명 · 대기방 '+summary.room+'명 · 경기 중 '+summary.playing+'명'
+  : state==='unsupported'?'이 환경에서는 접속 현황을 표시할 수 없어요.':'접속 현황을 확인할 수 없어요.';
+ if(counts.textContent!==label)counts.textContent=label;
+ aliases.replaceChildren();
+ aliases.hidden=!summary;
+ if(!summary)return;
+ for(const [activity,title] of [['main','메인 대기'],['room','대기방']]){
+  const names=summary.aliases[activity];
+  if(names.length){
+   const list=el('ul');list.setAttribute('aria-label',title+' 공개 별명');
+   list.append(...names.map(name=>el('li',name)));
+   aliases.append(el('p',title+' 공개 별명'),list);
+  }
+ }
+ if(!aliases.childElementCount)aliases.append(el('p','공개한 대기 별명이 없어요.'));
+}
+
+async function startPresence(restored){
+ try{
+  await ready;
+  if(!client){renderPresence(null,'unsupported');return}
+  await restored;
+  const idKey=key+'-presence-id';
+  function getPresenceId(){
+   const id=localStorage.getItem(idKey)||crypto.randomUUID();
+   localStorage.setItem(idKey,id);
+   return id;
+  }
+  const id=navigator.locks?await navigator.locks.request(idKey,getPresenceId):getPresenceId();
+  updatePresence=connectLobbyPresence(client,id,renderPresence);
+  $('presence-consent').hidden=false;
+  publishPresence();
+ }catch{
+  renderPresence(null,'unavailable');
+ }
+}
+
 function error(msg){$('error').textContent=msg}
 let copyNoticeTimer;
 error(sessionStorage.getItem(key+'-notice')||'');sessionStorage.removeItem(key+'-notice');
@@ -502,7 +585,8 @@ function accept(next,sentChat=false){
  soundForUpdate(s,next);
  s=next;synchronizedAt=performance.now();
  announceLobbyReady(.17);
- entrance.hidden=true;localStorage.setItem(key+'-room',s.code);
+ entrance.hidden=true;localStorage.setItem(roomKey,s.code);
+ publishPresence();
  updateRoomGuide(next);
  renderChat(chat??[],version,sentChat);
  if(!previous||JSON.stringify(screen)!==JSON.stringify(previous)){
@@ -536,7 +620,8 @@ async function action(type,value){
  accept(next);
 }
 function returnToEntrance(){
- if(localStorage.getItem(key+'-room')===s?.code)localStorage.removeItem(key+'-room');
+ if(localStorage.getItem(roomKey)===s?.code)localStorage.removeItem(roomKey);
+ updatePresence?.('hidden');
  heartbeat?.terminate();
  s=null;
  location.replace(location.pathname);
@@ -1211,14 +1296,14 @@ async function listRooms(){
   const {rooms}=await request({type:'list'});
   if(s)return;
   const joinable=r=>r.waiting&&r.count<6;
-  rooms.sort((a,b)=>Number(joinable(b))-Number(joinable(a))||a.host.localeCompare(b.host,'ko')||a.code.localeCompare(b.code));
-  const signature=JSON.stringify(rooms);
+  rooms.sort((a,b)=>Number(joinable(b))-Number(joinable(a))||a.code.localeCompare(b.code));
+  const signature=JSON.stringify(rooms.map(({code,waiting,count,mode,maxRounds})=>[code,waiting,count,mode,maxRounds]));
   if(signature===directoryState)return;
   directoryState=signature;
   if(!rooms.length){roomsPager.update([el('p','열려 있는 방이 없어요. 첫 방을 만들어 보세요.','meta')]);return}
-  roomsPager.update(rooms.map(room=>{
+  roomsPager.update(rooms.map((room,index)=>{
    const row=el('div',undefined,'room-row'),copy=el('div');
-   copy.append(el('strong',room.host+'의 회의실'),el('small',room.count+' / 6명 · '+modeName(room.mode)+' · 최대 '+(room.maxRounds??(room.mode==='short'?5:10))+'라운드'));
+   copy.append(el('strong','회의실 '+(index+1)),el('small',room.count+' / 6명 · '+modeName(room.mode)+' · 최대 '+(room.maxRounds??(room.mode==='short'?5:10))+'라운드'));
    const caption=!room.waiting?'관전':room.count===6?'만석':'입장';
    row.dataset.entry=room.code;
    row.append(copy,btn(caption,()=>enter(room.waiting?'join':'spectate',room.code),room.waiting&&!joinable(room),'none'));return row;
@@ -1295,8 +1380,12 @@ $('game-feedback').onsubmit=async event=>{
 $('create').onclick=()=>run(()=>enter('create'));
 $('invite').onclick=()=>run(()=>enter('join',invite));
 $('reload-rooms').onclick=listRooms;
-const saved=localStorage.getItem(key+'-room');
-if(!previewOnly&&saved&&(!invite||invite===saved))run(async()=>{await ready;accept(await request({type:'pulse',code:saved}))});
+const saved=localStorage.getItem(roomKey);
+const restored=!previewOnly&&saved&&(!invite||invite===saved)
+ ?run(async()=>{await ready;accept(await request({type:'pulse',code:saved}))})
+ :undefined;
+roomInAnotherTab=!!(saved&&invite&&invite!==saved);
+startPresence(restored);
 listRooms();
 refreshLobbyChat();
 refreshFeedback();
