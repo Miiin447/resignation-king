@@ -49,11 +49,16 @@ layout: null
 <form id="lobby-chat-form" autocomplete="off"><input id="lobby-chat-input" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="로비 메시지" maxlength="240" placeholder="로비에 메시지 쓰기" required><button type="submit" data-sound="none">보내기</button></form>
 <p id="lobby-chat-error" role="alert"></p>
 </aside></div>
-<form id="game-feedback" class="game-feedback" autocomplete="off">
- <label for="feedback-note">게임 피드백</label>
- <div class="feedback-entry"><input id="feedback-note" maxlength="160" placeholder="한 줄로 의견 남기기" aria-describedby="feedback-status" required disabled><button id="feedback-send" type="submit" data-sound="none" disabled>보내기</button></div>
- <p id="feedback-status" role="status">브라우저당 한 번 · 운영자에게만 전달돼요.</p>
-</form>
+<section class="feedback-board" aria-labelledby="feedback-title">
+ <h2 id="feedback-title">퇴사킹 방명록</h2>
+ <form id="game-feedback" class="game-feedback" autocomplete="off">
+  <div class="feedback-entry"><input id="feedback-note" maxlength="160" placeholder="한 줄로 의견 남기기" aria-label="게임 피드백" aria-describedby="feedback-guide feedback-status" required disabled><button id="feedback-send" type="submit" data-sound="none" disabled>남기기</button></div>
+  <p id="feedback-guide">브라우저당 한 번 · 등록한 글은 누구나 볼 수 있어요.</p>
+  <p id="feedback-status" role="status"></p>
+ </form>
+ <p id="feedback-empty" class="meta">방명록을 불러오는 중이에요.</p>
+ <ol id="feedback-notes" aria-label="방명록 최근 글 30개" tabindex="0" hidden></ol>
+</section>
 </section></div><p id="error" role="alert"></p><div id="room-layout"><div id="game"></div>
 <div id="chat-stack" hidden><aside id="room-chat" hidden aria-labelledby="room-chat-title">
 <h2 id="room-chat-title">방 채팅</h2><div id="chat-log" role="log" aria-label="채팅 메시지" tabindex="0"><p>아직 메시지가 없어요.</p></div>

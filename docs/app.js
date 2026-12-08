@@ -1033,6 +1033,33 @@ async function enter(type,code){
 }
 const ready=setup();ready.catch(e=>error(e.message));
 const feedbackNote=$('feedback-note'),feedbackSend=$('feedback-send'),feedbackStatus=$('feedback-status');
+const feedbackNotes=$('feedback-notes'),feedbackEmpty=$('feedback-empty');
+const feedbackDate=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric'});
+let feedbackRequest=0,feedbackSignature;
+async function refreshFeedback(){
+ if(s||document.hidden)return;
+ if(previewOnly){feedbackEmpty.textContent='온라인에서 방명록을 볼 수 있어요.';return}
+ const current=++feedbackRequest;
+ try{
+  await ready;
+  const {notes}=await request({type:'feedback-list'});
+  if(current!==feedbackRequest)return;
+  const signature=JSON.stringify(notes);
+  if(signature===feedbackSignature)return;
+  feedbackSignature=signature;
+  feedbackNotes.replaceChildren(...notes.map(({note,date})=>{
+   const entry=el('li'),time=el('time',feedbackDate.format(new Date(date)));
+   time.dateTime=date;
+   entry.append(el('p',note),time);
+   return entry;
+  }));
+  feedbackNotes.hidden=!notes.length;
+  feedbackEmpty.hidden=!!notes.length;
+  feedbackEmpty.textContent='아직 남겨진 글이 없어요.';
+ }catch{
+  if(current===feedbackRequest&&feedbackSignature===undefined)feedbackEmpty.textContent='방명록을 불러오지 못했어요.';
+ }
+}
 function setFeedbackLocked(locked){feedbackNote.disabled=locked;feedbackSend.disabled=locked}
 function showFeedbackSent(){
  setFeedbackLocked(true);
@@ -1055,10 +1082,11 @@ $('game-feedback').onsubmit=async event=>{
  feedbackStatus.textContent='보내는 중…';
  try{
   await ready;
-  const {submitted}=await request({type:'feedback-submit',value});
+  const {submitted}=await request({type:'feedback-submit',value,publish:true});
   if(!submitted)throw Error('의견을 보내지 못했어요.');
   showFeedbackSent();
   playSound('confirm');
+  refreshFeedback();
  }catch{
   setFeedbackLocked(false);
   feedbackStatus.textContent='의견을 보내지 못했어요. 다시 시도해 주세요.';
@@ -1071,6 +1099,8 @@ const saved=localStorage.getItem(key+'-room');
 if(!previewOnly&&saved&&(!invite||invite===saved))run(async()=>{await ready;accept(await request({type:'pulse',code:saved}))});
 listRooms();
 refreshLobbyChat();
+refreshFeedback();
+setInterval(refreshFeedback,15000);
 setInterval(listRooms,4000);
 setInterval(refreshLobbyChat,4000);
 setInterval(()=>{updateCountdown();updateSettlementProgress()},500);
@@ -1078,6 +1108,7 @@ window.addEventListener('online',()=>heartbeat?.postMessage('pulse'));
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)return;
  heartbeat?.postMessage('pulse');
+ refreshFeedback();
  announceLobbyReady();
  announceTurn();
 });
