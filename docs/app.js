@@ -1,4 +1,4 @@
-import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=originaltone1';
+import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=fittedwardrobe1';
 import {events} from './catalog-events.js?v=restroom25';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';

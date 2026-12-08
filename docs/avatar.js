@@ -21,17 +21,9 @@ const eyeColumns=[
  [[82,120],[88,124],[86,122],[83,120]],
  [[76,118],[78,119],[77,120],[77,118]]
 ];
-function getArt(gender,hair,face){
- const key=gender+'-'+hair+'-'+face;
- if(!art.has(key)){
-  const image=new Image();
-  image.src='./portrait-parts/'+key+'.webp';
-  art.set(key,image.decode().then(()=>image).catch(error=>{art.delete(key);throw error}));
- }
- return art.get(key);
-}
-function getOutfit(outfit){
- const key='outfit-'+outfit;
+function getArt(gender,hair,face,outfit){
+ const base=gender+'-'+hair+'-'+face;
+ const key=outfit?base+'-'+outfit:base;
  if(!art.has(key)){
   const image=new Image();
   image.src='./portrait-parts/'+key+'.webp';
@@ -56,22 +48,6 @@ function tintHair(ctx,hairColor){
  }
  ctx.putImageData(pixels,0,0);
 }
-function drawOutfit(ctx,image,settings){
- const top=settings.outfit===2?139:145;
- if(settings.hair===0||settings.hair===2){
-  const under=ctx.getImageData(0,top,size,30);
-  ctx.drawImage(image,0,top,size,size-top);
-  const over=ctx.getImageData(0,top,size,30);
-  for(let i=0;i<over.data.length;i+=4){
-   const x=(i/4)%size,y=Math.floor(i/4/size);
-   const nearHair=(x>34&&x<76)||(x>116&&x<162);
-   if(!nearHair)continue;
-   const weight=fade(111-under.data[i],40)*(1-fade(y-11,18));
-   for(let c=0;c<3;c++)over.data[i+c]+=(under.data[i+c]-over.data[i+c])*weight;
-  }
-  ctx.putImageData(over,0,top);
- }else ctx.drawImage(image,0,top,size,size-top);
-}
 function drawGlasses(ctx,points){
  const [left,right]=points;
  ctx.strokeStyle='#493934';ctx.lineWidth=2.4;ctx.lineCap='round';
@@ -85,12 +61,11 @@ function drawGlasses(ctx,points){
 function drawPortrait(settings){
  const key=Object.keys(avatarOptions).map(option=>settings[option]).join('-');
  if(!appearances.has(key)){
-  const drawing=Promise.all([getArt(settings.gender,settings.hair,settings.face),settings.outfit?getOutfit(settings.outfit):null]).then(([image,outfit])=>{
+  const drawing=getArt(settings.gender,settings.hair,settings.face,settings.outfit).then(image=>{
    const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
    const ctx=canvas.getContext('2d',{willReadFrequently:true});
    ctx.drawImage(image,0,0,size,size);
    tintHair(ctx,settings.hairColor);
-   if(outfit)drawOutfit(ctx,outfit,settings);
    if(settings.glasses){
     const height=eyeHeights[settings.gender][settings.hair];
     drawGlasses(ctx,eyeColumns[settings.gender][settings.face].map(x=>[x,height]));
