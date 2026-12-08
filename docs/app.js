@@ -1,4 +1,4 @@
-import {events} from './catalog-events.js';
+import {events} from './catalog-events.js?v=restroom25';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';
 import {unlockSound,soundEnabled,setSound,playSound,soundForUpdate} from './sound.js?v=trickbeat1';
@@ -285,7 +285,8 @@ function eventPanel(id, title, rule, round){
  text.append(el('small',round?'DAY '+String(round).padStart(2,'0')+' · '+label:label),
   el(round?'h2':'strong',title));
  const flavor=id===2?'대표가 쿠팡 간식 구매를 흔쾌히 승인합니다.':
-  id===5?'대표가 신세계 상품권 10만 원을 건넵니다.':'';
+  id===5?'대표가 신세계 상품권 10만 원을 건넵니다.':
+  id===24?'“저는 들어갔을 때부터 그랬는데요.”':'';
  if(flavor)text.append(el('p',flavor,'event-flavor'));
  text.append(el('p',rule));
  card.append(img,text);return card;
