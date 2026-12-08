@@ -109,6 +109,14 @@ $('open-avatar').onclick=()=>{
 $('avatar-fields').onchange=updateAvatarPreview;
 $('avatar-save').onclick=()=>{saveAvatar(avatarDraft());$('avatar-editor').close()};
 $('avatar-random').onclick=()=>{saveAvatar(null);$('avatar-editor').close()};
+const raceSpecialEffects={
+ 3:'일반 카드에 집니다. 내면 라운드 정산 보정 −1.',
+ 4:'일반 카드에 집니다. 이 트릭에서 지면 라운드 정산 보정 −1.',
+ 8:'패배형 카드예요. 이 트릭에서 지면 보정 −1, 이기면 보정 +1.'
+};
+let raceEventText;
+const showingRace=()=>!s||s.exitRace;
+function specialEffect(index,race){return (race&&raceSpecialEffects[index])||specialNotes[index][1]}
 function showCatalogGroup(){
  const group=$('catalog-group').value;
  const grid=$('collected-cards');
@@ -119,14 +127,21 @@ function showCatalogGroup(){
  for(let i=0;i<count;i++){
   const card=Number(group)*13+i;
   const title=isEvent?events[i][0]:isSpecial?special[i]:playedLabel(card);
-  const effect=isEvent?events[i][1]:isSpecial?specialNotes[i][1]:symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
+  const effect=isEvent?((showingRace()&&raceEventText?.[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
   const item=el('article'),img=el('img');img.alt='';img.loading='lazy';
   img.src=isEvent?'./events/'+i+'.webp?v=ceoexpressions1':cardArt[isSpecial?52+i:card];
   item.append(img,el('h3',title),el('p',effect));grid.append(item);
  }
 }
 $('catalog-group').onchange=showCatalogGroup;
-$('open-collection').onclick=()=>{showCatalogGroup();$('collection').showModal()};
+$('open-collection').onclick=async()=>{
+ if(showingRace()&&!raceEventText&&!previewOnly){
+  try{await ready;raceEventText=(await request({type:'race-guide'})).events}
+  catch{error('테스트 카드 효과를 불러오지 못했어요.');return}
+ }
+ showCatalogGroup();
+ $('collection').showModal();
+};
 const invite=new URL(location.href).searchParams.get('room')?.toUpperCase();
 $('nick').value=localStorage.getItem(key+'-name')||'';
 $('invite').hidden=!invite;
@@ -167,15 +182,21 @@ async function request(a){
  const data=await r.json();if(!r.ok)throw Error(data.error);return data;
 }
 const modeName=mode=>mode==='short'?'단축':'정식';
+function updateGuideGoal(race){
+ $('guide-race-scoring').hidden=!race;
+ document.querySelectorAll('[data-survival-guide]').forEach(section=>{section.hidden=!!race});
+ $('guide-score-intro').textContent=race?'3~6명이 플레이해요. 퇴사 게이지는 라운드 정산에서 바뀌어요.':'3~6명이 플레이해요. 스트레스는 라운드 정산에서 적용돼요.';
+}
 function updateRoomGuide(state){
+ updateGuideGoal(state.exitRace);
  const rounds=state.maxRounds??(state.mode==='short'?5:10);
  const stress=state.stressLimit??(state.round>0?10:state.mode==='short'?3:5);
  $('guide-mode-options').hidden=true;
  $('guide-mode-title').textContent='이 방의 경기 기준';
  $('guide-room-profile').hidden=false;
- $('guide-room-mode').textContent=modeName(state.mode)+' 모드';
+ $('guide-room-mode').textContent=modeName(state.mode)+' 모드 · '+(state.exitRace?'먼저 퇴사하기':'생존 규칙');
  $('guide-round-limit').textContent='최대 '+rounds+'라운드';
- $('guide-stress-limit').textContent='스트레스 '+stress+' 이상이면 퇴사';
+ $('guide-stress-limit').textContent=state.exitRace?'퇴사 게이지 '+stress+'칸이 우승 기준':'스트레스 '+stress+' 이상이면 퇴사';
  const hand=$('guide-room-hand');
  hand.hidden=!state.round||!state.trickCount;
  if(!hand.hidden)hand.textContent='이번 라운드 손패 '+state.trickCount+'장';
@@ -454,11 +475,11 @@ function playedEffect(entry,table){
 function appendTrickStress(container,state,trick){
  if(!trick.stressEffects?.length)return;
  const list=el('ul',undefined,'trick-stress');
- list.setAttribute('aria-label','이번 트릭에서 정산에 반영되는 스트레스');
+ list.setAttribute('aria-label',state.exitRace?'비딩 적중 시 정산에 반영되는 보정':'이번 트릭에서 정산에 반영되는 스트레스');
  for(const {seat,amount,card} of trick.stressEffects){
   const source=card===undefined?state.event.title:face(card);
   const item=el('li',state.players[seat].name+' · '+source+' 효과로 ');
-  item.append(el('strong','스트레스 '+(amount>0?'+'+amount:'−'+Math.abs(amount))));
+  item.append(el('strong',(state.exitRace?'적중 시 보정 ':'스트레스 ')+(amount>0?'+'+amount:'−'+Math.abs(amount))));
   list.append(item);
  }
  container.append(list);
@@ -524,7 +545,7 @@ function roundHint(state){
   case 'choose':return state.event.id===11?'고른 카드를 오른쪽 참가자에게 동시에 건네요. 왼쪽에서 받은 카드를 포함한 손패로 비딩해요.':'고른 카드를 동시에 공개해요. 공개한 카드도 손패에 남아 이번 라운드에 쓸 수 있어요.';
   case 'bid':return '이번 손패는 '+(state.trickCount??5)+'장이에요. 모두 비딩을 제출하면 예측을 동시에 공개해요.'+(state.event.id===9?' 이번 라운드는 회의로 이기면 2번으로 계산해요.':'');
   case 'play':return trickHint(state);
-  case 'score':return '비딩 오차와 카드·이벤트 효과를 합산했어요. 이 방에서는 스트레스 '+(state.stressLimit??10)+' 이상이면 퇴사예요.';
+  case 'score':return state.exitRace?'이번 비딩 결과와 카드·이벤트 보정을 정산했어요.':'비딩 오차와 카드·이벤트 효과를 합산했어요. 이 방에서는 스트레스 '+(state.stressLimit??10)+' 이상이면 퇴사예요.';
   default:return '';
  }
 }
@@ -540,14 +561,14 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeNote()});
 function withCardNote(card,node){
  if(card<52)return node;
  const index=faceIndexFor(card)-52;
- const [flavor,effect]=specialNotes[index], event=s.event.id;
+ const [flavor]=specialNotes[index], effect=specialEffect(index,s.exitRace), event=s.event.id;
 
  const wrap=el('span',undefined,'special-card'), info=el('button','ⓘ','note-button');
  info.type='button';info.setAttribute('aria-label',face(card)+' 설명');info.setAttribute('aria-expanded','false');
  const tip=el('span',undefined,'card-note');tip.hidden=true;
  const activeEffect=event===15&&index===2?'오늘은 호출 방어가 무효예요. 호출과 일반 카드에 모두 집니다.':
   event===15&&index===1?'오늘은 모든 일반 카드와 업무 지시 캡처를 이깁니다.':effect;
- tip.append(el('strong',face(card)),el('em','“'+flavor+'”'),el('span',activeEffect+(event===20&&index===0?' 오늘은 연차로 지면 스트레스도 1 늘어요.':'')),el('small',card===61?'바로 앞에 일반 카드가 있어야 내고 복사할 수 있어요. 손패가 이 카드 한 장뿐이면 복사 효과 없이 낼 수 있어요.':'선도 수트와 관계없이 낼 수 있어요.'));
+ tip.append(el('strong',face(card)),el('em','“'+flavor+'”'),el('span',activeEffect+(event===20&&index===0?(s.exitRace?' 오늘은 연차로 지면 보정 +1도 적용돼요.':' 오늘은 연차로 지면 스트레스도 1 늘어요.'):'')),el('small',card===61?'바로 앞에 일반 카드가 있어야 내고 복사할 수 있어요. 손패가 이 카드 한 장뿐이면 복사 효과 없이 낼 수 있어요.':'선도 수트와 관계없이 낼 수 있어요.'));
  tip.id='card-note-'+(++noteId);info.setAttribute('aria-controls',tip.id);info.setAttribute('aria-describedby',tip.id);node.setAttribute('aria-describedby',tip.id);
  function show(pin=false){
   if(openNote?.wrap!==wrap){closeNote();openNote={wrap,tip,info,pinned:false}}
@@ -566,6 +587,16 @@ function withCardNote(card,node){
 let noteId=0;
 let handObserver, bidDraft, settlementKey;
 function bidOutcomes(state){
+ if(state.exitRace){
+  const panel=el('div',undefined,'bid-outcomes');
+  for(const [title,good,bad] of [['일반 비딩','적중 +1','실패 기본 0'],['0 비딩 · 게이지 1칸부터','적중 +2','실패 −1']]){
+   const item=el('div',undefined,'bid-outcome');
+   item.append(el('strong',title),el('p',good+' · '+bad));
+   panel.append(item);
+  }
+  panel.append(el('p','적중 시 카드·이벤트 보정을 합산해 최대 ±1을 적용해요. 라운드당 최대 +2예요.','bid-event-note'));
+  return panel;
+ }
  const event=state.event.id;
  const rate=event===4?2:1;
  const reward=event===5?1:0;
@@ -594,6 +625,16 @@ function scoreCard(state,player,name){
  const error=Math.abs(player.bid-player.points);
  const signed=n=>n>0?'+'+n:String(n);
  card.append(el('p','예측 '+player.bid+'번 · 실제 '+player.points+'번 → '+(error?'오차 +'+error:'적중')));
+ if(state.exitRace){
+  const {base,modifier,change}=player.raceScore;
+  const detail=['비딩 '+signed(base)];
+  if(modifier)detail.push('카드·이벤트 보정 '+signed(modifier));
+  if(error&&player.delta)detail.push('비딩 실패로 트릭 보정 미적용');
+  if(!error&&base===2&&!modifier&&player.delta>0)detail.push('라운드 상한 +2 적용');
+  detail.push('이번 라운드 '+signed(change)+'칸');
+  card.append(el('p',detail.join(' · ')),el('p','퇴사 게이지 '+player.stress+' / '+state.stressLimit));
+  return card;
+ }
  const effects=[];
  let cardDelta=0;
  for(const trick of state.history){
@@ -621,7 +662,7 @@ function scoreCard(state,player,name){
 function renderRanking(state){
  const ranking=$('settlement-ranking');
  const winners=new Set(state.phase==='end'?state.winners:[]);
- const participants=state.players.filter(player=>!player.left).sort((a,b)=>a.stress-b.stress||a.seat-b.seat);
+ const participants=state.players.filter(player=>!player.left).sort((a,b)=>(state.exitRace?b.stress-a.stress:a.stress-b.stress)||a.seat-b.seat);
  const first=participants.filter(player=>winners.has(player.seat));
  const active=participants.filter(player=>!player.out&&!winners.has(player.seat));
  const retired=participants.filter(player=>player.out&&!winners.has(player.seat));
@@ -630,7 +671,7 @@ function renderRanking(state){
   const row=el('li',undefined,player.seat===state.me?'ranking-mine':'');
   const name=el('span',player.name,'ranking-name');
   if(player.seat===state.me)name.append(el('small',' (나)'));
-  row.append(el('strong',rank,'ranking-place'),name,el('span','스트레스 '+player.stress,'ranking-stress'));
+  row.append(el('strong',rank,'ranking-place'),name,el('span',(state.exitRace?'퇴사 게이지 ':'스트레스 ')+player.stress,'ranking-stress'));
   list.append(row);
  }
  for(const player of first)appendRow(player,first.length>1?'공동 1위':'1위');
@@ -773,7 +814,7 @@ function render(motion={}){
   copyNoticeTimer=setTimeout(()=>{notice.textContent=''},2400);
  },false,'none'));
  const roomTitle=el('div',undefined,'room-title');
- roomTitle.append(bar.firstChild,el('p',roomState+' · '+modeName(s.mode)+' · '+(s.round?s.round+'/':'최대 ')+(s.maxRounds??10)+'라운드','meta'));
+ roomTitle.append(bar.firstChild,el('p',roomState+' · '+modeName(s.mode)+' · '+(s.exitRace?'먼저 퇴사하기':'생존 규칙')+' · '+(s.round?s.round+'/':'최대 ')+(s.maxRounds??10)+'라운드','meta'));
  bar.prepend(roomTitle);
  const controls=el('div',undefined,'room-controls');
  controls.append(bar.lastChild,btn('방 나가기',leaveRoom,false,'none'));bar.append(controls);
@@ -791,7 +832,7 @@ function render(motion={}){
  for(const p of s.players){const item=el('div',undefined,'person'+(p.seat===s.me?' mine':'')), profile=el('div',undefined,'person-copy');
  item.append(playerAvatar(p,portraits[p.seat],motion.departures?.has(p.seat),stressLimit),profile);
  const playerName=el('strong',name(p.seat)+(p.seat===s.me?' (나)':''));
- const playerStatus=el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+p.stress+' / '+stressLimit,'person-status');
+ const playerStatus=el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':(s.exitRace?'퇴사 게이지 ':'스트레스 ')+p.stress+' / '+stressLimit,'person-status');
  playerName.title=playerName.textContent;
  playerStatus.title=playerStatus.textContent;
  profile.append(playerName,playerStatus);
@@ -869,7 +910,8 @@ function render(motion={}){
   }
  }
  if(s.phase==='score'||s.phase==='end'){
-  const title=s.phase==='end'?(s.winners.length?'승리 · '+s.winners.map(name).join(', '):'경기 종료'):'라운드 정산';
+  const resultLabel=s.exitRace&&s.winners.some(seat=>s.players[seat].out)?'퇴사 성공':s.forfeitEnd&&s.exitRace?'부전승':'승리';
+  const title=s.phase==='end'?(s.winners.length?resultLabel+' · '+s.winners.map(name).join(', '):'경기 종료'):'라운드 정산';
   heading(title);
   const scored=s.forfeitEnd?[]:s.players.filter(p=>!p.left && p.bid!==null && s.history.some(h=>h.table.some(t=>t.seat===p.seat)));
   renderSettlement(s,title,scored);
@@ -974,7 +1016,9 @@ function render(motion={}){
      confirm.disabled=value===null;
      confirm.textContent=value===null?'예측 횟수를 고르세요':value+'번으로 제출';
     }
-    for(let i=0;i<=(s.bidMax??(s.event.id===9?10:5));i++)choices.append(btn(String(i),()=>{bidDraft.value=i;updateChoice()},false,'select'));
+    for(let i=0;i<=(s.bidMax??(s.event.id===9?10:5));i++){
+     choices.append(btn(String(i),()=>{bidDraft.value=i;updateChoice()},Boolean(s.exitRace&&i===0&&me.stress<1),'select'));
+    }
     updateChoice();
     box.append(bidOutcomes(s),choices,confirm);
    }
@@ -1029,7 +1073,8 @@ async function enter(type,code){
  if(!name){$('nick').focus();throw Error('게임 별명을 입력하세요.')}
 
  localStorage.setItem(key+'-name',name);await ready;
- try{accept(await request({type,name,code,avatar:type==='spectate'?undefined:chosenAvatar,mode:type==='create'?document.querySelector('input[name=mode]:checked').value:undefined}));playSound('join')}catch(e){await listRooms();throw e}
+ const mode=type==='create'?document.querySelector('input[name=mode]:checked').value:undefined;
+ try{accept(await request({type,name,code,avatar:type==='spectate'?undefined:chosenAvatar,mode}));playSound('join')}catch(e){await listRooms();throw e}
 }
 const ready=setup();ready.catch(e=>error(e.message));
 const feedbackNote=$('feedback-note'),feedbackSend=$('feedback-send'),feedbackStatus=$('feedback-status');
