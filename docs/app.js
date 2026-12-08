@@ -378,6 +378,7 @@ const lobbyTabButtons=[...entrance.querySelectorAll('[data-lobby-tab]')];
 for(const button of lobbyTabButtons)button.onclick=()=>{
  entrance.dataset.lobbyView=button.dataset.lobbyTab;
  for(const tab of lobbyTabButtons)tab.setAttribute('aria-pressed',String(tab===button));
+ refreshVisibleLobby();
 };
 const lobbyGuide=$('lobby-guide'),guideContent=$('lobby-guide-page');
 let guidePage=0,guidePages=[];
@@ -443,6 +444,7 @@ function showMobileChatTab(channel){
  for(const button of mobileChatTabs.querySelectorAll('button')){
   button.setAttribute('aria-pressed',String(button.dataset.chat===channel));
  }
+ if(channel==='lobby')refreshLobbyChat();
  const log=$(channel==='room'?'chat-log':'lobby-chat-log');
  log.scrollTop=log.scrollHeight;
 }
@@ -502,7 +504,7 @@ function appendMessages(log,messages,revision,sent=false){
 }
 let readingLobbyChat=false;
 async function refreshLobbyChat(){
- if(previewOnly||readingLobbyChat)return;
+ if(previewOnly||readingLobbyChat||document.hidden||!$('lobby-chat').getClientRects().length)return;
  readingLobbyChat=true;
  try{
   await ready;
@@ -1385,18 +1387,21 @@ const restored=!previewOnly&&saved&&(!invite||invite===saved)
  :undefined;
 roomInAnotherTab=!!(saved&&invite&&invite!==saved);
 startPresence(restored);
-listRooms();
-refreshLobbyChat();
-refreshFeedback();
-setInterval(refreshFeedback,15000);
-setInterval(listRooms,4000);
+function refreshVisibleLobby(){
+ listRooms();
+ refreshLobbyChat();
+ refreshFeedback();
+}
+refreshVisibleLobby();
+setInterval(refreshFeedback,30000);
+setInterval(listRooms,8000);
 setInterval(refreshLobbyChat,4000);
 setInterval(()=>{updateCountdown();updateSettlementProgress()},500);
 window.addEventListener('online',()=>heartbeat?.postMessage('pulse'));
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)return;
  heartbeat?.postMessage('pulse');
- refreshFeedback();
+ refreshVisibleLobby();
  announceLobbyReady();
  announceTurn();
 });
