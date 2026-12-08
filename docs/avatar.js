@@ -17,7 +17,8 @@ const appearances=new Map();
 const hairTint=[[0,0,0],[16,6,2],[35,10,0],[19,18,17]];
 const size=192;
 // The inset crop centers the eyes without sampling adjacent portrait tiles.
-const frameSize=144;
+const frameSize=176;
+const eyeHeight=83;
 const frameScale=size/frameSize;
 function getArt(key){
  if(!art.has(key)){
@@ -67,9 +68,8 @@ function drawPortrait(settings){
    const ctx=canvas.getContext('2d',{willReadFrequently:true});
    const landmarks=avatarEyes[portraitKey];
    const [leftEye,rightEye]=landmarks;
-   const left=(leftEye[0]+rightEye[0]-frameSize)/2;
-   const eyeHeight=settings.hair===3?82:65;
-   const top=(leftEye[1]+rightEye[1])/2-eyeHeight;
+   const left=Math.max(0,Math.min(portrait.width-frameSize,(leftEye[0]+rightEye[0]-frameSize)/2));
+   const top=Math.max(0,Math.min(portrait.height-frameSize,(leftEye[1]+rightEye[1])/2-eyeHeight));
    ctx.drawImage(portrait,left,top,frameSize,frameSize,0,0,size,size);
    tintHair(ctx,settings.hairColor);
    if(glasses){
