@@ -2,7 +2,30 @@ const preference='resignation-king-effects';
 let enabled=localStorage.getItem(preference)!=='off';
 let context, master, paper;
 let soundChange=0;
-const masterVolume=1.35;
+const volumePreference='resignation-king-volume';
+const masterVolume=1.35, defaultVolume=80;
+let volume=savedVolume();
+function savedVolume(){
+ const stored=localStorage.getItem(volumePreference);
+ const value=stored===null?defaultVolume:Number(stored);
+ return Number.isFinite(value)?Math.min(100,Math.max(0,value)):defaultVolume;
+}
+export function soundVolume(){return volume}
+export function setVolume(value){
+ volume=Math.min(100,Math.max(0,value));
+ localStorage.setItem(volumePreference,String(volume));
+ updateGain();
+}
+function updateGain(){
+ if(!master)return;
+ const now=context.currentTime;
+ master.gain.cancelScheduledValues(now);
+ if(!enabled)master.gain.setValueAtTime(0,now);
+ else master.gain.setTargetAtTime(masterVolume*volume/defaultVolume,now,.008);
+}
+export async function previewSound(){
+ if(enabled&&volume>0&&await prepareAudio()&&enabled)playSound('turn');
+}
 export const leaveCueMs=330;
 const AudioEngine=window.AudioContext||window.webkitAudioContext;
 
@@ -19,7 +42,7 @@ async function prepareAudio(){
    mix.release.value=.095;
    mix.connect(context.destination);
    master=context.createGain();
-   master.gain.value=enabled?masterVolume:0;
+   master.gain.value=enabled?masterVolume*volume/defaultVolume:0;
    master.connect(mix);
    paper=context.createBuffer(1,Math.ceil(context.sampleRate*.18),context.sampleRate);
    const samples=paper.getChannelData(0);
@@ -36,7 +59,7 @@ export function soundEnabled(){return enabled}
 export async function setSound(value){
  enabled=value;
  localStorage.setItem(preference,value?'on':'off');
- if(master)master.gain.setTargetAtTime(value ? masterVolume : 0,context.currentTime,.008);
+ updateGain();
  const change=++soundChange;
  if(!value||!await prepareAudio()||change!==soundChange)return;
  chime(context.currentTime+.012,[586,880],{step:.105,length:.23,level:.2});

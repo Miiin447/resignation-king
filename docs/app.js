@@ -2,12 +2,17 @@ import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.j
 import {events} from './catalog-events.js?v=restroom25';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';
-import {unlockSound,soundEnabled,setSound,playSound,leaveCueMs,roomPlayerCount,soundForUpdate} from './sound.js?v=quietoff1';
+import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,leaveCueMs,roomPlayerCount,soundForUpdate} from './sound.js?v=round-ready1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
-const soundButton=$('sound-toggle');
+const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
+volumeInput.value=soundVolume();
+volumeInput.oninput=()=>{setVolume(Number(volumeInput.value));showSoundSetting()};
+soundPreview.onclick=previewSound;
 function showSoundSetting(){
  const active=soundEnabled();
+ $('sound-value').textContent=soundVolume()+'%';
+ soundPreview.disabled=!active||soundVolume()===0;
  soundButton.textContent=active?'효과음 켜짐':'효과음 꺼짐';
  soundButton.setAttribute('aria-pressed',String(active));
 }
@@ -266,6 +271,7 @@ function accept(next){
   render({newRound,newPlay,placed,newTurn,departures,phaseChanged,bidSubmitted});
  }
  updateCountdown();
+ updateSettlementProgress();
  if(first&&!s.spectating&&s.phase!=='end')startHeartbeat();
  if(s.phase==='end'){heartbeat?.terminate();heartbeat=null;updateReturnCountdown();}
  if(first&&client&&s.signalTopic)channel=client.channel(s.signalTopic).on('broadcast',{event:'update'},()=>refresh()).subscribe(status=>{if(status==='SUBSCRIBED')refresh()});
@@ -506,10 +512,34 @@ function renderSettlement(state,title,players){
    body.append(breakdown);
   }
   $('settlement-countdown').hidden=state.phase!=='end';
-  $('settlement-next').hidden=state.phase!=='score'||state.spectating||state.players[state.me]?.out;
+
   setTimeout(()=>{
    if(settlementKey===key && !dialog.open && !$('collection').open)dialog.showModal();
   },Math.max(0,trickRevealUntil-performance.now()));
+ }
+}
+let requestedSettlementDeadline;
+function updateSettlementProgress(){
+ const progress=$('settlement-progress'), confirm=$('settlement-next');
+ const settlement=s?.phase==='score'?s.settlement:null;
+ const active=settlement&&s.me!==null&&!s.players[s.me].out;
+ progress.hidden=!settlement;
+ confirm.hidden=!active;
+ if(!settlement){requestedSettlementDeadline=undefined;return}
+ const {until,confirmed,total}=settlement;
+ const checked=confirmed.includes(s.me);
+ const seconds=Math.max(0,Math.ceil((until-s.serverNow-performance.now()+synchronizedAt)/1000));
+ const message=confirmed.length+'/'+total+' 확인 · '+(seconds?seconds+'초 뒤 자동 진행':'다음 라운드 준비 중');
+ for(const line of [progress,...game.querySelectorAll('.settlement-progress')]){
+  if(line.textContent!==message)line.textContent=message;
+ }
+ for(const button of [confirm,...game.querySelectorAll('.settlement-confirm')]){
+  button.disabled=checked||!seconds;
+  button.textContent=checked?'확인 완료':'정산 확인';
+ }
+ if(!seconds&&until!==requestedSettlementDeadline){
+  requestedSettlementDeadline=until;
+  refresh();
  }
 }
 $('settlement-next').onclick=()=>run(()=>action('next'));
@@ -624,6 +654,15 @@ function render(motion={}){
   const turnHeading=el('h2','트릭 '+s.trick+' / 5',motion.nextTrick?'motion-next-trick':'');
   box.append(turnHeading);
   box.append(el('p',revealing?'트릭 결과를 확인하는 중이에요.':s.turn===s.me?'내 차례입니다. 카드를 한 장 내세요.':name(s.turn)+' 차례입니다.',s.turn===s.me?'turn-banner my-turn'+(motion.newTurn&&!revealing?' motion-turn':''):'turn-banner'));
+  if(!revealing){
+   const leadCard=s.table.find(play=>play.card<52)?.card;
+   const lead=leadCard===undefined?null:symbols[Math.floor(leadCard/13)];
+   const leader=s.tableLeader;
+   const status=el('div',undefined,'trick-status');
+   status.append(el('span',s.event.id===10?'수트 자유':lead?'선도 수트 · '+lead:'선도 수트 · 아직 없음'));
+   status.append(el('span',leader?'현재 1위 · '+label(leader.copiedCard??leader.card)+' ('+s.players[leader.seat].name+')':'아직 낸 카드가 없어요.'));
+   box.append(status);
+  }
   if(s.trick===1 && !s.table.length){
    const reveal=el('div',undefined,motion.newPlay?'bid-reveal motion-bids':'bid-reveal');
    reveal.append(el('strong','비딩 공개'));
@@ -652,7 +691,14 @@ function render(motion={}){
    const scored=s.players.filter(p=>!p.left && p.bid!==null && s.history.some(h=>h.table.some(t=>t.seat===p.seat)));
    renderSettlement(s,title,scored);
    box.append(btn('정산 다시 보기',()=>$('settlement').showModal()));
-   if(s.phase==='score'&&!me.out)box.append(btn('다음 라운드',()=>action('next')));
+   if(s.settlement){
+    box.append(el('p',undefined,'settlement-progress'));
+    if(s.me!==null&&!me.out){
+     const confirm=btn('정산 확인',()=>action('next'));
+     confirm.className='settlement-confirm';
+     box.append(confirm);
+    }
+   }
   }
   if(s.phase==='end')box.append(el('p',undefined,'return-countdown'));
   if(s.forfeitEnd)box.append(el('p','남은 재직자가 한 명 이하라 경기가 종료됐습니다.'));
@@ -690,13 +736,31 @@ function render(motion={}){
   box.append(progress);
  }
  const handClass=s.phase==='bid'?'cards bid-hand':'cards';
- const row=el('div',undefined,handClass+(motion.newRound?' motion-deal':''));for(const c of s.hand){const allowed=s.phase==='choose'?!me.submitted:!revealing&&s.legal.includes(c);
- const b=btn('',()=>action(s.phase==='choose'?'choose':'play',c),!allowed);
- cardFace(b,c);
- row.append(withCardNote(c,b))}box.append(row);
+ const choosingCard=s.phase==='play'&&!revealing&&s.turn===s.me;
+ const warning=el('p',undefined,'card-play-warning');
+ warning.setAttribute('role','status');
+ const row=el('div',undefined,handClass+(motion.newRound?' motion-deal':''));
+ for(const c of s.hand){
+  const allowed=s.phase==='choose'?!me.submitted:choosingCard&&s.legal.includes(c);
+  const b=btn('',()=>{
+   if(allowed)return action(s.phase==='choose'?'choose':'play',c);
+   const lead=s.table.find(play=>play.card<52)?.card;
+   warning.textContent=c===61
+    ?'복사할 수 있는 일반 카드가 바로 앞에 있어야 해요.'
+    :lead===undefined?'지금은 낼 수 없는 카드예요.':symbols[Math.floor(lead/13)]+' 카드가 있어서 지금은 낼 수 없어요.';
+  },!allowed&&!choosingCard);
+  cardFace(b,c);
+  if(choosingCard){
+   b.classList.add(allowed?'can-play':'cannot-play');
+   if(!allowed){b.setAttribute('aria-disabled','true');b.setAttribute('aria-describedby','card-play-warning')}
+  }
+  row.append(withCardNote(c,b));
+ }
+ warning.id='card-play-warning';
+ box.append(row,warning);
  if(s.phase==='play' && !revealing && s.turn===s.me && s.legal.length){
   const jump=btn('내 차례 · 손패로 이동',()=>{
-   row.querySelector('button.playing-card:enabled')?.focus({preventScroll:true});
+   row.querySelector('button.playing-card.can-play')?.focus({preventScroll:true});
    row.scrollIntoView({block:'center'});
   });
   jump.className='hand-jump';jump.hidden=true;box.append(jump);
@@ -782,7 +846,7 @@ listRooms();
 refreshLobbyChat();
 setInterval(listRooms,4000);
 setInterval(refreshLobbyChat,4000);
-setInterval(()=>{updateCountdown();updateReturnCountdown()},500);
+setInterval(()=>{updateCountdown();updateReturnCountdown();updateSettlementProgress()},500);
 window.addEventListener('online',()=>heartbeat?.postMessage('pulse'));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)heartbeat?.postMessage('pulse')});
 setInterval(refresh,url?5000:800);window.addEventListener('focus',()=>s?refresh():listRooms());

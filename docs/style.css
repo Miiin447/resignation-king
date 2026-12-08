@@ -111,3 +111,16 @@ summary { cursor: pointer; font-weight: 650; }
 @media(max-width:600px){
  .cards { --card-width: clamp(77px,23vw,99px); gap: 7px; }
 }
+
+.trick-status { display:flex; flex-wrap:wrap; gap:.35rem .9rem; margin:.45rem 0; font-weight:700; }
+.trick-status span { padding:.2rem .5rem; border-radius:.35rem; background:#e6efe9; color:#214a3d; }
+button.playing-card.can-play { outline:2px solid #367f60; outline-offset:2px; }
+button.playing-card.cannot-play { opacity:.62; cursor:help; }
+.card-play-warning { color:#8a432c; font-weight:700; margin:.6rem 0 0; }
+.card-play-warning:empty { display:none; }
+.settlement-progress { font-variant-numeric:tabular-nums; }
+.sound-settings { position:relative; }
+.sound-settings summary { cursor:pointer; font-weight:700; }
+.sound-settings > div { position:absolute; right:0; top:calc(100% + .65rem); z-index:10; display:grid; gap:.6rem; width:12rem; max-width:70vw; padding:.85rem; border:1px solid #93a79d; border-radius:.6rem; box-shadow:0 .4rem 1rem #172b2330; background:#fcfaf4; color:#213b31; }
+.sound-settings label { display:flex; justify-content:space-between; gap:.5rem; }
+.sound-settings input { width:100%; }
