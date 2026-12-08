@@ -268,11 +268,28 @@ async function setup(){
 }
 async function newSession(){const r=await fetch('./api/session',{method:'POST'});if(!r.ok)throw Error('로컬 서버로 실행하거나 배포 연결을 설정하세요.');token=(await r.json()).token;localStorage.setItem(key+'-token',token)}
 let roomPeers, verifyPeerSnapshot, peerTag, peerRefreshTimer, peerRefreshVersion;
+let peerAppliedVersion=0, measuredPeerVersion=0, peerMetrics=[0,0,0];
+const peerMetricsEnd=Date.parse('2026-12-09T11:30:00Z');
+function measurePeer(index){
+ if(Date.now()>=peerMetricsEnd)return;
+ if(heartbeat)heartbeat.postMessage({peerMetric:index});
+ else peerMetrics[index]++;
+}
+function measureSkippedRead(version){
+ if(version===peerAppliedVersion&&version>measuredPeerVersion){
+  measuredPeerVersion=version;
+  measurePeer(2);
+ }
+}
 const roomChanges=new Set(['start','bid','choose','play','next','chat']);
 async function request(a){
  if(client){
   if(peerSyncAvailable&&(a.code||a.type==='create')){
    a={...a,peerSync:true,peerKey:!s,peerPublish:roomPeers?.connected===true&&roomChanges.has(a.type)};
+  }
+  if(a.code&&Date.now()<peerMetricsEnd&&peerMetrics.some(Boolean)){
+   a={...a,peerMetrics};
+   peerMetrics=[0,0,0];
   }
   const {data,error:err}=await client.functions.invoke('game',{body:a,headers:{'x-office-session':token}});
   if(err){const info=await err.context?.json?.().catch(()=>null);throw Error(info?.error||err.message)}return data;
@@ -588,7 +605,7 @@ function queueRoomRefresh(){
 }
 function roomChanged({payload}){
  const version=payload?.version;
- if(Number.isSafeInteger(version)&&version<=s.version)return;
+ if(Number.isSafeInteger(version)&&version<=s.version){measureSkippedRead(version);return}
  if(!Number.isSafeInteger(version)||!roomPeers?.connected){
   queueRoomRefresh();
   return;
@@ -600,6 +617,7 @@ function roomChanged({payload}){
   const wanted=peerRefreshVersion;
   peerRefreshVersion=undefined;
   if(s&&s.version<wanted)queueRoomRefresh();
+  else measureSkippedRead(wanted);
  },250);
 }
 async function applyPeerSnapshot([shared,tags,signature]){
@@ -609,6 +627,7 @@ async function applyPeerSnapshot([shared,tags,signature]){
  if(!Number.isFinite(shared.serverNow)||Math.abs(shared.serverNow-serverTime)>15000)return;
  if(!await verifyPeerSnapshot(shared,tags,signature)||s?.code!==shared.code||s.version>=shared.version)return;
  if(!s.spectating&&(typeof peerTag!=='string'||tags?.[s.me]!==peerTag))return;
+ peerAppliedVersion=shared.version;
  accept({...shared,me:s.me,hand:s.hand,legal:s.legal,myBid:s.myBid,spectating:s.spectating,signalTopic:s.signalTopic,peerTag});
 }
 function accept(next,sentChat=false){
@@ -667,7 +686,7 @@ function accept(next,sentChat=false){
   if(peerKey)roomVerifier(peerKey).then(verifier=>{
    if(!verifier||s?.code!==code)return;
    verifyPeerSnapshot=verifier;
-   roomPeers=connectRoomPeers(channel,packet=>applyPeerSnapshot(packet).catch(()=>{}),{spectating:s.spectating});
+   roomPeers=connectRoomPeers(channel,packet=>applyPeerSnapshot(packet).catch(()=>{}),{spectating:s.spectating,onOutcome:success=>measurePeer(success?0:1)});
    if(roomRealtime)roomPeers.announce();
   }).catch(()=>{});
  }
