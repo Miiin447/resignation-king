@@ -1,5 +1,5 @@
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=clean-portrait-frame1';
-import {events} from './catalog-events.js?v=nitpick3';
+import {events} from './catalog-events.js?v=leavepending1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';
 import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate} from './sound.js?v=lobby-ready2';
@@ -114,7 +114,8 @@ const raceSpecialEffects={
  4:'일반 카드에 집니다. 이 트릭에서 지면 라운드 정산 보정 −1.',
  8:'패배형 카드예요. 이 트릭에서 지면 보정 −1, 이기면 보정 +1.'
 };
-let raceEventText;
+const raceEventText=new Map();
+const usesPressure=()=>!s||!!s.carryPressure;
 const showingRace=()=>!s||s.exitRace;
 function specialEffect(index,race){return (race&&raceSpecialEffects[index])||specialNotes[index][1]}
 function showCatalogGroup(){
@@ -122,22 +123,23 @@ function showCatalogGroup(){
  const grid=$('collected-cards');
  grid.replaceChildren();
  const isEvent=group==='event',isSpecial=group==='special';
- $('catalog-rule').textContent=isEvent?'라운드마다 이벤트 한 장을 공개해요. 효과는 그 라운드에만 적용돼요.':isSpecial?'특수 카드는 선도 수트와 관계없이 낼 수 있어요. 카드별 사용 조건과 효과는 아래에서 확인하세요.':'보통 선도 수트 중 숫자가 가장 높은 카드가 이겨요. 으뜸패는 다른 수트의 일반 카드를 이겨요. 이벤트에 따라 달라져요.';
+ $('catalog-rule').textContent=isEvent?'라운드마다 이벤트 한 장을 공개해요. 일부 이벤트의 압박은 다음 라운드까지 이어져요.':isSpecial?'특수 카드는 선도 수트와 관계없이 낼 수 있어요. 카드별 사용 조건과 효과는 아래에서 확인하세요.':'보통 선도 수트 중 숫자가 가장 높은 카드가 이겨요. 으뜸패는 다른 수트의 일반 카드를 이겨요. 이벤트에 따라 달라져요.';
  const count=isEvent?events.length:isSpecial?special.length:13;
  for(let i=0;i<count;i++){
   const card=Number(group)*13+i;
   const title=isEvent?events[i][0]:isSpecial?special[i]:playedLabel(card);
-  const effect=isEvent?((showingRace()&&raceEventText?.[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
+  const effect=isEvent?((showingRace()&&raceEventText.get(usesPressure())?.[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
   const item=el('article'),img=el('img');img.alt='';img.loading='lazy';
-  img.src=isEvent?'./events/'+i+'.webp?v=ceoexpressions1':cardArt[isSpecial?52+i:card];
+  img.src=isEvent?'./events/'+i+'.webp?v=leavepending1':cardArt[isSpecial?52+i:card];
   item.append(img,el('h3',title),el('p',effect));grid.append(item);
  }
 }
 $('catalog-group').onchange=showCatalogGroup;
 $('open-collection').onclick=async()=>{
- if(showingRace()&&!raceEventText&&!previewOnly){
-  try{await ready;raceEventText=(await request({type:'race-guide'})).events}
-  catch{error('테스트 카드 효과를 불러오지 못했어요.');return}
+ const pressure=usesPressure();
+ if(showingRace()&&!raceEventText.has(pressure)&&!previewOnly){
+  try{await ready;raceEventText.set(pressure,(await request({type:'race-guide',legacyPressure:!pressure})).events)}
+  catch{error('카드 효과를 불러오지 못했어요.');return}
  }
  showCatalogGroup();
  $('collection').showModal();
@@ -182,13 +184,15 @@ async function request(a){
  const data=await r.json();if(!r.ok)throw Error(data.error);return data;
 }
 const modeName=mode=>mode==='short'?'단축':'정식';
-function updateGuideGoal(race){
+function updateGuideGoal(race,pressure){
  $('guide-race-scoring').hidden=!race;
+ $('guide-pressure').hidden=!pressure;
+ $('guide-race-penalty').hidden=!!pressure;
  document.querySelectorAll('[data-survival-guide]').forEach(section=>{section.hidden=!!race});
  $('guide-score-intro').textContent=race?'3~6명이 플레이해요. 퇴사 게이지는 라운드 정산에서 바뀌어요.':'3~6명이 플레이해요. 스트레스는 라운드 정산에서 적용돼요.';
 }
 function updateRoomGuide(state){
- updateGuideGoal(state.exitRace);
+ updateGuideGoal(state.exitRace,state.carryPressure);
  const rounds=state.maxRounds??(state.mode==='short'?5:10);
  const stress=state.stressLimit??(state.round>0?10:state.mode==='short'?3:5);
  $('guide-mode-options').hidden=true;
@@ -449,13 +453,14 @@ function eventPanel(id, title, rule, round){
  const img=el('img');img.alt='';img.decoding='async';img.hidden=true;
  loadEventArt(id,img);
  const text=el('div',undefined,'comic-caption');
- const label=(id<16||id>=25?'대표':'부대표')+' 이벤트';
+ const label=(id===20?'팀장':id<16||id>=25?'대표':'부대표')+' 이벤트';
  text.append(el('small',round?round+'라운드 · '+label:label),
   el(round?'h2':'strong',title));
  const flavor=id===2?'대표가 쿠팡 간식 구매를 흔쾌히 승인합니다.':
   id===5?'대표가 신세계 상품권 10만 원을 건넵니다.':
   id===24?'“저는 들어갔을 때부터 그랬는데요.”':id===25?'설명을 끝내기도 전에 대표가 ‘대충’이라는 한마디를 문제 삼아요.':
-  id===26?'대표가 정산표에서 가장 큰 비딩 벌점을 지적해요.':'';
+  id===20?'팀장은 휴대폰만 보고, 연차 신청서는 책상에 쌓여요.':
+  id===26?'대표가 정산표에서 가장 큰 비딩 오차를 지적해요.':'';
  if(flavor)text.append(el('p',flavor,'event-flavor'));
  text.append(el('p',rule));
  card.append(img,text);return card;
@@ -595,6 +600,7 @@ function bidOutcomes(state){
    panel.append(item);
   }
   panel.append(el('p','적중 시 카드·이벤트 보정을 합산해 최대 ±1을 적용해요. 라운드당 최대 +2예요.','bid-event-note'));
+  if(state.players[state.me]?.pendingPressure)panel.append(el('p','지난 라운드 압박이 남아 있어요. 이번 비딩을 맞히면 보정 +1을 합산해요.','bid-event-note'));
   return panel;
  }
  const event=state.event.id;
@@ -626,13 +632,15 @@ function scoreCard(state,player,name){
  const signed=n=>n>0?'+'+n:String(n);
  card.append(el('p','예측 '+player.bid+'번 · 실제 '+player.points+'번 → '+(error?'오차 +'+error:'적중')));
  if(state.exitRace){
-  const {base,modifier,change}=player.raceScore;
+  const {base,modifier,change,carried}=player.raceScore;
   const detail=['비딩 '+signed(base)];
   if(modifier)detail.push('카드·이벤트 보정 '+signed(modifier));
   if(error&&player.delta)detail.push('비딩 실패로 트릭 보정 미적용');
   if(!error&&base===2&&!modifier&&player.delta>0)detail.push('라운드 상한 +2 적용');
+  if(carried)detail.push(error?'지난 압박 소멸':'지난 압박 +1 포함');
   detail.push('이번 라운드 '+signed(change)+'칸');
   card.append(el('p',detail.join(' · ')),el('p','퇴사 게이지 '+player.stress+' / '+state.stressLimit));
+  if(player.pendingPressure&&state.phase==='score')card.append(el('p','〈'+state.event.title+'〉 압박 +1 · 다음 라운드 적중 시 보정'));
   return card;
  }
  const effects=[];
