@@ -2,7 +2,7 @@ import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.j
 import {events} from './catalog-events.js?v=growing-hands1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';
-import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate} from './sound.js?v=office-feedback2';
+import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate} from './sound.js?v=office-feedback3';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -760,7 +760,6 @@ function render(motion={}){
  const arena=s.phase==='play'?el('div',undefined,'play-arena'):null;
  const tableArea=arena?el('div',undefined,'table-area'):box;
  const handArea=arena&&s.hand.length&&!me.out?el('div',undefined,'hand-area'):box;
- if(arena&&(s.trickCount??5)<=5&&handArea!==box)arena.classList.add('side-by-side');
  if(s.phase==='play'){
   const turnHeading=el('h2','트릭 '+s.trick+' / '+(s.trickCount??5),motion.nextTrick?'motion-next-trick':'');
   const mast=el('div',undefined,'trick-mast');

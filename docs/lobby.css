@@ -483,7 +483,6 @@ header > strong { flex:none; }
  main:has(#game[data-phase=play]) { width:calc(100% - 32px); }
  #game[data-phase=play] .round-content { width:100%; }
  #game .play-arena { margin-block:12px; display:grid; min-width:0; gap:14px; }
- #game .play-arena.side-by-side { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); }
  #game .table-area, #game .hand-area { min-width:0; padding:10px; border:1px solid var(--line); border-radius:10px; }
  #game .table-area { background:#f3f5ef; }
  #game .hand-area {
@@ -495,12 +494,18 @@ header > strong { flex:none; }
  #game .table-heading { display:block; }
  #game .play-arena h3 { margin-top:0; }
  #game .play-arena .cards { justify-content:center; gap:10px; }
- #game .play-arena .trick-table { --card-width:min(152px,14.5vh,calc((100cqw - 50px) / 6)); }
+ #game .play-arena .trick-table { --card-width:min(174px,16.5vh,calc((100cqw - 50px) / 6)); }
  #game .play-arena .hand-cards {
-  --card-width:min(160px,15.5vh,calc((100cqw - (var(--hand-count) - 1) * 10px) / var(--hand-count)));
-  flex-wrap:nowrap;
+  --slots:max(5,var(--hand-count));
+  --card-width:min(182px,17vh,calc((100cqw - (var(--slots) - 1) * 7px) / var(--slots)));
+  flex-wrap:nowrap; gap:7px;
  }
- #game .play-arena:not(.side-by-side) .hand-cards { --card-width:min(160px,15.5vh,calc((100cqw - (max(5,var(--hand-count)) - 1) * 10px) / max(5,var(--hand-count)))); }
  #game .play-arena .last-trick { padding:0; background:transparent; }
  #game .play-arena .table-area:has(.last-trick) > .table-heading { display:none; }
+}
+
+@media(min-width:1800px) and (min-height:790px) {
+ #room-layout:has(#game[data-phase=play]) { grid-template-columns:minmax(0,1fr) minmax(238px,295px); }
+ #game[data-phase=play] { grid-template-columns:294px minmax(0,1fr); }
+ #game[data-phase=play] .hand-jump { right:331px; }
 }

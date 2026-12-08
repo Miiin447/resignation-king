@@ -41,8 +41,9 @@ async function prepareAudio(){
    mix.ratio.value=8;
    mix.attack.value=.002;
    mix.release.value=.095;
-   const headroom=context.createGain();
-   headroom.gain.value=.5;
+   const makeupGain=context.createGain();
+   // The limiter curve below expects half-scale input.
+   makeupGain.gain.value=1.5*.5;
    const limiter=context.createWaveShaper();
    limiter.curve=Float32Array.from({length:2049},(_,i)=>{
     const sample=(i/1024-1)*2;
@@ -50,7 +51,7 @@ async function prepareAudio(){
     const knee=.78, margin=.18;
     return Math.sign(sample)*(magnitude<=knee?magnitude:knee+margin*Math.tanh((magnitude-knee)/margin));
    });
-   mix.connect(headroom).connect(limiter).connect(context.destination);
+   mix.connect(makeupGain).connect(limiter).connect(context.destination);
    master=context.createGain();
    master.gain.value=enabled?outputGain():0;
    master.connect(mix);
