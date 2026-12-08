@@ -314,7 +314,7 @@ function accept(next,sentChat=false){
  soundForUpdate(s,next);
  s=next;synchronizedAt=performance.now();
  entrance.hidden=true;localStorage.setItem(key+'-room',s.code);
- $('guide-stress-limit').textContent=next.stressLimit??10;
+ $('guide-stress-limit').textContent='스트레스 '+(next.stressLimit??10);
  renderChat(chat??[],version,sentChat);
  if(!previous||JSON.stringify(screen)!==JSON.stringify(previous)){
   const newRound=next.round>0 && (!previous||next.round!==previous.round);
@@ -522,7 +522,7 @@ function withCardNote(card,node){
  info.onclick=()=>{if(openNote?.wrap===wrap&&openNote.pinned)closeNote();else show(true)};
  wrap.append(node,info,tip);return wrap;
 }
-let noteId=0, trickLogOpen=false;
+let noteId=0;
 let handObserver, bidDraft, settlementKey;
 function bidOutcomes(state){
  const event=state.event.id;
@@ -586,7 +586,10 @@ function renderSettlement(state,title,players){
   $('settlement-title').textContent=title;
   const body=$('settlement-body');
   body.replaceChildren();
-  if(mine)body.append(scoreCard(state,mine,mine.name));
+  if(mine){
+   body.append(scoreCard(state,mine,mine.name));
+   if(mine.out&&state.phase==='score')body.append(el('p','퇴사 판정을 받았어요. 지금 자리에서 경기를 계속 관전할 수 있어요.','rule-hint'));
+  }
   const others=players.filter(player=>player!==mine);
   if(others.length){
    const breakdown=el('details');
@@ -667,7 +670,7 @@ function roomAvatars(code){
 function playerAvatar(player,portrait,newDeparture,stressLimit){
  const avatar=el('div',undefined,'player-avatar');
  const stress=player.stress;
- const [tired,high,critical]=stressLimit===5?[2,3,4]:[3,6,9];
+ const [tired,high,critical]=stressLimit===3?[1,2,3]:stressLimit===5?[2,3,4]:[3,6,9];
  avatar.dataset.stress=stress>=critical?'critical':stress>=high?'high':stress>=tired?'tired':'calm';
  if(validAvatar(player.avatar))avatar.append(customPortrait(player.avatar));
  else{
@@ -704,6 +707,9 @@ function render(motion={}){
  game.replaceChildren();const panel=(cls='')=>{const box=el('section',undefined,'panel '+cls);game.append(box);return box};
  const name=i=>s.players[i].name+' · '+(i+1)+'번';
  const owner=s.players.find(p=>!p.left)??s.players[0];
+ const me=s.players[s.me]??{out:true};
+ const retiredWatching=s.me!==null&&me.out&&!['lobby','end'].includes(s.phase);
+ const roomState=s.spectating?'관전':retiredWatching?'퇴사 · 관전 중':s.phase==='lobby'?'대기실':'경기';
  const bar=panel('bar');bar.append(el('h2',owner.name+'의 회의실'),btn('초대 링크 복사',async()=>{
   const link=new URL(location.href);
   link.search='';
@@ -717,7 +723,7 @@ function render(motion={}){
   copyNoticeTimer=setTimeout(()=>{notice.textContent=''},2400);
  },false,'none'));
  const roomTitle=el('div',undefined,'room-title');
- roomTitle.append(bar.firstChild,el('p',(s.spectating?'관전':s.phase==='lobby'?'대기실':'경기')+' · '+modeName(s.mode)+' · '+(s.round?s.round+'/':'최대 ')+(s.maxRounds??10)+'라운드','meta'));
+ roomTitle.append(bar.firstChild,el('p',roomState+' · '+modeName(s.mode)+' · '+(s.round?s.round+'/':'최대 ')+(s.maxRounds??10)+'라운드','meta'));
  bar.prepend(roomTitle);
  const controls=el('div',undefined,'room-controls');
  controls.append(bar.lastChild,btn('방 나가기',leaveRoom,false,'none'));bar.append(controls);
@@ -734,7 +740,11 @@ function render(motion={}){
  const stressLimit=s.stressLimit??10;
  for(const p of s.players){const item=el('div',undefined,'person'+(p.seat===s.me?' mine':'')), profile=el('div',undefined,'person-copy');
  item.append(playerAvatar(p,portraits[p.seat],motion.departures?.has(p.seat),stressLimit),profile);
- profile.append(el('strong',name(p.seat)+(p.seat===s.me?' (나)':'')),el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+p.stress+' / '+stressLimit,'person-status'));
+ const playerName=el('strong',name(p.seat)+(p.seat===s.me?' (나)':''));
+ const playerStatus=el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+p.stress+' / '+stressLimit,'person-status');
+ playerName.title=playerName.textContent;
+ playerStatus.title=playerStatus.textContent;
+ profile.append(playerName,playerStatus);
  if(s.phase==='choose'||s.phase==='bid')profile.append(el('small',p.out?'':p.submitted?'제출 완료':'선택 중'));
  else if(Number.isInteger(p.bid)){
   profile.append(el('small',p.bid===0 && s.zeroBidRisk?'0번 도전':'비딩 '+p.bid,'bid-badge'),el('small','획득 '+p.points,'bid-tally'));
@@ -745,18 +755,18 @@ function render(motion={}){
   audience.append(el('h3','관전자 · '+s.spectators.length+'명'));
   for(const nickname of s.spectators){
    const profile=el('div',undefined,'spectator-profile');
+   profile.title=nickname;
    profile.append(el('span',undefined,'spectator-silhouette'),el('strong','입사 예정자'),el('span',nickname));
    audience.append(profile);
   }
   board.append(audience);
  }
- const me=s.players[s.me]??{out:true};
  const actionPanel=panel('round-action'+(motion.phaseChanged?' motion-phase':''));
  const box=el('div',undefined,'round-content'),heading=t=>box.append(el('h2',t));
  actionPanel.append(box);
  if(s.phase==='lobby'){heading('출근 대기 · '+s.players.length+'/6');box.append(el('p','한 사람씩 카드를 한 장 내요. 예를 들어 회의가 먼저 나오면 회의 카드를 따라 내고, 보통 가장 높은 회의 카드가 이겨요.','rule-hint'));box.append(s.me===0?btn('게임 시작',()=>action('start','round-hand-v1'),s.players.length<3,'none'):el('p','방장이 시작하면 손패를 받습니다.'));if(s.players.length<3)box.append(el('p','최소 3명이 모이면 시작할 수 있습니다.'));return}
  if(s.revealed?.length)box.append(el('p','공개한 카드 · '+s.revealed.map(t=>name(t.seat)+' '+playedLabel(t.card)).join(' / ')));
- if(s.phase==='choose')heading(s.event.id===11?'오른쪽에 건넬 한 장':'공개할 한 장');
+ if(s.phase==='choose')heading(retiredWatching?'다른 참가자가 카드를 고르는 중':s.event.id===11?'오른쪽에 건넬 한 장':'공개할 한 장');
  const arena=s.phase==='play'?el('div',undefined,'play-arena'):null;
  const tableArea=arena?el('div',undefined,'table-area'):box;
  const handArea=arena&&s.hand.length&&!me.out?el('div',undefined,'hand-area'):box;
@@ -889,7 +899,7 @@ function render(motion={}){
  if(hint && s.phase!=='bid')box.append(el('p',hint,'rule-hint'));
  if(s.phase==='bid'){
   board.before(actionPanel);
-  heading('이번에 몇 번 이길까요?');
+  heading(retiredWatching?'다른 참가자가 비딩하는 중':'이번에 몇 번 이길까요?');
   box.append(el('p',hint,'rule-hint'));
   if(!me.out){
    if(me.submitted)box.append(el('p','내 예측 '+s.myBid+' · 다른 직원의 제출을 기다립니다.',motion.bidSubmitted?'bid-wait motion-bid-saved':'bid-wait'));
@@ -916,12 +926,19 @@ function render(motion={}){
   const reason=s.hand.length===1?'마지막 한 장이라 복사 효과 없이 낼 수 있어요.':s.table.length?'바로 앞이 특수 카드라 지금은 복사할 수 없어요.':'첫 카드로는 복사할 대상이 없어요.';
   box.append(el('p','최종_진짜최종 · '+reason,'rule-hint'));
  }
+ const historyDialog=$('trick-history');
  if(results.length){
-  const log=el('details',undefined,'trick-log');log.open=trickLogOpen;log.ontoggle=()=>{trickLogOpen=log.open};log.append(el('summary','트릭 기록 · '+results.length+'개'));game.append(log);
-  s.history.forEach((h,i)=>{
-   const entry=el('p',results[i]);entry.append(el('small',h.table.map(t=>name(t.seat)+' '+playedLabel(t.card)+(t.copiedCard===undefined?'':' ('+label(t.copiedCard)+' 복사)')).join(' / '),'trick-cards'));log.append(entry);
-  });
- }
+  const renderHistory=()=>{
+   const log=$('trick-history-body');
+   log.replaceChildren(...s.history.map((h,i)=>{
+    const entry=el('p',results[i]);
+    entry.append(el('small',h.table.map(t=>name(t.seat)+' '+playedLabel(t.card)+(t.copiedCard===undefined?'':' ('+label(t.copiedCard)+' 복사)')).join(' / '),'trick-cards'));
+    return entry;
+   }));
+  };
+  if(historyDialog.open)renderHistory();
+  controls.prepend(btn('트릭 기록',()=>{renderHistory();historyDialog.showModal()},false,'open'));
+ }else if(historyDialog.open)historyDialog.close();
 }
 let listing=false, directoryState=null;
 async function listRooms(){
