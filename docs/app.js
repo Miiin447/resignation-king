@@ -186,10 +186,15 @@ function setAlias(value){
  else sessionStorage.removeItem(aliasKey);
  publishPresence();
 }
-nickInput.addEventListener('change',()=>setAlias(gameAlias(nickInput.value)));
-nickInput.addEventListener('keydown',event=>{
- if(event.key==='Enter'&&!event.isComposing)setAlias(gameAlias(nickInput.value));
-});
+let aliasInputTimer;
+function scheduleAliasUpdate(event){
+ clearTimeout(aliasInputTimer);
+ if(event.isComposing)return;
+ aliasInputTimer=setTimeout(()=>setAlias(gameAlias(nickInput.value)),350);
+}
+nickInput.addEventListener('compositionstart',()=>clearTimeout(aliasInputTimer));
+nickInput.addEventListener('compositionend',scheduleAliasUpdate);
+nickInput.addEventListener('input',scheduleAliasUpdate);
 window.addEventListener('storage',event=>{
  if(event.key!==roomKey)return;
  roomInAnotherTab=!!event.newValue;
