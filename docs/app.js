@@ -1,8 +1,8 @@
-import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=roundframes1';
+import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=alignedframes1';
 import {events} from './catalog-events.js?v=restroom25';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';
-import {unlockSound,soundEnabled,setSound,playSound,leaveCueMs,roomPlayerCount,soundForUpdate} from './sound.js?v=longercues1';
+import {unlockSound,soundEnabled,setSound,playSound,leaveCueMs,roomPlayerCount,soundForUpdate} from './sound.js?v=quietoff1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle');
