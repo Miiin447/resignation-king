@@ -121,7 +121,7 @@ function showCatalogGroup(){
   const title=isEvent?events[i][0]:isSpecial?special[i]:playedLabel(card);
   const effect=isEvent?events[i][1]:isSpecial?specialNotes[i][1]:symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
   const item=el('article'),img=el('img');img.alt='';img.loading='lazy';
-  img.src=isEvent?'./events/'+i+'.webp?v=ceoevents2':cardArt[isSpecial?52+i:card];
+  img.src=isEvent?'./events/'+i+'.webp?v=ceoexpressions1':cardArt[isSpecial?52+i:card];
   item.append(img,el('h3',title),el('p',effect));grid.append(item);
  }
 }
