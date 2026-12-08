@@ -16,9 +16,9 @@ const art=new Map();
 const appearances=new Map();
 const hairTint=[[0,0,0],[16,6,2],[35,10,0],[19,18,17]];
 const size=192;
-// Keep adjacent tiles out of the portrait while retaining its aspect ratio.
-const frame={left:12,size:168};
-const frameScale=size/frame.size;
+// The inset crop centers the eyes without sampling adjacent portrait tiles.
+const frameSize=144;
+const frameScale=size/frameSize;
 function getArt(key){
  if(!art.has(key)){
   const image=new Image();
@@ -65,14 +65,18 @@ function drawPortrait(settings){
   const drawing=Promise.all([image,frames]).then(([portrait,glasses])=>{
    const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
    const ctx=canvas.getContext('2d',{willReadFrequently:true});
-   const top=settings.hair===3?3:frame.left;
-   ctx.drawImage(portrait,frame.left,top,frame.size,frame.size,0,0,size,size);
+   const landmarks=avatarEyes[portraitKey];
+   const [leftEye,rightEye]=landmarks;
+   const left=(leftEye[0]+rightEye[0]-frameSize)/2;
+   const eyeHeight=settings.hair===3?82:65;
+   const top=(leftEye[1]+rightEye[1])/2-eyeHeight;
+   ctx.drawImage(portrait,left,top,frameSize,frameSize,0,0,size,size);
    tintHair(ctx,settings.hairColor);
    if(glasses){
     ctx.save();
     ctx.scale(frameScale,frameScale);
-    ctx.translate(-frame.left,-top);
-    drawGlasses(ctx,glasses,avatarEyes[portraitKey]);
+    ctx.translate(-left,-top);
+    drawGlasses(ctx,glasses,landmarks);
     ctx.restore();
    }
    return canvas;

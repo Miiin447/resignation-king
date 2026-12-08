@@ -1,10 +1,11 @@
 const preference='resignation-king-effects';
 let enabled=localStorage.getItem(preference)!=='off';
-let context, master, paper;
+let context, master, makeupGain, paper;
 let soundChange=0;
 const volumePreference='resignation-king-volume';
 const masterVolume=1.85, defaultVolume=80;
 const outputGain=()=>masterVolume*volume/defaultVolume+Math.max(0,volume-defaultVolume)*.0375;
+const peakVolumeBoost=()=>1+Math.max(0,volume-defaultVolume)/(100-defaultVolume);
 let volume=savedVolume();
 function savedVolume(){
  const stored=localStorage.getItem(volumePreference);
@@ -23,6 +24,8 @@ function updateGain(){
  master.gain.cancelScheduledValues(now);
  if(!enabled)master.gain.setValueAtTime(0,now);
  else master.gain.setTargetAtTime(outputGain(),now,.008);
+ makeupGain.gain.cancelScheduledValues(now);
+ makeupGain.gain.setTargetAtTime(.75*peakVolumeBoost(),now,.008);
 }
 export async function previewSound(){
  if(enabled&&volume>0&&await prepareAudio()&&enabled)playSound('turn');
@@ -41,9 +44,9 @@ async function prepareAudio(){
    mix.ratio.value=8;
    mix.attack.value=.002;
    mix.release.value=.095;
-   const makeupGain=context.createGain();
+   makeupGain=context.createGain();
    // The limiter curve below expects half-scale input.
-   makeupGain.gain.value=1.5*.5;
+   makeupGain.gain.value=.75*peakVolumeBoost();
    const limiter=context.createWaveShaper();
    limiter.curve=Float32Array.from({length:2049},(_,i)=>{
     const sample=(i/1024-1)*2;

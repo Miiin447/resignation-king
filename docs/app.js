@@ -1,8 +1,8 @@
-import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=clean-portrait-frame1';
-import {events} from './catalog-events.js?v=leavepending1';
+import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=eye-center1';
+import {events} from './catalog-events.js?v=stapler1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';
-import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate} from './sound.js?v=lobby-ready2';
+import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate} from './sound.js?v=peak-volume2';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -110,9 +110,9 @@ $('avatar-fields').onchange=updateAvatarPreview;
 $('avatar-save').onclick=()=>{saveAvatar(avatarDraft());$('avatar-editor').close()};
 $('avatar-random').onclick=()=>{saveAvatar(null);$('avatar-editor').close()};
 const raceSpecialEffects={
- 3:'일반 카드에 집니다. 내면 라운드 정산 보정 −1.',
- 4:'일반 카드에 집니다. 이 트릭에서 지면 라운드 정산 보정 −1.',
- 8:'패배형 카드예요. 이 트릭에서 지면 보정 −1, 이기면 보정 +1.'
+ 3:'일반 카드에 집니다. 내면 스트레스 1 해소.',
+ 4:'일반 카드에 집니다. 이 트릭에서 지면 스트레스 1 해소.',
+ 8:'패배형 카드예요. 이 트릭에서 지면 스트레스 1 해소, 이기면 스트레스 +1.'
 };
 const raceEventText=new Map();
 const usesPressure=()=>!s||!!s.carryPressure;
@@ -123,14 +123,17 @@ function showCatalogGroup(){
  const grid=$('collected-cards');
  grid.replaceChildren();
  const isEvent=group==='event',isSpecial=group==='special';
- $('catalog-rule').textContent=isEvent?'라운드마다 이벤트 한 장을 공개해요. 일부 이벤트의 압박은 다음 라운드까지 이어져요.':isSpecial?'특수 카드는 선도 수트와 관계없이 낼 수 있어요. 카드별 사용 조건과 효과는 아래에서 확인하세요.':'보통 선도 수트 중 숫자가 가장 높은 카드가 이겨요. 으뜸패는 다른 수트의 일반 카드를 이겨요. 이벤트에 따라 달라져요.';
+ const stressNote=showingRace()?' 스트레스 효과는 비딩 적중 시 퇴사 게이지에 반영돼요.':'';
+ $('catalog-rule').textContent=isEvent?'라운드마다 이벤트 한 장을 공개해요.'+stressNote:
+  isSpecial?'특수 카드는 선도 수트와 관계없이 낼 수 있어요.'+stressNote:
+  '보통 선도 수트 중 숫자가 가장 높은 카드가 이겨요. 으뜸패는 다른 수트의 일반 카드를 이겨요. 이벤트에 따라 달라져요.';
  const count=isEvent?events.length:isSpecial?special.length:13;
  for(let i=0;i<count;i++){
   const card=Number(group)*13+i;
   const title=isEvent?events[i][0]:isSpecial?special[i]:playedLabel(card);
   const effect=isEvent?((showingRace()&&raceEventText.get(usesPressure())?.[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
   const item=el('article'),img=el('img');img.alt='';img.loading='lazy';
-  img.src=isEvent?'./events/'+i+'.webp?v=leaveface3':cardArt[isSpecial?52+i:card];
+  img.src=isEvent?'./events/'+i+'.webp?v=leave-laptop1':cardArt[isSpecial?52+i:card];
   item.append(img,el('h3',title),el('p',effect));grid.append(item);
  }
 }
@@ -453,14 +456,15 @@ function eventPanel(id, title, rule, round){
  const img=el('img');img.alt='';img.decoding='async';img.hidden=true;
  loadEventArt(id,img);
  const text=el('div',undefined,'comic-caption');
- const label=(id===20?'팀장':id<16||id>=25?'대표':'부대표')+' 이벤트';
+ const label=(id===20?'팀장':id<16||id===25||id===26?'대표':'부대표')+' 이벤트';
  text.append(el('small',round?round+'라운드 · '+label:label),
   el(round?'h2':'strong',title));
  const flavor=id===2?'대표가 쿠팡 간식 구매를 흔쾌히 승인합니다.':
   id===5?'대표가 신세계 상품권 10만 원을 건넵니다.':
   id===24?'“저는 들어갔을 때부터 그랬는데요.”':id===25?'설명을 끝내기도 전에 대표가 ‘대충’이라는 한마디를 문제 삼아요.':
-  id===20?'팀장은 휴대폰만 보고, 연차 신청서는 책상에 쌓여요.':
-  id===26?'대표가 정산표에서 가장 큰 비딩 오차를 지적해요.':'';
+  id===20?'팀장은 노트북 화면만 보고, 연차 신청서는 책상에 쌓여요.':
+  id===26?'대표가 정산표에서 가장 큰 비딩 오차를 지적해요.':
+  id===27?'서류를 묶으려는데 공용 스테이플러가 또 부대표 자리로 갔어요.':'';
  if(flavor)text.append(el('p',flavor,'event-flavor'));
  text.append(el('p',rule));
  card.append(img,text);return card;
@@ -477,14 +481,16 @@ function playedEffect(entry,table){
  }
  return '';
 }
+function stressEffect(amount){return amount>0?'스트레스 +'+amount:'스트레스 '+Math.abs(amount)+' 해소'}
 function appendTrickStress(container,state,trick){
  if(!trick.stressEffects?.length)return;
  const list=el('ul',undefined,'trick-stress');
- list.setAttribute('aria-label',state.exitRace?'비딩 적중 시 정산에 반영되는 보정':'이번 트릭에서 정산에 반영되는 스트레스');
+ list.setAttribute('aria-label',state.exitRace?'비딩 적중 시 퇴사 게이지에 반영되는 스트레스':'이번 트릭에서 정산에 반영되는 스트레스');
  for(const {seat,amount,card} of trick.stressEffects){
   const source=card===undefined?state.event.title:face(card);
   const item=el('li',state.players[seat].name+' · '+source+' 효과로 ');
-  item.append(el('strong',(state.exitRace?'적중 시 보정 ':'스트레스 ')+(amount>0?'+'+amount:'−'+Math.abs(amount))));
+  item.append(el('strong',stressEffect(amount)));
+  if(state.exitRace)item.append(' · 비딩 적중 시 반영');
   list.append(item);
  }
  container.append(list);
@@ -550,7 +556,7 @@ function roundHint(state){
   case 'choose':return state.event.id===11?'고른 카드를 오른쪽 참가자에게 동시에 건네요. 왼쪽에서 받은 카드를 포함한 손패로 비딩해요.':'고른 카드를 동시에 공개해요. 공개한 카드도 손패에 남아 이번 라운드에 쓸 수 있어요.';
   case 'bid':return '이번 손패는 '+(state.trickCount??5)+'장이에요. 모두 비딩을 제출하면 예측을 동시에 공개해요.'+(state.event.id===9?' 이번 라운드는 회의로 이기면 2번으로 계산해요.':'');
   case 'play':return trickHint(state);
-  case 'score':return state.exitRace?'이번 비딩 결과와 카드·이벤트 보정을 정산했어요.':'비딩 오차와 카드·이벤트 효과를 합산했어요. 이 방에서는 스트레스 '+(state.stressLimit??10)+' 이상이면 퇴사예요.';
+  case 'score':return state.exitRace?'이번 비딩 결과와 카드·이벤트의 스트레스 효과를 정산했어요.':'비딩 오차와 카드·이벤트 효과를 합산했어요. 이 방에서는 스트레스 '+(state.stressLimit??10)+' 이상이면 퇴사예요.';
   default:return '';
  }
 }
@@ -573,7 +579,7 @@ function withCardNote(card,node){
  const tip=el('span',undefined,'card-note');tip.hidden=true;
  const activeEffect=event===15&&index===2?'오늘은 호출 방어가 무효예요. 호출과 일반 카드에 모두 집니다.':
   event===15&&index===1?'오늘은 모든 일반 카드와 업무 지시 캡처를 이깁니다.':effect;
- tip.append(el('strong',face(card)),el('em','“'+flavor+'”'),el('span',activeEffect+(event===20&&index===0?(s.exitRace?' 오늘은 연차로 지면 보정 +1도 적용돼요.':' 오늘은 연차로 지면 스트레스도 1 늘어요.'):'')),el('small',card===61?'바로 앞에 일반 카드가 있어야 내고 복사할 수 있어요. 손패가 이 카드 한 장뿐이면 복사 효과 없이 낼 수 있어요.':'선도 수트와 관계없이 낼 수 있어요.'));
+ tip.append(el('strong',face(card)),el('em','“'+flavor+'”'),el('span',activeEffect+(event===20&&index===0?(s.exitRace?' 오늘은 연차로 지면 스트레스 +1.':' 오늘은 연차로 지면 스트레스도 1 늘어요.'):'')),el('small',card===61?'바로 앞에 일반 카드가 있어야 내고 복사할 수 있어요. 손패가 이 카드 한 장뿐이면 복사 효과 없이 낼 수 있어요.':'선도 수트와 관계없이 낼 수 있어요.'));
  tip.id='card-note-'+(++noteId);info.setAttribute('aria-controls',tip.id);info.setAttribute('aria-describedby',tip.id);node.setAttribute('aria-describedby',tip.id);
  function show(pin=false){
   if(openNote?.wrap!==wrap){closeNote();openNote={wrap,tip,info,pinned:false}}
@@ -599,8 +605,8 @@ function bidOutcomes(state){
    item.append(el('strong',title),el('p',good+' · '+bad));
    panel.append(item);
   }
-  panel.append(el('p','적중 시 카드·이벤트 보정을 합산해 최대 ±1을 적용해요. 라운드당 최대 +2예요.','bid-event-note'));
-  if(state.players[state.me]?.pendingPressure)panel.append(el('p','지난 라운드 압박이 남아 있어요. 이번 비딩을 맞히면 보정 +1을 합산해요.','bid-event-note'));
+  panel.append(el('p','비딩을 맞히면 카드·이벤트의 스트레스 효과가 게이지에 최대 1칸 반영돼요. 라운드당 최대 +2칸이에요.','bid-event-note'));
+  if(state.players[state.me]?.pendingPressure)panel.append(el('p','지난 라운드에서 예약된 스트레스 +1은 이번 비딩을 맞히면 반영돼요.','bid-event-note'));
   return panel;
  }
  const event=state.event.id;
@@ -634,13 +640,13 @@ function scoreCard(state,player,name){
  if(state.exitRace){
   const {base,modifier,change,carried}=player.raceScore;
   const detail=['비딩 '+signed(base)];
-  if(modifier)detail.push('카드·이벤트 보정 '+signed(modifier));
-  if(error&&player.delta)detail.push('비딩 실패로 트릭 보정 미적용');
+  if(modifier)detail.push(stressEffect(modifier)+' 반영');
+  if(error&&player.delta)detail.push('비딩 실패로 트릭의 스트레스 효과 제외');
   if(!error&&base===2&&!modifier&&player.delta>0)detail.push('라운드 상한 +2 적용');
-  if(carried)detail.push(error?'지난 압박 소멸':'지난 압박 +1 포함');
+  if(carried)detail.push(error?'예약된 스트레스 소멸':'예약된 스트레스 +1 포함');
   detail.push('이번 라운드 '+signed(change)+'칸');
   card.append(el('p',detail.join(' · ')),el('p','퇴사 게이지 '+player.stress+' / '+state.stressLimit));
-  if(player.pendingPressure&&state.phase==='score')card.append(el('p','〈'+state.event.title+'〉 압박 +1 · 다음 라운드 적중 시 보정'));
+  if(player.pendingPressure&&state.phase==='score')card.append(el('p','〈'+state.event.title+'〉 스트레스 +1 예약 · 다음 라운드 비딩 적중 시 반영'));
   return card;
  }
  const effects=[];
@@ -667,6 +673,13 @@ function scoreCard(state,player,name){
  card.append(el('p',effects.join(' → ')));
  return card;
 }
+function winnerReason(state,player){
+ if(state.forfeitEnd)return player.name+' · 경기 가능한 마지막 참가자로 부전승';
+ if(!state.exitRace)return player.name+' · '+(state.players.filter(p=>!p.left&&!p.out).length===1?'마지막까지 생존':'정산 기준 최저 스트레스 '+player.stress);
+ if(!player.out)return player.name+' · '+state.round+'라운드 종료, 가장 높은 퇴사 게이지 '+player.stress+'칸';
+ const bid=player.bid===0?'0 비딩':'비딩';
+ return player.name+' · '+bid+' 적중으로 '+player.raceScore.change+'칸 획득 → 퇴사 목표 '+state.stressLimit+'칸 도달';
+}
 function renderRanking(state){
  const ranking=$('settlement-ranking');
  const winners=new Set(state.phase==='end'?state.winners:[]);
@@ -691,6 +704,7 @@ function renderRanking(state){
  }
  for(const player of retired)appendRow(player,'퇴사');
  ranking.replaceChildren(el('h3',state.phase==='end'?'최종 순위':'현재 순위'),
+  ...first.map(player=>el('p',winnerReason(state,player),'ranking-reason')),
   list.childElementCount?list:el('p','순위를 표시할 참가자가 없어요.'));
 }
 function renderSettlement(state,title,players){
@@ -934,7 +948,10 @@ function render(motion={}){
   }
   if(s.forfeitEnd)box.append(el('p','남은 재직자가 한 명 이하라 경기가 종료됐습니다.'));
  }
- const results=(s.history||[]).map((h,i)=>(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1));
+ const results=(s.history||[]).map((h,i)=>{
+  const reason=(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1);
+  return h.nextLead===undefined?reason:reason+' 스테이플러 수집가 효과로 '+s.players[h.nextLead].name+'님이 다음 트릭을 시작해요.';
+ });
  if(results.length && (s.phase==='play' || (!s.forfeitEnd && ['score','end'].includes(s.phase)))){
   const last=s.history.at(-1);
   if(revealing){
