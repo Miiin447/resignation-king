@@ -226,6 +226,123 @@ function startHeartbeat(){
  const headers={'Content-Type':'application/json',...(client?{apikey:publishableKey,'x-office-session':token}:{Authorization:'Bearer '+token})};
  heartbeat.postMessage({code:s.code,endpoint,headers});
 }
+function lobbyPages(list,{newestLast=false}={}){
+ const nav=el('nav',undefined,'lobby-pager lobby-pager-empty');
+ nav.setAttribute('aria-label',(list.getAttribute('aria-label')??'방 목록')+' 페이지');
+ const previous=btn('이전',()=>{page--;show()},true),next=btn('다음',()=>{page++;show()},true);
+ const counter=el('span');counter.setAttribute('aria-live','polite');
+ nav.append(previous,counter,next);
+ list.after(nav);
+ let rows=[...list.children], pages=[], page=0, scheduled=0, enabled=true;
+ function show(){
+  const visible=pages[page]??[];
+  list.replaceChildren(...(newestLast?[...visible].reverse():visible));
+  nav.classList.toggle('lobby-pager-empty',pages.length<=1);
+  previous.disabled=page===0;
+  next.disabled=page>=pages.length-1;
+  counter.textContent=(page+1)+' / '+Math.max(1,pages.length);
+ }
+ function reflow(){
+  scheduled=0;
+  if(!enabled||!list.clientHeight||!list.clientWidth)return;
+  const anchor=page>0?pages[page]?.[0]?.dataset.entry:undefined;
+  const css=getComputedStyle(list), gap=parseFloat(css.rowGap)||0;
+  const available=list.clientHeight-parseFloat(css.paddingTop)-parseFloat(css.paddingBottom);
+  list.replaceChildren(...rows);
+  const measured=rows.map(row=>row.getBoundingClientRect().height);
+  pages=[];
+  let current=[], height=0;
+  for(const [index,row] of rows.entries()){
+   const rowHeight=measured[index];
+   if(current.length&&height+gap+rowHeight>available+.5){
+    pages.push(current);current=[];height=0;
+   }
+   height+=rowHeight+(current.length?gap:0);
+   current.push(row);
+  }
+  if(current.length)pages.push(current);
+  const anchored=anchor===undefined?-1:pages.findIndex(group=>group.some(row=>row.dataset.entry===anchor));
+  page=anchored<0?Math.max(0,Math.min(page,pages.length-1)):anchored;
+  show();
+ }
+ function schedule(){
+  if(enabled&&!scheduled)scheduled=requestAnimationFrame(reflow);
+ }
+ const observer=new ResizeObserver(schedule);
+ observer.observe(list);
+ document.fonts?.ready.then(schedule);
+ return {
+  update(entries,reset=false){
+   rows=entries;
+   if(reset||!rows.length)page=0;
+   if(!rows.length){pages=[];show()}
+   else schedule();
+  },
+  disable(){enabled=false;observer.disconnect();nav.hidden=true},
+ };
+}
+const roomsPager=lobbyPages($('rooms'));
+const notesPager=lobbyPages($('feedback-notes'));
+const lobbyChatPager=lobbyPages($('lobby-chat-log'),{newestLast:true});
+const lobbyTabButtons=[...entrance.querySelectorAll('[data-lobby-tab]')];
+for(const button of lobbyTabButtons)button.onclick=()=>{
+ entrance.dataset.lobbyView=button.dataset.lobbyTab;
+ for(const tab of lobbyTabButtons)tab.setAttribute('aria-pressed',String(tab===button));
+};
+const lobbyGuide=$('lobby-guide'),guideContent=$('lobby-guide-page');
+let guidePage=0,guidePages=[];
+function showLobbyGuide(){
+ guideContent.replaceChildren(guidePages[guidePage]);
+ $('lobby-guide-counter').textContent=(guidePage+1)+' / '+guidePages.length;
+ $('lobby-guide-prev').disabled=guidePage===0;
+ $('lobby-guide-next').disabled=guidePage>=guidePages.length-1;
+}
+function paginateLobbyGuide(){
+ if(!lobbyGuide.open||!guideContent.clientHeight)return;
+ const topics=document.querySelectorAll('#room-layout .game-guide > section:not([hidden])');
+ const pages=[];
+ function startPage(title){
+  const page=el('section');
+  page.append(el('h3',title));
+  guideContent.replaceChildren(page);
+  return page;
+ }
+ for(const topic of topics){
+  const title=topic.querySelector('h3').textContent;
+  let page=startPage(title);
+  for(const original of topic.children){
+   if(original.tagName==='H3'||original.hidden)continue;
+   const blocks=original.matches('ol,ul')?Array.from(original.children,(item,index)=>{
+    const list=original.cloneNode(false);
+    if(original.tagName==='OL')list.start=original.start+index;
+    list.append(item.cloneNode(true));
+    return list;
+   }):[original.cloneNode(true)];
+   for(const block of blocks){
+    for(const node of [block,...block.querySelectorAll('[id]')])node.removeAttribute('id');
+    page.append(block);
+    if(guideContent.scrollHeight>guideContent.clientHeight+1&&page.children.length>2){
+     block.remove();
+     pages.push(page);
+     page=startPage(title);
+     page.append(block);
+    }
+   }
+  }
+  pages.push(page);
+ }
+ guidePages=pages;
+ guidePage=Math.min(guidePage,guidePages.length-1);
+ showLobbyGuide();
+}
+new ResizeObserver(paginateLobbyGuide).observe(guideContent);
+$('open-lobby-guide').onclick=()=>{
+ guidePage=0;
+ lobbyGuide.showModal();
+ paginateLobbyGuide();
+};
+$('lobby-guide-prev').onclick=()=>{guidePage--;showLobbyGuide()};
+$('lobby-guide-next').onclick=()=>{guidePage++;showLobbyGuide()};
 const mobileChat=$('mobile-chat'), mobileChatToggle=$('mobile-chat-toggle');
 const mobileChatTabs=mobileChat.querySelector('.mobile-chat-tabs');
 const mobileChatViewport=matchMedia('(max-width:760px)');
@@ -256,11 +373,13 @@ mobileChat.onclose=()=>{
  if(mobileChat.open)return;
  const stack=$('chat-stack');
  stack.prepend($('room-chat'));
- (stack.hidden?$('entrance').querySelector('.lobby-columns'):stack).append($('lobby-chat'));
+ if(stack.hidden)entrance.querySelector('.feedback-board').before($('lobby-chat'));
+ else stack.append($('lobby-chat'));
  mobileChatToggle.setAttribute('aria-expanded','false');
 };
 mobileChatViewport.addEventListener('change',event=>{
  if(!event.matches&&mobileChat.open)mobileChat.close();
+ if(event.matches&&entrance.dataset.lobbyView==='chat')lobbyTabButtons[0].click();
 });
 const chatCursors=new Map();
 function appendMessages(log,messages,revision,sent=false){
@@ -273,19 +392,22 @@ function appendMessages(log,messages,revision,sent=false){
   return;
  }
  chatCursors.set(log,{first,last,revision});
+ const inLobby=log.id==='lobby-chat-log'&&!entrance.hidden;
  const pinned=log.scrollHeight-log.scrollTop-log.clientHeight<28;
  const oldTop=log.scrollTop;
- if(!messages.length){
-  log.replaceChildren(el('p','아직 메시지가 없어요.'));
-  return;
- }
  const rows=messages.map(message=>{
   const line=el('p');
+  line.dataset.entry=String(message.id);
   line.append(el('strong',message.name+(message.spectator?' · 입사 예정자':'')),el('span',message.text));
   return line;
  });
- log.replaceChildren(...rows);
- log.scrollTop=pinned?log.scrollHeight:oldTop;
+ if(!rows.length)rows.push(el('p','아직 메시지가 없어요.'));
+ if(inLobby)lobbyChatPager.update(rows.reverse(),sent);
+ else{
+  log.replaceChildren(...rows);
+  log.scrollTop=pinned?log.scrollHeight:oldTop;
+ }
+ if(log.id==='lobby-chat-log')chatCursors.get(log).messages=messages;
  if(!sent&&previous&&last>previous.last)playSound('chat');
 }
 let readingLobbyChat=false;
@@ -296,11 +418,10 @@ async function refreshLobbyChat(){
   await ready;
   const {messages,version}=await request({type:'lobby-chat-read'});
   const log=$('lobby-chat-log');
-  if(!messages.length&&!chatCursors.has(log))log.firstElementChild.textContent='아직 메시지가 없어요.';
   appendMessages(log,messages,version);
  }catch(error){
   const log=$('lobby-chat-log');
-  if(!chatCursors.has(log))log.firstElementChild.textContent=error.message;
+  if(!chatCursors.has(log))lobbyChatPager.update([el('p',error.message)]);
  }finally{readingLobbyChat=false;}
 }
 $('lobby-chat-form').onsubmit=async event=>{
@@ -325,6 +446,9 @@ function renderChat(messages,version,sent){
  if(stack.hidden){
   const destination=mobileChat.open?$('mobile-chat-body'):stack;
   destination.append($('room-chat'),$('lobby-chat'));
+  lobbyChatPager.disable();
+  const log=$('lobby-chat-log'),recent=chatCursors.get(log);
+  if(recent?.messages){chatCursors.delete(log);appendMessages(log,recent.messages,recent.revision,true)}
   stack.hidden=false;
   $('room-chat').hidden=false;
   selectedChat='room';
@@ -1082,15 +1206,15 @@ async function listRooms(){
   const signature=JSON.stringify(rooms);
   if(signature===directoryState)return;
   directoryState=signature;
-  const list=$('rooms');list.replaceChildren();
-  if(!rooms.length){list.append(el('p','열려 있는 방이 없어요. 첫 방을 만들어 보세요.','meta'));return}
-  for(const room of rooms){
+  if(!rooms.length){roomsPager.update([el('p','열려 있는 방이 없어요. 첫 방을 만들어 보세요.','meta')]);return}
+  roomsPager.update(rooms.map(room=>{
    const row=el('div',undefined,'room-row'),copy=el('div');
    copy.append(el('strong',room.host+'의 회의실'),el('small',room.count+' / 6명 · '+modeName(room.mode)+' · 최대 '+(room.maxRounds??(room.mode==='short'?5:10))+'라운드'));
    const caption=!room.waiting?'관전':room.count===6?'만석':'입장';
-   row.append(copy,btn(caption,()=>enter(room.waiting?'join':'spectate',room.code),room.waiting&&!joinable(room),'none'));list.append(row);
-  }
- }catch(e){directoryState=null;$('rooms').replaceChildren(el('p','방 목록을 불러오지 못했습니다.','meta'))}
+   row.dataset.entry=room.code;
+   row.append(copy,btn(caption,()=>enter(room.waiting?'join':'spectate',room.code),room.waiting&&!joinable(room),'none'));return row;
+  }));
+ }catch(e){directoryState=null;roomsPager.update([el('p','방 목록을 불러오지 못했습니다.','meta')])}
  finally{listing=false}
 }
 async function enter(type,code){
@@ -1117,8 +1241,9 @@ async function refreshFeedback(){
   const signature=JSON.stringify(notes);
   if(signature===feedbackSignature)return;
   feedbackSignature=signature;
-  feedbackNotes.replaceChildren(...notes.map(({note,date})=>{
+  notesPager.update(notes.map(({note,date})=>{
    const entry=el('li'),time=el('time',feedbackDate.format(new Date(date)));
+   entry.dataset.entry=date+note;
    time.dateTime=date;
    entry.append(el('p',note),time);
    return entry;

@@ -633,3 +633,108 @@ header > strong { flex:none; }
  #game .spectator-board { margin-top:7px; padding-top:5px; }
  #game .spectator-profile { padding:4px; }
 }
+
+/* The lobby uses full-height panels. Lists are paged to the space they actually have. */
+body:has(#entrance:not([hidden])) {
+ height:100dvh; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr);
+}
+body:has(#entrance:not([hidden])) header { padding-block:8px; }
+main:has(#entrance:not([hidden])) {
+ min-height:0; height:100%; padding-block:10px max(10px,env(safe-area-inset-bottom));
+ display:grid; grid-template-rows:minmax(0,1fr) auto; gap:0;
+}
+main:has(#entrance:not([hidden])) > #room-layout { display:none; }
+main:has(#entrance:not([hidden])) > #error { margin:4px 0 0; }
+main:has(#entrance:not([hidden])) > #error:empty { display:none; }
+#entrance:not([hidden]) { min-height:0; display:grid; gap:10px; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); }
+#entrance .lobby-cover { min-height:0; height:clamp(124px,23dvh,256px); }
+#entrance .cover-copy { padding:10px clamp(14px,3vw,42px); }
+#entrance .cover-copy h1 { font-size:clamp(40px,8.5dvh,104px); margin:3px 0 5px; }
+#entrance .cover-spec { margin-top:7px; }
+#entrance .lobby-controls { min-height:0; margin:0; display:grid; grid-template-rows:auto minmax(0,1fr); }
+#entrance .lobby-identity { grid-template-columns:auto minmax(110px,270px) repeat(3,auto); padding-block:8px; gap:6px 9px; }
+#entrance .lobby-identity button { min-height:34px; padding:6px 9px; }
+.lobby-tabs { display:none; }
+#entrance .lobby-columns {
+ min-height:0; grid-template-columns:minmax(0,1.05fr) minmax(225px,.8fr) minmax(0,1fr) minmax(0,1fr);
+}
+#entrance .lobby-columns > :where(.directory,.create-room,.feedback-board,#lobby-chat) {
+ min-width:0; min-height:0; padding:clamp(10px,1.2vw,18px);
+}
+#entrance .lobby-columns > :where(.directory,.feedback-board,#lobby-chat) { display:flex; flex-direction:column; }
+#entrance .lobby-columns > .feedback-board { border-width:0 0 0 1px; border-style:solid; border-color:var(--line); }
+#entrance .directory .bar { gap:6px; margin-bottom:6px; }
+#entrance .directory .bar h2 { overflow-wrap:anywhere; }
+#entrance .directory .bar button { flex:none; padding:6px 7px; }
+#entrance :is(#rooms,#feedback-notes), body:has(#entrance:not([hidden])) #lobby-chat-log {
+ flex:1; min-height:0; height:auto; max-height:none; overflow:clip;
+ display:flex; flex-direction:column; gap:5px;
+}
+#entrance #feedback-notes[hidden] { display:none; }
+#entrance #rooms > :is(.room-row,.meta), #entrance #feedback-notes > li,
+ body:has(#entrance:not([hidden])) #lobby-chat-log > p { flex:none; margin:0; }
+body:has(#entrance:not([hidden])) #lobby-chat-log > p { overflow-wrap:anywhere; }
+#entrance #rooms > .meta { padding:7px 0; }
+#entrance #feedback-empty { margin-top:8px; }
+#entrance .feedback-entry { margin-top:6px; }
+.lobby-pager { display:flex; gap:6px; align-items:center; justify-content:center; flex:none; margin-top:6px; }
+.lobby-pager[hidden] { display:none; }
+.lobby-pager-empty { visibility:hidden; }
+.lobby-pager button { padding:4px 9px; font-size:12px; min-height:28px; }
+.lobby-pager span { font-size:12px; font-variant-numeric:tabular-nums; }
+#lobby-guide { width:min(680px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); margin:auto; padding:14px; border:1px solid #9aada1; border-radius:12px; background:#fffdf7; color:#263b32; }
+#lobby-guide[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; height:min(480px,calc(100dvh - 24px)); overflow:clip; }
+#lobby-guide-page { min-height:0; overflow:clip; }
+#lobby-guide::backdrop { background:#18251f8c; }
+#lobby-guide .bar { justify-content:space-between; margin:0 0 10px; }
+#lobby-guide .bar h2 { margin:0; }
+#lobby-guide-page p,#lobby-guide-page li { line-height:1.5; margin-block:6px; word-break:keep-all; overflow-wrap:anywhere; }
+#lobby-guide-page h3 { margin:8px 0 6px; }
+@media(max-width:1100px), (max-height:650px) {
+ #entrance:not([hidden]):not([data-lobby-view=rooms]) { grid-template-rows:minmax(0,1fr); }
+ #entrance:not([data-lobby-view=rooms]) .lobby-cover { display:none; }
+ #entrance .lobby-controls { grid-template-rows:auto auto minmax(0,1fr); }
+ .lobby-tabs { display:flex; gap:5px; padding:5px 8px; border-bottom:1px solid var(--line); }
+ .lobby-tabs button { flex:1; padding:6px 3px; min-width:0; font-size:13px; }
+ .lobby-tabs button[aria-pressed=true] { background:#215e49; color:white; border-color:#215e49; }
+ #entrance .lobby-columns { grid-template-columns:minmax(0,1fr); }
+ #entrance[data-lobby-view=rooms] .lobby-columns > :not(.directory),
+ #entrance[data-lobby-view=create] .lobby-columns > :not(.create-room),
+ #entrance[data-lobby-view=notes] .lobby-columns > :not(.feedback-board),
+ #entrance[data-lobby-view=chat] .lobby-columns > :not(#lobby-chat) { display:none; }
+ #entrance .lobby-columns > :where(.create-room,.feedback-board,#lobby-chat) { border-width:0; }
+}
+@media(max-width:760px) {
+ main:has(#entrance:not([hidden])) { padding-top:6px; padding-bottom:max(58px,env(safe-area-inset-bottom)); }
+ #entrance:not([hidden]) { gap:6px; }
+ #entrance .lobby-cover { height:clamp(84px,16dvh,138px); }
+ #entrance .cover-copy { padding:5px 10px; }
+ #entrance .cover-copy h1 { font-size:clamp(32px,9vw,62px); }
+ #entrance .cover-copy p { font-size:12px; line-height:1.35; }
+ #entrance .lobby-identity { grid-template-columns:minmax(0,1fr) auto auto; gap:4px; padding:6px 8px; justify-content:stretch; }
+ #entrance .lobby-identity > label { grid-column:1/-1; font-size:12px; }
+ #entrance .lobby-identity button { grid-column:auto; font-size:12px; justify-self:stretch; }
+ #entrance .lobby-identity #invite { grid-column:1/-1; }
+ #entrance .lobby-identity input { min-width:0; padding:5px 6px; }
+ #entrance .lobby-tabs button[data-lobby-tab=chat] { display:none; }
+}
+@media(max-height:480px) {
+ #entrance:not([hidden]) { grid-template-rows:minmax(0,1fr); }
+ #entrance .lobby-cover { display:none; }
+ #entrance .lobby-columns > :where(.directory,.create-room,.feedback-board,#lobby-chat) { padding-block:6px; }
+}
+
+@media(max-width:420px), (max-height:480px) {
+ #lobby-guide-page { font-size:14px; }
+ #lobby-guide-page :is(ol,ul) { margin-block:6px; padding-inline-start:22px; }
+}
+@media(max-height:480px) {
+ body:has(#entrance:not([hidden])) header { padding-block:4px; }
+ main:has(#entrance:not([hidden])) { padding-top:4px; }
+ #entrance .lobby-identity { padding-block:4px; }
+ #entrance .lobby-tabs { padding-block:3px; }
+ #entrance .feedback-board h2 { margin-bottom:3px; }
+ #entrance .feedback-entry { margin-top:0; }
+ #entrance #feedback-notes:not([hidden]) { margin-top:4px; }
+ #entrance #feedback-notes li { padding-block:4px; }
+}
