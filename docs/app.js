@@ -2,7 +2,7 @@ import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.j
 import {events} from './catalog-events.js?v=restroom25';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';
-import {unlockSound,soundEnabled,setSound,playSound,roomPlayerCount,soundForUpdate} from './sound.js?v=strongermix1';
+import {unlockSound,soundEnabled,setSound,playSound,leaveCueMs,roomPlayerCount,soundForUpdate} from './sound.js?v=longercues1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle');
@@ -289,7 +289,7 @@ async function leaveRoom(){
  try{
   const result=await request({type:'leave',code:s.code,phase:s.phase,round:s.round,trick:s.trick??0});
   if(result.left){
-   if(playSound('leave'))await new Promise(resolve=>setTimeout(resolve,155));
+   if(playSound('leave'))await new Promise(resolve=>setTimeout(resolve,leaveCueMs));
    returnToEntrance();
   }
  }catch(e){

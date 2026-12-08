@@ -3,6 +3,7 @@ let enabled=localStorage.getItem(preference)!=='off';
 let context, master, feedback, paper;
 let soundChange=0;
 const masterVolume=1.35;
+export const leaveCueMs=330;
 const AudioEngine=window.AudioContext||window.webkitAudioContext;
 
 async function prepareAudio(){
@@ -23,7 +24,7 @@ async function prepareAudio(){
    feedback=context.createGain();
    feedback.gain.value=masterVolume;
    feedback.connect(mix);
-   paper=context.createBuffer(1,Math.ceil(context.sampleRate*.11),context.sampleRate);
+   paper=context.createBuffer(1,Math.ceil(context.sampleRate*.18),context.sampleRate);
    const samples=paper.getChannelData(0);
    for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
   }
@@ -42,7 +43,7 @@ export async function setSound(value){
  const change=++soundChange;
  if(!await prepareAudio()||change!==soundChange)return;
  const tones=value?[586,880]:[740,440];
- chime(context.currentTime+.012,tones,{step:.085,length:.17,level:.23},feedback);
+ chime(context.currentTime+.012,tones,{step:.105,length:.23,level:.2},feedback);
 }
 function note(at,frequency,end,seconds,level,type='sine',output=master){
  const oscillator=context.createOscillator();
@@ -52,7 +53,8 @@ function note(at,frequency,end,seconds,level,type='sine',output=master){
  oscillator.frequency.exponentialRampToValueAtTime(end,at+seconds);
  envelope.gain.setValueAtTime(.0001,at);
  envelope.gain.exponentialRampToValueAtTime(level,at+.005);
- envelope.gain.exponentialRampToValueAtTime(level*.66,at+Math.min(.035,seconds*.4));
+ envelope.gain.exponentialRampToValueAtTime(level*.62,at+seconds*.37);
+ envelope.gain.exponentialRampToValueAtTime(level*.15,at+seconds*.78);
  envelope.gain.exponentialRampToValueAtTime(.0001,at+seconds);
  oscillator.connect(envelope).connect(output);
  oscillator.start(at);oscillator.stop(at+seconds+.01);
@@ -62,6 +64,7 @@ function strike(at,frequency,seconds,level){
  source.buffer=paper;
  filter.type='bandpass';filter.frequency.value=frequency;filter.Q.value=.8;
  envelope.gain.setValueAtTime(level,at);
+ envelope.gain.exponentialRampToValueAtTime(level*.16,at+seconds*.60);
  envelope.gain.exponentialRampToValueAtTime(.0001,at+seconds);
  source.connect(filter).connect(envelope).connect(master);
  source.start(at);source.stop(at+seconds+.01);
@@ -76,8 +79,8 @@ export function playSound(cue,delay=0){
  const at=context.currentTime+.012+delay;
  switch(cue){
   case 'card':
-   strike(at,1700,.064,.39);
-   note(at+.009,205,122,.046,.24,'triangle');
+   strike(at,1700,.13,.34);
+   note(at+.018,205,122,.12,.22,'triangle');
    break;
   case 'round':
    strike(at,2400,.052,.22);
@@ -103,15 +106,15 @@ export function playSound(cue,delay=0){
    chime(at,[392,294],{step:.12,length:.22});
    break;
   case 'join':
-   strike(at,1120,.042,.24);
-   chime(at+.03,[540,810],{step:.055,length:.12,level:.13});
+   strike(at,1120,.08,.22);
+   chime(at+.03,[540,810],{step:.09,length:.19,level:.14});
    break;
   case 'leave':
-   note(at,294,182,.13,.18,'triangle');
-   strike(at+.04,770,.085,.27);
+   note(at,330,182,.29,.18,'triangle');
+   strike(at+.08,770,.15,.25);
    break;
   case 'chat':
-   chime(at,[988,1319],{step:.065,length:.105,level:.17,type:'sine'});
+   chime(at,[988,1319],{step:.085,length:.18,level:.17,type:'sine'});
    break;
   case 'ready':
    chime(at,[659,784,1046],{step:.086,length:.21,level:.19});
@@ -121,7 +124,7 @@ export function playSound(cue,delay=0){
    chime(at+.035,[622,831],{step:.085,length:.15,level:.15});
    break;
   case 'turn':
-   note(at,784,778,.13,.17);
+   chime(at,[784,988],{step:.075,length:.19,level:.14,type:'sine'});
    break;
   default:return false;
  }
