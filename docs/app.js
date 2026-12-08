@@ -1,3 +1,4 @@
+import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js';
 import {events} from './catalog-events.js?v=restroom25';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';
@@ -44,6 +45,42 @@ function btn(txt,action,disabled=false){const b=el('button',txt);b.disabled=disa
 let client,token,s,channel,busy=false,polling=false;
 const previewOnly=!url && location.hostname.endsWith('.github.io');
 const key='office-'+location.pathname+'-'+url;
+const avatarKey=key+'-avatar';
+let chosenAvatar=null;
+try{
+ const savedAvatar=JSON.parse(localStorage.getItem(avatarKey));
+ if(validAvatar(savedAvatar))chosenAvatar=savedAvatar;
+}catch{}
+const avatarLabels={gender:'성별 표현',hair:'헤어스타일',face:'얼굴형',glasses:'안경',hairColor:'머리색',skin:'피부톤',outfit:'복장'};
+const avatarInputs=Object.entries(avatarOptions).map(([option,values])=>{
+ const field=el('label',avatarLabels[option]),select=el('select');
+ select.setAttribute('aria-label',avatarLabels[option]);
+ values.forEach((value,index)=>{const entry=el('option',value);entry.value=index;select.append(entry)});
+ field.append(select);$('avatar-fields').append(field);
+ return [option,select];
+});
+function avatarDraft(){
+ return Object.fromEntries(avatarInputs.map(([option,select])=>[option,Number(select.value)]));
+}
+function updateAvatarPreview(){
+ $('avatar-preview').replaceChildren(customPortrait(avatarDraft()));
+}
+function saveAvatar(value){
+ chosenAvatar=value;
+ if(value)localStorage.setItem(avatarKey,JSON.stringify(value));
+ else localStorage.removeItem(avatarKey);
+ $('open-avatar').textContent=value?'아바타 · 설정됨':'아바타 · 랜덤';
+}
+$('open-avatar').textContent=chosenAvatar?'아바타 · 설정됨':'아바타 · 랜덤';
+$('open-avatar').onclick=()=>{
+ const value=chosenAvatar??defaultAvatar;
+ for(const [option,select] of avatarInputs)select.value=value[option];
+ updateAvatarPreview();
+ $('avatar-editor').showModal();
+};
+$('avatar-fields').onchange=updateAvatarPreview;
+$('avatar-save').onclick=()=>{saveAvatar(avatarDraft());$('avatar-editor').close()};
+$('avatar-random').onclick=()=>{saveAvatar(null);$('avatar-editor').close()};
 function showCatalogGroup(){
  const group=$('catalog-group').value;
  const grid=$('collected-cards');
@@ -505,8 +542,12 @@ function playerAvatar(player,portrait,newDeparture,stressLimit){
  const stress=player.stress;
  const [tired,high,critical]=stressLimit===5?[2,3,4]:[3,6,9];
  avatar.dataset.stress=stress>=critical?'critical':stress>=high?'high':stress>=tired?'tired':'calm';
- const image=el('img');image.src='./pm-avatars/'+portrait+'.webp';image.alt='';
- avatar.append(image,el('span',undefined,'eye-shadow'));
+ if(validAvatar(player.avatar))avatar.append(customPortrait(player.avatar));
+ else{
+  const image=el('img');image.src='./pm-avatars/'+portrait+'.webp';image.alt='';
+  avatar.append(image);
+ }
+ avatar.append(el('span',undefined,'eye-shadow'));
  if(player.out && stress>=stressLimit)avatar.append(el('strong','퇴사 판정',newDeparture?'resignation-stamp motion-stamp':'resignation-stamp'));
  return avatar;
 }
@@ -712,7 +753,7 @@ async function enter(type,code){
  if(!name){$('nick').focus();throw Error('게임 별명을 입력하세요.')}
 
  localStorage.setItem(key+'-name',name);await ready;
- try{accept(await request({type,name,code,mode:type==='create'?document.querySelector('input[name=mode]:checked').value:undefined}))}catch(e){await listRooms();throw e}
+ try{accept(await request({type,name,code,avatar:type==='spectate'?undefined:chosenAvatar,mode:type==='create'?document.querySelector('input[name=mode]:checked').value:undefined}))}catch(e){await listRooms();throw e}
 }
 const ready=setup();ready.catch(e=>error(e.message));
 $('create').onclick=()=>run(()=>enter('create'));

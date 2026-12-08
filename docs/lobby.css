@@ -285,3 +285,16 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
  #chat-stack > aside { display:flex; flex-direction:column; flex:1; min-height:0; }
  #chat-stack #chat-log,#chat-stack #lobby-chat-log { flex:1; min-height:32px; height:auto; }
 }
+#avatar-editor { width:min(580px,calc(100vw - 20px)); max-height:88dvh; border:1px solid #a9b5a9; border-radius:14px; background:#fffdf7; color:#243930; padding:16px; }
+#avatar-editor::backdrop { background:#192e27a6; }
+.avatar-editor-body { display:grid; grid-template-columns:minmax(94px,160px) minmax(0,1fr); gap:12px; align-items:start; margin:12px 0; }
+#avatar-preview { border-radius:10px; overflow:hidden; background:#e4e4d8; }
+.custom-portrait { display:block; width:100%; height:auto; }
+#avatar-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+#avatar-fields label { min-width:0; font-size:13px; gap:4px; }
+#avatar-fields select { width:100%; min-width:0; padding:6px 2px; border:1px solid #a9b5a9; border-radius:6px; background:#fffef9; color:inherit; font:inherit; }
+.avatar-actions { display:flex; gap:8px; justify-content:space-between; }
+#avatar-save { background:#215e49; color:white; }
+.player-avatar[data-stress=critical] .custom-portrait { filter:saturate(.65) brightness(.94); }
+.player-avatar:has(.custom-portrait) .eye-shadow { background:radial-gradient(ellipse 8% 4% at 39% 54%,#4d2845bf,transparent),radial-gradient(ellipse 8% 4% at 61% 54%,#4d2845bf,transparent); }
+@media(max-width:380px){ #avatar-fields { grid-template-columns:1fr; } }
