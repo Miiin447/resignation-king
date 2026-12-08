@@ -143,16 +143,17 @@ async function setup(){
  if(url){
   await new Promise((ok,no)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.min.js';script.onload=ok;script.onerror=()=>no(Error('Supabase 연결 모듈을 불러오지 못했습니다.'));document.head.append(script)});
   client=window.supabase.createClient(url,publishableKey);
-  token=localStorage.getItem(key+'-token');
-  if(!token){
-   const r=await client.functions.invoke('game',{body:{type:'session'}});
-   if(r.error)throw r.error;
-   token=r.data.token;localStorage.setItem(key+'-token',token);
-  }
- }else{
-  token=localStorage.getItem(key+'-token');
-  if(!token)await newSession();
  }
+ async function loadSession(){
+  token=localStorage.getItem(key+'-token');
+  if(token)return;
+  if(!client)return newSession();
+  const r=await client.functions.invoke('game',{body:{type:'session'}});
+  if(r.error)throw r.error;
+  token=r.data.token;localStorage.setItem(key+'-token',token);
+ }
+ if(navigator.locks)await navigator.locks.request(key+'-session',loadSession);
+ else await loadSession();
 }
 async function newSession(){const r=await fetch('./api/session',{method:'POST'});if(!r.ok)throw Error('로컬 서버로 실행하거나 배포 연결을 설정하세요.');token=(await r.json()).token;localStorage.setItem(key+'-token',token)}
 async function request(a){
@@ -1031,6 +1032,38 @@ async function enter(type,code){
  try{accept(await request({type,name,code,avatar:type==='spectate'?undefined:chosenAvatar,mode:type==='create'?document.querySelector('input[name=mode]:checked').value:undefined}));playSound('join')}catch(e){await listRooms();throw e}
 }
 const ready=setup();ready.catch(e=>error(e.message));
+const feedbackNote=$('feedback-note'),feedbackSend=$('feedback-send'),feedbackStatus=$('feedback-status');
+function setFeedbackLocked(locked){feedbackNote.disabled=locked;feedbackSend.disabled=locked}
+function showFeedbackSent(){
+ setFeedbackLocked(true);
+ feedbackNote.value='';
+ feedbackStatus.textContent='의견을 남겨주셔서 고마워요.';
+}
+if(!previewOnly)ready.then(async()=>{
+ const {submitted}=await request({type:'feedback-status'});
+ if(submitted)showFeedbackSent();
+ else setFeedbackLocked(false);
+}).catch(()=>{
+ setFeedbackLocked(false);
+});
+$('game-feedback').onsubmit=async event=>{
+ event.preventDefault();
+ if(feedbackSend.disabled)return;
+ const value=feedbackNote.value.trim();
+ if(!value){feedbackStatus.textContent='의견을 한 줄로 입력해 주세요.';feedbackNote.focus();return}
+ setFeedbackLocked(true);
+ feedbackStatus.textContent='보내는 중…';
+ try{
+  await ready;
+  const {submitted}=await request({type:'feedback-submit',value});
+  if(!submitted)throw Error('의견을 보내지 못했어요.');
+  showFeedbackSent();
+  playSound('confirm');
+ }catch{
+  setFeedbackLocked(false);
+  feedbackStatus.textContent='의견을 보내지 못했어요. 다시 시도해 주세요.';
+ }
+};
 $('create').onclick=()=>run(()=>enter('create'));
 $('invite').onclick=()=>run(()=>enter('join',invite));
 $('reload-rooms').onclick=listRooms;
