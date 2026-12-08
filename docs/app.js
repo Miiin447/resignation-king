@@ -1,5 +1,5 @@
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=clean-portrait-frame1';
-import {events} from './catalog-events.js?v=nitpick2';
+import {events} from './catalog-events.js?v=nitpick3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';
 import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate} from './sound.js?v=lobby-ready2';
@@ -121,7 +121,7 @@ function showCatalogGroup(){
   const title=isEvent?events[i][0]:isSpecial?special[i]:playedLabel(card);
   const effect=isEvent?events[i][1]:isSpecial?specialNotes[i][1]:symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
   const item=el('article'),img=el('img');img.alt='';img.loading='lazy';
-  img.src=isEvent?'./events/'+i+'.webp?v=ceoevents1':cardArt[isSpecial?52+i:card];
+  img.src=isEvent?'./events/'+i+'.webp?v=ceoevents2':cardArt[isSpecial?52+i:card];
   item.append(img,el('h3',title),el('p',effect));grid.append(item);
  }
 }
@@ -427,12 +427,13 @@ function eventPanel(id, title, rule, round){
  const img=el('img');img.alt='';img.decoding='async';img.hidden=true;
  loadEventArt(id,img);
  const text=el('div',undefined,'comic-caption');
- const label=(id<16||id===25?'대표':'부대표')+' 이벤트';
+ const label=(id<16||id>=25?'대표':'부대표')+' 이벤트';
  text.append(el('small',round?round+'라운드 · '+label:label),
   el(round?'h2':'strong',title));
  const flavor=id===2?'대표가 쿠팡 간식 구매를 흔쾌히 승인합니다.':
   id===5?'대표가 신세계 상품권 10만 원을 건넵니다.':
-  id===24?'“저는 들어갔을 때부터 그랬는데요.”':id===25?'설명을 끝내기도 전에 대표가 ‘대충’이라는 한마디를 문제 삼아요.':'';
+  id===24?'“저는 들어갔을 때부터 그랬는데요.”':id===25?'설명을 끝내기도 전에 대표가 ‘대충’이라는 한마디를 문제 삼아요.':
+  id===26?'대표가 정산표에서 가장 큰 비딩 벌점을 지적해요.':'';
  if(flavor)text.append(el('p',flavor,'event-flavor'));
  text.append(el('p',rule));
  card.append(img,text);return card;
@@ -581,6 +582,7 @@ function bidOutcomes(state){
   panel.append(zero);
  }
  if(event===21)panel.append(el('p','이번 이벤트에서는 예측보다 많이 이기면 스트레스 +1이 더 붙어요.','bid-event-note'));
+ if(event===26)panel.append(el('p','이번 이벤트는 비딩 벌점이 가장 큰 직원 모두에게 스트레스 +1. 최고 벌점이 0이면 추가 벌점이 없어요.','bid-event-note'));
  return panel;
 }
 
