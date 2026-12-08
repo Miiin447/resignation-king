@@ -159,6 +159,42 @@ function startHeartbeat(){
  const headers={'Content-Type':'application/json',...(client?{apikey:publishableKey,'x-office-session':token}:{Authorization:'Bearer '+token})};
  heartbeat.postMessage({code:s.code,endpoint,headers});
 }
+const mobileChat=$('mobile-chat'), mobileChatToggle=$('mobile-chat-toggle');
+const mobileChatTabs=mobileChat.querySelector('.mobile-chat-tabs');
+const mobileChatViewport=matchMedia('(max-width:760px)');
+let selectedChat='lobby';
+function showMobileChatTab(channel){
+ selectedChat=channel;
+ mobileChat.dataset.channel=channel;
+ for(const button of mobileChatTabs.querySelectorAll('button')){
+  button.setAttribute('aria-pressed',String(button.dataset.chat===channel));
+ }
+ const log=$(channel==='room'?'chat-log':'lobby-chat-log');
+ log.scrollTop=log.scrollHeight;
+}
+mobileChatToggle.onclick=()=>{
+ const body=$('mobile-chat-body'), inRoom=!$('chat-stack').hidden;
+ if(inRoom)body.append($('room-chat'));
+ body.append($('lobby-chat'));
+ mobileChatTabs.hidden=!inRoom;
+ mobileChat.showModal();
+ mobileChatToggle.setAttribute('aria-expanded','true');
+ showMobileChatTab(inRoom?selectedChat:'lobby');
+};
+mobileChatTabs.onclick=event=>{
+ const button=event.target.closest('button[data-chat]');
+ if(button)showMobileChatTab(button.dataset.chat);
+};
+mobileChat.onclose=()=>{
+ if(mobileChat.open)return;
+ const stack=$('chat-stack');
+ stack.prepend($('room-chat'));
+ (stack.hidden?$('entrance').querySelector('.lobby-columns'):stack).append($('lobby-chat'));
+ mobileChatToggle.setAttribute('aria-expanded','false');
+};
+mobileChatViewport.addEventListener('change',event=>{
+ if(!event.matches&&mobileChat.open)mobileChat.close();
+});
 const chatCursors=new Map();
 function appendMessages(log,messages,revision){
  const previous=chatCursors.get(log);
@@ -219,9 +255,15 @@ $('lobby-chat-form').onsubmit=async event=>{
 function renderChat(messages,version){
  const stack=$('chat-stack');
  if(stack.hidden){
-  stack.append($('lobby-chat'));
+  const destination=mobileChat.open?$('mobile-chat-body'):stack;
+  destination.append($('room-chat'),$('lobby-chat'));
   stack.hidden=false;
   $('room-chat').hidden=false;
+  selectedChat='room';
+  if(mobileChat.open){
+   mobileChatTabs.hidden=false;
+   showMobileChatTab('room');
+  }
  }
  appendMessages($('chat-log'),messages,version);
 }
@@ -608,6 +650,7 @@ function render(motion={}){
  if(!['score','end'].includes(s.phase) && $('settlement').open)$('settlement').close();
  if(!['score','end'].includes(s.phase))settlementKey=undefined;
  game.dataset.stage=s.phase==='lobby'?'lobby':'match';
+ game.dataset.phase=s.phase;
  const eventKey=s.event?s.code+':'+s.round+':'+s.event.id:null;
  const previousEvent=game.querySelector('.panel.event');
  game.replaceChildren();const panel=(cls='')=>{const box=el('section',undefined,'panel '+cls);game.append(box);return box};
@@ -616,7 +659,9 @@ function render(motion={}){
  const bar=panel('bar');bar.append(el('h2',owner.name+'의 회의실'),btn('초대 링크 복사',async()=>{
   const link=new URL(location.href);link.search='';link.searchParams.set('room',s.code);await navigator.clipboard.writeText(link.href);error('Teams에 붙여넣을 방 링크를 복사했습니다.');
  }));
- bar.firstChild.append(el('small',(s.spectating?' · 관전':s.phase==='lobby'?' · 대기실':' · 경기')+' · '+modeName(s.mode)+' · '+(s.round?s.round+'/':'최대 ')+(s.maxRounds??10)+'라운드','meta'));
+ const roomTitle=el('div',undefined,'room-title');
+ roomTitle.append(bar.firstChild,el('p',(s.spectating?'관전':s.phase==='lobby'?'대기실':'경기')+' · '+modeName(s.mode)+' · '+(s.round?s.round+'/':'최대 ')+(s.maxRounds??10)+'라운드','meta'));
+ bar.prepend(roomTitle);
  const controls=el('div',undefined,'room-controls');
  controls.append(bar.lastChild,btn('방 나가기',leaveRoom));bar.append(controls);
  if(eventKey){
@@ -630,12 +675,14 @@ function render(motion={}){
  const board=panel('player-board'), people=el('div',undefined,'people');board.append(people);
  const portraits=roomAvatars(s.code);
  const stressLimit=s.stressLimit??10;
- for(const p of s.players){const item=el('div',undefined,'person'+(p.seat===s.me?' mine':''));item.append(playerAvatar(p,portraits[p.seat],motion.departures?.has(p.seat),stressLimit),el('strong',name(p.seat)+(p.seat===s.me?' (나)':'')),el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+p.stress+' / '+stressLimit));
- if(s.phase==='choose'||s.phase==='bid')item.append(el('small',p.out?'':p.submitted?'제출 완료':'선택 중'));
+ for(const p of s.players){const item=el('div',undefined,'person'+(p.seat===s.me?' mine':'')), profile=el('div',undefined,'person-copy');
+ item.append(playerAvatar(p,portraits[p.seat],motion.departures?.has(p.seat),stressLimit),profile);
+ profile.append(el('strong',name(p.seat)+(p.seat===s.me?' (나)':'')),el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+p.stress+' / '+stressLimit,'person-status'));
+ if(s.phase==='choose'||s.phase==='bid')profile.append(el('small',p.out?'':p.submitted?'제출 완료':'선택 중'));
  else if(Number.isInteger(p.bid)){
-  item.append(el('small',p.bid===0 && s.zeroBidRisk?'0번 도전':'비딩 '+p.bid,'bid-badge'),el('small','획득 '+p.points,'bid-tally'));
+  profile.append(el('small',p.bid===0 && s.zeroBidRisk?'0번 도전':'비딩 '+p.bid,'bid-badge'),el('small','획득 '+p.points,'bid-tally'));
  }
- const reconnect=el('div',undefined,'presence-note');reconnect.dataset.reconnectSeat=p.seat;reconnect.hidden=true;item.append(reconnect);people.append(item)}
+ const reconnect=el('div',undefined,'presence-note');reconnect.dataset.reconnectSeat=p.seat;reconnect.hidden=true;profile.append(reconnect);people.append(item)}
  if(s.spectators?.length){
   const audience=el('div',undefined,'spectator-board');
   audience.append(el('h3','관전자 · '+s.spectators.length+'명'));
@@ -646,14 +693,19 @@ function render(motion={}){
   }
   board.append(audience);
  }
- const me=s.players[s.me]??{out:true},box=panel('round-action'+(motion.phaseChanged?' motion-phase':'')),heading=t=>box.append(el('h2',t));
+ const me=s.players[s.me]??{out:true};
+ const actionPanel=panel('round-action'+(motion.phaseChanged?' motion-phase':''));
+ const box=el('div',undefined,'round-content'),heading=t=>box.append(el('h2',t));
+ actionPanel.append(box);
  if(s.phase==='lobby'){heading('출근 대기 · '+s.players.length+'/6');box.append(el('p','한 사람씩 카드를 한 장 내요. 예를 들어 회의가 먼저 나오면 회의 카드를 따라 내고, 보통 가장 높은 회의 카드가 이겨요.','rule-hint'));box.append(s.me===0?btn('게임 시작',()=>action('start'),s.players.length<3):el('p','방장이 시작하면 손패를 받습니다.'));if(s.players.length<3)box.append(el('p','최소 3명이 모이면 시작할 수 있습니다.'));return}
  if(s.revealed?.length)box.append(el('p','공개한 카드 · '+s.revealed.map(t=>name(t.seat)+' '+playedLabel(t.card)).join(' / ')));
  if(s.phase==='choose')heading(s.event.id===11?'오른쪽에 건넬 한 장':'공개할 한 장');
  if(s.phase==='play'){
   const turnHeading=el('h2','트릭 '+s.trick+' / 5',motion.nextTrick?'motion-next-trick':'');
-  box.append(turnHeading);
-  box.append(el('p',revealing?'트릭 결과를 확인하는 중이에요.':s.turn===s.me?'내 차례입니다. 카드를 한 장 내세요.':name(s.turn)+' 차례입니다.',s.turn===s.me?'turn-banner my-turn'+(motion.newTurn&&!revealing?' motion-turn':''):'turn-banner'));
+  const mast=el('div',undefined,'trick-mast');
+  mast.append(turnHeading);
+  mast.append(el('p',revealing?'트릭 결과를 확인하는 중이에요.':s.turn===s.me?'내 차례입니다. 카드를 한 장 내세요.':name(s.turn)+' 차례입니다.',s.turn===s.me?'turn-banner my-turn'+(motion.newTurn&&!revealing?' motion-turn':''):'turn-banner'));
+  box.append(mast);
   if(!revealing){
    const leadCard=s.table.find(play=>play.card<52)?.card;
    const lead=leadCard===undefined?null:symbols[Math.floor(leadCard/13)];
@@ -725,7 +777,7 @@ function render(motion={}){
 
   }else box.append(el('p',results.at(-1),'trick-result'));
  }
- const hint=roundHint(s);if(hint && s.phase!=='bid')box.append(el('p',hint,'rule-hint'));
+ const hint=roundHint(s);
  if(s.hand.length && !me.out){box.append(el('h3',s.phase==='choose'&&me.submitted?'선택 완료 · 다른 직원 대기':'내 손패'));
  if(s.phase==='play'){
   const progress=el('div',undefined,'hand-progress');
@@ -735,7 +787,7 @@ function render(motion={}){
   if(s.event.id===9)progress.append(el('small','회의로 이기면 2번으로 계산해요.'));
   box.append(progress);
  }
- const handClass=s.phase==='bid'?'cards bid-hand':'cards';
+ const handClass=s.phase==='bid'?'cards hand-cards bid-hand':'cards hand-cards';
  const choosingCard=s.phase==='play'&&!revealing&&s.turn===s.me;
  const warning=el('p',undefined,'card-play-warning');
  warning.setAttribute('role','status');
@@ -768,8 +820,9 @@ function render(motion={}){
   handObserver.observe(row);
  }
  }
+ if(hint && s.phase!=='bid')box.append(el('p',hint,'rule-hint'));
  if(s.phase==='bid'){
-  board.before(box);
+  board.before(actionPanel);
   heading('이번에 몇 번 이길까요?');
   box.append(el('p',hint,'rule-hint'));
   if(!me.out){
@@ -793,7 +846,7 @@ function render(motion={}){
    }
   }
  }
- if(['choose','play','score','end'].includes(s.phase))board.before(box);
+ if(['choose','play','score','end'].includes(s.phase))board.before(actionPanel);
  if(s.phase==='play' && s.turn===s.me && !me.out && s.hand.includes(61) && !(s.table.at(-1)?.card<52)){
   const reason=s.hand.length===1?'마지막 한 장이라 복사 효과 없이 낼 수 있어요.':s.table.length?'바로 앞이 특수 카드라 지금은 복사할 수 없어요.':'첫 카드로는 복사할 대상이 없어요.';
   box.append(el('p','최종_진짜최종 · '+reason,'rule-hint'));

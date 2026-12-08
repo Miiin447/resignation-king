@@ -119,8 +119,10 @@ button.playing-card.cannot-play { opacity:.62; cursor:help; }
 .card-play-warning { color:#8a432c; font-weight:700; margin:.6rem 0 0; }
 .card-play-warning:empty { display:none; }
 .settlement-progress { font-variant-numeric:tabular-nums; }
-.sound-settings { position:relative; }
-.sound-settings summary { cursor:pointer; font-weight:700; }
+.sound-settings { position:relative; margin:0; padding:0; border:0; background:transparent; }
+.sound-settings summary { display:flex; align-items:center; gap:5px; }
+.sound-settings summary::after { content:""; width:5px; height:5px; border:solid currentColor; border-width:0 1px 1px 0; transform:translateY(-1px) rotate(45deg); }
+.sound-settings[open] summary::after { transform:translateY(1px) rotate(225deg); }
 .sound-settings > div { position:absolute; right:0; top:calc(100% + .65rem); z-index:10; display:grid; gap:.6rem; width:12rem; max-width:70vw; padding:.85rem; border:1px solid #93a79d; border-radius:.6rem; box-shadow:0 .4rem 1rem #172b2330; background:#fcfaf4; color:#213b31; }
 .sound-settings label { display:flex; justify-content:space-between; gap:.5rem; }
-.sound-settings input { width:100%; }
+.sound-settings input { width:100%; padding:0; margin:0; accent-color:#215e49; }
