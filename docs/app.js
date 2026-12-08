@@ -444,7 +444,7 @@ function showMobileChatTab(channel){
  for(const button of mobileChatTabs.querySelectorAll('button')){
   button.setAttribute('aria-pressed',String(button.dataset.chat===channel));
  }
- if(channel==='lobby')refreshLobbyChat();
+ if(channel==='lobby')refreshLobbyChat(true);
  const log=$(channel==='room'?'chat-log':'lobby-chat-log');
  log.scrollTop=log.scrollHeight;
 }
@@ -502,16 +502,22 @@ function appendMessages(log,messages,revision,sent=false){
  if(log.id==='lobby-chat-log')chatCursors.get(log).messages=messages;
  if(!sent&&previous&&last>previous.last)playSound('chat');
 }
-let readingLobbyChat=false;
-async function refreshLobbyChat(){
+let readingLobbyChat=false, quietChatReads=0, nextChatRead=0;
+async function refreshLobbyChat(immediate=false){
  if(previewOnly||readingLobbyChat||document.hidden||!$('lobby-chat').getClientRects().length)return;
+ const now=Date.now();
+ if(!immediate&&now<nextChatRead)return;
  readingLobbyChat=true;
  try{
   await ready;
   const {messages,version}=await request({type:'lobby-chat-read'});
-  const log=$('lobby-chat-log');
+  const log=$('lobby-chat-log'), previous=chatCursors.get(log);
+  const unchanged=previous?.revision===version&&previous.first===(messages[0]?.id??0);
+  quietChatReads=unchanged&&!immediate?quietChatReads+1:0;
+  nextChatRead=quietChatReads>=3?now+10000:0;
   appendMessages(log,messages,version);
  }catch(error){
+  nextChatRead=now+10000;
   const log=$('lobby-chat-log');
   if(!chatCursors.has(log))lobbyChatPager.update([el('p',error.message)]);
  }finally{readingLobbyChat=false;}
@@ -526,6 +532,8 @@ $('lobby-chat-form').onsubmit=async event=>{
  try{
   await ready;
   const {messages,version}=await request({type:'lobby-chat-send',name,value:text});
+  quietChatReads=0;
+  nextChatRead=0;
   appendMessages($('lobby-chat-log'),messages,version,true);
   playSound('chat-send');
   localStorage.setItem(key+'-name',name);
@@ -610,7 +618,7 @@ function accept(next,sentChat=false){
  if(first&&client&&s.signalTopic)channel=client.channel(s.signalTopic).on('broadcast',{event:'update'},()=>refresh()).subscribe(status=>{if(status==='SUBSCRIBED')refresh()});
 }
 async function refresh(){
- if(!s||polling)return;polling=true;
+ if(!s||polling||document.hidden)return;polling=true;
  const code=s.code;
  try{const next=await request({type:'read',code});if(s?.code!==code)return;accept(next);if($('error').dataset.offline){error('');delete $('error').dataset.offline}}
  catch(e){error(e.message);$('error').dataset.offline='1'}finally{polling=false}
@@ -1389,7 +1397,7 @@ roomInAnotherTab=!!(saved&&invite&&invite!==saved);
 startPresence(restored);
 function refreshVisibleLobby(){
  listRooms();
- refreshLobbyChat();
+ refreshLobbyChat(true);
  refreshFeedback();
 }
 refreshVisibleLobby();
@@ -1401,6 +1409,7 @@ window.addEventListener('online',()=>heartbeat?.postMessage('pulse'));
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)return;
  heartbeat?.postMessage('pulse');
+ refresh();
  refreshVisibleLobby();
  announceLobbyReady();
  announceTurn();
