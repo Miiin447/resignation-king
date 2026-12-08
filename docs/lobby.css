@@ -296,5 +296,5 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 .avatar-actions { display:flex; gap:8px; justify-content:space-between; }
 #avatar-save { background:#215e49; color:white; }
 .player-avatar[data-stress=critical] .custom-portrait { filter:saturate(.65) brightness(.94); }
-.player-avatar:has(.custom-portrait) .eye-shadow { background:radial-gradient(ellipse 8% 4% at 39% 54%,#4d2845bf,transparent),radial-gradient(ellipse 8% 4% at 61% 54%,#4d2845bf,transparent); }
+.player-avatar:has(.custom-portrait) .eye-shadow { background:radial-gradient(ellipse 8% 4% at 42% 48%,#4d2845bf,transparent),radial-gradient(ellipse 8% 4% at 62% 48%,#4d2845bf,transparent); }
 @media(max-width:380px){ #avatar-fields { grid-template-columns:1fr; } }
