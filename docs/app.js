@@ -1,7 +1,7 @@
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
-import {events} from './catalog-events.js?v=ai-events2';
+import {events} from './catalog-events.js?v=same-opener1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';
 import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,setMusicScene} from './sound.js?v=office-effects1';
@@ -772,7 +772,7 @@ function eventPanel(id, title, rule, round){
  const img=el('img');img.alt='';img.decoding='async';img.hidden=true;
  loadEventArt(id,img);
  const text=el('div',undefined,'comic-caption');
- const label=([20,28].includes(id)?'팀장':id<16||id===25||id===26||id===29?'대표':'부대표')+' 이벤트';
+ const label=([20,28,30].includes(id)?'팀장':id<16||id===25||id===26||id===29?'대표':'부대표')+' 이벤트';
  text.append(el('small',round?round+'라운드 · '+label:label),
   el(round?'h2':'strong',title));
  const flavor=id===2?'대표가 쿠팡 간식 구매를 흔쾌히 승인합니다.':
@@ -1188,7 +1188,17 @@ function render(motion={}){
  const playerStatus=el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':(s.exitRace?'퇴사 게이지 ':'스트레스 ')+p.stress+' / '+stressLimit,'person-status');
  playerName.title=playerName.textContent;
  playerStatus.title=playerStatus.textContent;
- profile.append(playerName,playerStatus);
+ profile.append(playerName);
+ const trickLead=s.phase==='play'?(s.trickLead??s.table[0]?.seat??s.turn):null;
+ if(trickLead===p.seat){
+  const badge=el('span','선','trick-lead-badge');
+  badge.setAttribute('role','img');
+  badge.setAttribute('aria-label','이번 트릭을 시작한 참가자');
+  badge.title=badge.getAttribute('aria-label');
+  const roles=el('div',undefined,'person-role-row');
+  roles.append(badge,playerStatus);
+  profile.append(roles);
+ }else profile.append(playerStatus);
  if(s.phase==='choose'||s.phase==='bid')profile.append(el('small',p.out?'':s.phase==='bid'?(p.submitted?'비딩 제출 완료':'비딩 중'):(p.submitted?'카드 선택 완료':'카드 선택 중')));
  else if(Number.isInteger(p.bid)){
   profile.append(el('small',p.bid===0 && s.zeroBidRisk?'0번 도전':'비딩 '+p.bid,'bid-badge'),el('small','획득 '+p.points,'bid-tally'));
@@ -1214,7 +1224,7 @@ function render(motion={}){
   const status=el('p',canStart?'게임 시작 가능 · '+count+'명 참가':'3명이 모이면 시작할 수 있어요.',canStart?'lobby-status lobby-ready':'lobby-status');
   status.setAttribute('role','status');
   box.append(status);
-  box.append(s.me===0?btn('게임 시작',()=>action('start','round-hand-ai-events-v2'),!canStart,'none'):el('p','방장이 시작하면 손패를 받아요.'));
+  box.append(s.me===0?btn('게임 시작',()=>action('start','round-hand-ai-events-v3'),!canStart,'none'):el('p','방장이 시작하면 손패를 받아요.'));
   return;
  }
  if(s.revealed?.length)box.append(el('p','공개한 카드 · '+s.revealed.map(t=>name(t.seat)+' '+playedLabel(t.card)).join(' / ')));

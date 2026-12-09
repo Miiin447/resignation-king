@@ -329,6 +329,9 @@ header > strong { flex:none; }
 .person-copy { min-width:0; line-height:1.35; }
 .person-copy > strong { display:block; }
 .person-status { color:#42564a; }
+.person-role-row { display:flex; align-items:center; gap:4px; min-width:0; }
+.person-role-row .person-status { min-width:0; }
+.trick-lead-badge { flex:none; display:inline-grid; place-items:center; min-width:1.45em; padding-inline:2px; border:1px solid #976823; border-radius:4px; background:#fff0bc; color:#583c15; font-size:.85em; font-weight:800; line-height:1.2; white-space:nowrap; }
 .person-copy .bid-tally { display:inline; margin-inline-start:6px; white-space:nowrap; }
 #game .player-avatar { margin:0; }
 .round-content { width:min(100%,760px); margin-inline:auto; min-width:0; }

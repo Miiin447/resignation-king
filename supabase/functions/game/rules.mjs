@@ -1,6 +1,6 @@
 export const suits = ['AI','수작업','간식','회의'];
 export const specials = ['연차','대표 직통 호출','업무 지시 캡처','기적의 칼퇴근','저한테 말씀 안 하셨는데요?','최종_진짜최종','그 건은 보류할게요','저희 회사가 하겠습니다','팀즈 좀 봐주세요'];
-export const BID_FEEDBACK_EVENT=28, AI_INDEPENDENCE_EVENT=29;
+export const BID_FEEDBACK_EVENT=28, AI_INDEPENDENCE_EVENT=29, SAME_OPENER_EVENT=30;
 const BID_REVISION_MS=20_000;
 export const events = [
  ['AI 절대주의','AI가 으뜸패'],
@@ -32,7 +32,8 @@ export const events = [
  ['그렇게 하시면 안 돼요','이번 라운드에서 비딩 벌점이 가장 큰 직원은 스트레스 +1. 동점자는 모두 적용하고, 최고 벌점이 0이면 적용하지 않아요.'],
  ['스테이플러 수집가','수작업 카드로 처음 트릭을 이긴 직원은 다음 트릭의 시작권을 오른쪽 직원에게 넘겨요.'],
  ['피드백은 AI로','첫 트릭 후 각자 비딩을 한 번 유지하거나 ±1 수정합니다. 동시에 처리하고, 20초 안에 고르지 않으면 유지합니다.'],
- ['AI에게 끌려다니지 마세요','AI가 선도 수트일 때 AI 카드가 있어도, 라운드에 한 번 다른 일반 수트를 낼 수 있습니다.']
+ ['AI에게 끌려다니지 마세요','AI가 선도 수트일 때 AI 카드가 있어도, 라운드에 한 번 다른 일반 수트를 낼 수 있습니다.'],
+ ['넵. 넵. 넵.','첫 3트릭은 라운드의 첫 선 플레이어가 시작합니다. 4번째 트릭부터는 직전 트릭 승자가 시작합니다.']
 ];
 export const raceEvents={
  4:'비딩에 실패한 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 퇴사 게이지에 반영해요.',
@@ -233,6 +234,11 @@ export function advanceRevisionDeadline(s,now){
  advanceVacantSeats(s,now);
  return true;
 }
+function firstAvailableOpener(s){
+ const index=s.order.indexOf(s.leader);
+ if(index<0)return undefined;
+ return s.order.slice(index).concat(s.order.slice(0,index)).find(seat=>!s.players[seat].left);
+}
 function play(s,p,c,now){
  requireRule(p.seat===s.turn && legal(s,p).includes(c),'차례와 선도 수트를 확인하세요.');
  const entry={seat:p.seat,card:c};
@@ -291,6 +297,7 @@ function play(s,p,c,now){
  s.history.push(result);
  s.table=[];
  s.turn=result.nextLead??w.seat;
+ if(e===SAME_OPENER_EVENT && !lastTrick && s.trick<3)s.turn=firstAvailableOpener(s)??s.turn;
  if(lastTrick)settle(s);else{
   s.trick++;
   if(e===BID_FEEDBACK_EVENT && s.trick===2){
@@ -352,6 +359,10 @@ function advanceVacantSeats(s,now){
    player=active(s).find(p=>p.left && p.bid===null);
    if(player)command={type:'bid',value:0};
   }else if(s.phase==='play' && s.players[s.turn].left){
+   if(s.event===SAME_OPENER_EVENT && s.trick<=3 && !s.table.length){
+    const replacement=firstAvailableOpener(s);
+    if(replacement!==undefined){s.turn=replacement;return;}
+   }
    player=s.players[s.turn];command={type:'play',value:legal(s,player)[0]};
   }
   if(!command)return;
@@ -368,7 +379,9 @@ export function act(s,uid,a,now=Date.now()){
 }
 function move(s,p,a,now){
  if(a.type==='start' && s.phase==='lobby' && p.seat===0 && s.players.length>=3){
-  const supportsAiEvents=a.value==='round-hand-ai-events-v2';
+  const supportsSameOpener=a.value==='round-hand-ai-events-v3';
+  const supportsAiEvents=supportsSameOpener||a.value==='round-hand-ai-events-v2';
+  if(!supportsSameOpener)s.remaining=s.remaining.filter(id=>id!==SAME_OPENER_EVENT);
   if(!supportsAiEvents)s.remaining=s.remaining.filter(id=>id!==BID_FEEDBACK_EVENT && id!==AI_INDEPENDENCE_EVENT);
   s.handGrowth=!!s.exitRace||supportsAiEvents||a.value==='round-hand-v1';
   deal(s);
@@ -411,6 +424,7 @@ export function view(s,uid,spectating=false){
  return {phase,round,...(s.exitRace?{exitRace:true,...(s.carryPressure?{carryPressure:true}:{})}:{}),stressLimit:stressLimit(s),zeroBidRisk:!!s.zeroBidRisk,mode:s.mode??'standard',maxRounds:roundLimit(s),event:event===undefined?null:{id:event,title:events[event][0],text:(s.exitRace && (s.carryPressure?raceEvents:legacyRaceEvents)[event])||events[event][1]},trick,turn,history,table,winners,revealed,
   trickCount:round?handSize(s):null,bidMax:round?bidMaximum(s):null,
   me:me?.seat??null,hand:me?.hand??[],legal:me&&phase==='play'&&turn===me.seat?legal(s,me):[],myBid:me?.bid??null,
+  trickLead:phase==='play'?(table[0]?.seat??turn):null,
   tableLeader:phase==='play'&&table.length?winning(table,event,trick):null,
   bidRevision:phase==='bid-revision'?{until:s.bidRevisionUntil}:null,
   settlement:phase==='score'?{until:s.scoreUntil,confirmed:(s.scoreConfirmed??[]).filter(seat=>!s.players[seat].out&&!s.players[seat].left),total:active(s).filter(p=>!p.left).length}:null,
