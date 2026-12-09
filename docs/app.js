@@ -1,7 +1,7 @@
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
-import {events} from './catalog-events.js?v=stapler1';
+import {events} from './catalog-events.js?v=ai-events2';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';
 import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,setMusicScene} from './sound.js?v=office-effects1';
@@ -281,7 +281,7 @@ function measureSkippedRead(version){
   measurePeer(2);
  }
 }
-const roomChanges=new Set(['start','bid','choose','play','next','chat']);
+const roomChanges=new Set(['start','bid','revise-bid','choose','play','next','chat']);
 async function request(a){
  if(client){
   if(peerSyncAvailable&&(a.code||a.type==='create')){
@@ -671,6 +671,7 @@ function accept(next,sentChat=false){
  }
  updateCountdown();
  updateSettlementProgress();
+ updateBidRevisionProgress();
  if(first&&!s.spectating&&s.phase!=='end')startHeartbeat();
  if(s.phase==='end'){heartbeat?.terminate();heartbeat=null;}
  if(first&&client&&s.signalTopic){
@@ -770,7 +771,7 @@ function eventPanel(id, title, rule, round){
  const img=el('img');img.alt='';img.decoding='async';img.hidden=true;
  loadEventArt(id,img);
  const text=el('div',undefined,'comic-caption');
- const label=(id===20?'팀장':id<16||id===25||id===26?'대표':'부대표')+' 이벤트';
+ const label=([20,28,29].includes(id)?'팀장':id<16||id===25||id===26?'대표':'부대표')+' 이벤트';
  text.append(el('small',round?round+'라운드 · '+label:label),
   el(round?'h2':'strong',title));
  const flavor=id===2?'대표가 쿠팡 간식 구매를 흔쾌히 승인합니다.':
@@ -862,6 +863,7 @@ function trickHint(state){
  const exception=trump>=0 && trump!==suit?' 다른 일반 카드 중에는 으뜸패('+symbols[trump]+')만 '+name+' 카드를 이겨요.':' 다른 종류의 일반 카드는 '+name+' 카드를 이길 수 없어요.';
  if(event===10)return '이번에는 선도 수트를 따르지 않아도 돼요. '+rule+exception;
  if(state.spectating||state.players[state.me]?.out)return name+' 카드가 있으면 '+name+'나 사용 가능한 특수 카드를 낼 수 있어요. '+rule+exception;
+ if(event===29 && suit===0 && follows && state.legal.some(c=>c>=13&&c<52))return 'AI 카드가 있지만, 이번 라운드에 한 번 다른 일반 수트를 낼 수 있어요. '+rule+exception;
  if(follows)return name+' 카드가 있으니 '+name+' 또는 지금 낼 수 있는 특수 카드를 고르세요. '+rule+exception;
  return name+' 카드가 없으니 다른 수트를 내도 돼요.'+exception+' '+rule;
 }
@@ -869,6 +871,7 @@ function roundHint(state){
  switch(state.phase){
   case 'choose':return state.event.id===11?'고른 카드를 오른쪽 참가자에게 동시에 건네요. 왼쪽에서 받은 카드를 포함한 손패로 비딩해요.':'고른 카드를 동시에 공개해요. 공개한 카드도 손패에 남아 이번 라운드에 쓸 수 있어요.';
   case 'bid':return '이번 손패는 '+(state.trickCount??5)+'장이에요. 모두 비딩을 제출하면 예측을 동시에 공개해요.'+(state.event.id===9?' 이번 라운드는 회의로 이기면 2번으로 계산해요.':'');
+  case 'bid-revision':return '수정은 모두 고른 뒤 동시에 공개돼요. 고르지 않으면 기존 비딩을 유지해요.';
   case 'play':return trickHint(state);
   case 'score':return state.exitRace?'이번 비딩 결과와 카드·이벤트의 스트레스 효과를 정산했어요.':'비딩 오차와 카드·이벤트 효과를 합산했어요. 이 방에서는 스트레스 '+(state.stressLimit??10)+' 이상이면 퇴사예요.';
   default:return '';
@@ -1049,6 +1052,19 @@ function renderSettlement(state,title,players){
   },Math.max(0,trickRevealUntil-performance.now()));
  }
 }
+let requestedBidRevisionDeadline;
+function updateBidRevisionProgress(){
+ const until=s?.phase==='bid-revision'?s.bidRevision?.until:null;
+ if(!until){requestedBidRevisionDeadline=undefined;return}
+ const seconds=Math.max(0,Math.ceil((until-s.serverNow-performance.now()+synchronizedAt)/1000));
+ const status=game.querySelector('.bid-revision-progress');
+ const message=seconds?seconds+'초 남았어요.':'선택을 반영하는 중이에요.';
+ if(status&&status.textContent!==message)status.textContent=message;
+ if(!seconds){
+  for(const button of game.querySelectorAll('.bid-revision-options button'))button.disabled=true;
+  if(until!==requestedBidRevisionDeadline){requestedBidRevisionDeadline=until;refresh();}
+ }
+}
 let requestedSettlementDeadline;
 function updateSettlementProgress(){
  const progress=$('settlement-progress'), confirm=$('settlement-next');
@@ -1197,10 +1213,24 @@ function render(motion={}){
   const status=el('p',canStart?'게임 시작 가능 · '+count+'명 참가':'3명이 모이면 시작할 수 있어요.',canStart?'lobby-status lobby-ready':'lobby-status');
   status.setAttribute('role','status');
   box.append(status);
-  box.append(s.me===0?btn('게임 시작',()=>action('start','round-hand-v1'),!canStart,'none'):el('p','방장이 시작하면 손패를 받아요.'));
+  box.append(s.me===0?btn('게임 시작',()=>action('start','round-hand-ai-events-v2'),!canStart,'none'):el('p','방장이 시작하면 손패를 받아요.'));
   return;
  }
  if(s.revealed?.length)box.append(el('p','공개한 카드 · '+s.revealed.map(t=>name(t.seat)+' '+playedLabel(t.card)).join(' / ')));
+ if(s.phase==='bid-revision'){
+  heading('피드백 반영 · 비딩 조정');
+  box.append(el('p',undefined,'bid-revision-progress'));
+  if(s.me===null||me.out)box.append(el('p','참가자들이 비딩을 조정하는 중이에요.'));
+  else if(me.submitted)box.append(el('p','선택 완료 · 다른 참가자를 기다려요.','bid-wait'));
+  else{
+   box.append(el('p','기존 비딩: '+s.myBid+'번'));
+   const choices=el('div',undefined,'bid-choices bid-revision-options');
+   for(const [delta,label] of [[-1,'−1'],[0,'유지'],[1,'+1']]){
+    choices.append(btn(label,()=>action('revise-bid',delta),s.myBid+delta<0||s.myBid+delta>s.trickCount,'none'));
+   }
+   box.append(choices);
+  }
+ }
  if(s.phase==='choose')heading(retiredWatching?'다른 참가자가 카드를 고르는 중':s.event.id===11?'오른쪽에 건넬 한 장':'공개할 한 장');
  const arena=s.phase==='play'?el('div',undefined,'play-arena'):null;
  const tableArea=arena?el('div',undefined,'table-area'):box;
@@ -1220,9 +1250,10 @@ function render(motion={}){
    status.append(el('span',leader?'이 트릭 1위 · '+label(leader.copiedCard??leader.card)+' ('+s.players[leader.seat].name+')':'아직 낸 카드가 없어요.'));
    box.append(status);
   }
-  if(s.trick===1 && !s.table.length){
+  const showRevisedBids=s.event.id===28&&s.trick===2&&!s.table.length;
+  if((s.trick===1 && !s.table.length)||showRevisedBids){
    const reveal=el('div',undefined,motion.newPlay?'bid-reveal motion-bids':'bid-reveal');
-   reveal.append(el('strong','비딩 공개'));
+   reveal.append(el('strong',showRevisedBids?'최종 비딩 공개':'비딩 공개'));
    for(const player of s.players.filter(p=>!p.left && !p.out && Number.isInteger(p.bid))){
     const value=player.bid===0 && s.zeroBidRisk?'0번 도전':player.bid+'번';
     reveal.append(el('span',player.name+' · '+value,player.bid===0 && s.zeroBidRisk?'zero-bid':''));
@@ -1266,7 +1297,7 @@ function render(motion={}){
   const reason=(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1);
   return h.nextLead===undefined?reason:reason+' 스테이플러 수집가 효과로 '+s.players[h.nextLead].name+'님이 다음 트릭을 시작해요.';
  });
- if(results.length && (s.phase==='play' || (!s.forfeitEnd && ['score','end'].includes(s.phase)))){
+ if(results.length && (['play','bid-revision'].includes(s.phase) || (!s.forfeitEnd && ['score','end'].includes(s.phase)))){
   const last=s.history.at(-1);
   if(revealing){
    const result=el('section',undefined,'last-trick');
@@ -1363,7 +1394,7 @@ function render(motion={}){
    }
   }
  }
- if(['choose','play','score','end'].includes(s.phase))board.before(actionPanel);
+ if(['choose','bid-revision','play','score','end'].includes(s.phase))board.before(actionPanel);
  if(s.phase==='play' && s.turn===s.me && !me.out && s.hand.includes(61) && !(s.table.at(-1)?.card<52)){
   const reason=s.hand.length===1?'마지막 한 장이라 복사 효과 없이 낼 수 있어요.':s.table.length?'바로 앞이 특수 카드라 지금은 복사할 수 없어요.':'첫 카드로는 복사할 대상이 없어요.';
   box.append(el('p','최종_진짜최종 · '+reason,'rule-hint'));
@@ -1507,7 +1538,7 @@ for(const event of ['pointerdown','keydown','wheel','touchstart']){
 refreshVisibleLobby();
 setInterval(pollWhileActive,8000,listRooms);
 setInterval(pollWhileActive,4000,refreshLobbyChat);
-setInterval(()=>{updateCountdown();updateSettlementProgress()},500);
+setInterval(()=>{updateCountdown();updateSettlementProgress();updateBidRevisionProgress()},500);
 window.addEventListener('online',()=>heartbeat?.postMessage('pulse'));
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)return;

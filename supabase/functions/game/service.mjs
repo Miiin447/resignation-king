@@ -1,4 +1,4 @@
-import {room,act,view,expireSeats,finishSurvivor,advanceSettlement,raceEvents,legacyRaceEvents} from './rules.mjs';
+import {room,act,view,expireSeats,finishSurvivor,advanceSettlement,advanceRevisionDeadline,raceEvents,legacyRaceEvents} from './rules.mjs';
 
 
 const silenceMs=30_000;
@@ -16,7 +16,7 @@ function expire(state,now){
  if(!open(state)||!state.presence)return false;
  const seats=state.players.filter(p=>tracked(p)&&deadline(state.presence[p.uid]??Infinity)<=now).map(p=>p.seat);
  const disconnected=state.players.filter(p=>tracked(p)&&(state.presence[p.uid]??Infinity)+silenceMs<=now).map(p=>p.seat);
- expireSeats(state,seats,disconnected);
+ expireSeats(state,seats,disconnected,now);
  return seats.length>0;
 }
 function snapshot(code,version,state,uid,now){
@@ -38,7 +38,8 @@ export async function sweep(store, now=Date.now){
    if(!record)return;
    const time=now();
    const expired=expire(record.state,time);
-   if(!advanceSettlement(record.state,time)&&!expired)return;
+   const revised=advanceRevisionDeadline(record.state,time);
+   if(!advanceSettlement(record.state,time)&&!expired&&!revised)return;
    if(await store.save(code,record.version,record.state))return;
   }
   throw Error('방의 연결 상태를 정리하지 못했습니다.');
@@ -105,7 +106,8 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot){
   const now=clock();
   const me=state.players.find(p=>p.uid===uid);
   const expired=expire(state,now);
-  if(advanceSettlement(state,now)||expired){
+  const revised=advanceRevisionDeadline(state,now);
+  if(advanceSettlement(state,now)||expired||revised){
    if(!await store.save(a.code,version,state))continue;
    if(me&&!state.players.includes(me))return {code:a.code,version:version+1,timedOut:true};
    continue;
@@ -160,7 +162,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot){
    return respond(a.code,version,state,uid,now);
   }
   if(a.type!=='join' && (a.round!==state.round || a.phase!==state.phase || a.trick!==(state.trick??0)))throw Error('게임이 이미 진행되었습니다. 현재 화면을 확인하세요.');
-  act(state,uid,a);
+  act(state,uid,a,now);
   advanceSettlement(state,now);
   if(a.type==='join'&&state.expiredLobby)state.expiredLobby=state.expiredLobby.filter(id=>id!==uid);
   state.presence??=Object.fromEntries(state.players.filter(tracked).map(p=>[p.uid,now]));
