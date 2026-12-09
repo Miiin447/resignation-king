@@ -147,6 +147,7 @@ function showCatalogGroup(){
   item.append(img,el('h3',title),el('p',effect));grid.append(item);
  }
 }
+$('catalog-group').querySelector('option[value="event"]').textContent='회사 이벤트 · '+events.length+'종';
 $('catalog-group').onchange=showCatalogGroup;
 $('open-collection').onclick=async()=>{
  const pressure=usesPressure();
@@ -771,7 +772,7 @@ function eventPanel(id, title, rule, round){
  const img=el('img');img.alt='';img.decoding='async';img.hidden=true;
  loadEventArt(id,img);
  const text=el('div',undefined,'comic-caption');
- const label=([20,28,29].includes(id)?'팀장':id<16||id===25||id===26?'대표':'부대표')+' 이벤트';
+ const label=([20,28].includes(id)?'팀장':id<16||id===25||id===26||id===29?'대표':'부대표')+' 이벤트';
  text.append(el('small',round?round+'라운드 · '+label:label),
   el(round?'h2':'strong',title));
  const flavor=id===2?'대표가 쿠팡 간식 구매를 흔쾌히 승인합니다.':
