@@ -107,7 +107,7 @@ Deno.serve(async req=>{
   const id=await sessionUser(req.headers.get('x-office-session')??'');
   if(!id)return reply({error:'게임 세션이 필요합니다.'},401);
   const metrics=payload.peerMetrics;
-  if(Date.now()<Date.parse('2026-12-09T11:30:00Z')&&Array.isArray(metrics)&&metrics.length===3&&
+  if(Date.now()<Date.parse('2026-12-11T15:00:00Z')&&Array.isArray(metrics)&&metrics.length===3&&
      metrics.every(value=>Number.isInteger(value)&&value>=0&&value<=128)&&metrics.some(Boolean)){
    console.log('RK_PEER_V1 '+metrics.join(' '));
   }
