@@ -270,7 +270,7 @@ async function setup(){
 async function newSession(){const r=await fetch('./api/session',{method:'POST'});if(!r.ok)throw Error('로컬 서버로 실행하거나 배포 연결을 설정하세요.');token=(await r.json()).token;localStorage.setItem(key+'-token',token)}
 let roomPeers, verifyPeerSnapshot, peerTag, peerRefreshTimer, peerRefreshVersion;
 let peerAppliedVersion=0, measuredPeerVersion=0, peerMetrics=[0,0,0];
-const peerMetricsEnd=Date.parse('2026-12-09T11:30:00Z');
+const peerMetricsEnd=Date.parse('2026-12-11T15:00:00Z');
 function measurePeer(index){
  if(Date.now()>=peerMetricsEnd)return;
  if(heartbeat)heartbeat.postMessage({peerMetric:index});
