@@ -23,7 +23,7 @@ for(const mode of ['standard','short']) test('feedback choices are private, sing
  assert.equal(s.history.length,1);
  assert.equal(s.bidRevisionUntil,time+20000);
  assert.throws(()=>act(s,'C',{type:'play',value:5},time));
- assert.throws(()=>act(s,'C',{type:'revise-bid',value:-1},time),/게이지 1칸/);
+ assert.throws(()=>act(s,'C',{type:'revise-bid',value:-1},time),/스트레스 1칸/);
  assert.equal(view(s,'A').players[2].submitted,false);
  act(s,'A',{type:'revise-bid',value:1},time);
  assert.equal(view(s,'A').myBid,1);

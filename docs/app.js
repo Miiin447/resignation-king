@@ -125,7 +125,7 @@ const raceSpecialEffects={
  3:'일반 카드에 집니다. 내면 스트레스 1 해소.',
  4:'일반 카드에 집니다. 이 트릭에서 지면 스트레스 1 해소.',
  8:'패배형 카드예요. 이 트릭에서 지면 스트레스 1 해소, 이기면 스트레스 +1.',
- 9:'이 트릭에서는 반드시 집니다. 라운드 정산 때 나를 제외한 재직자 모두의 퇴사 게이지가 2칸 줄어요. 비딩 결과와 무관하며 최저 0칸이에요.'
+ 9:'이 트릭에서는 반드시 집니다. 라운드 정산 때 나를 제외한 재직자 모두의 스트레스가 2칸 줄어요. 비딩 결과와 무관하며 최저 0칸이에요.'
 };
 const raceEventText=new Map();
 const usesPressure=()=>!s||!!s.carryPressure;
@@ -136,7 +136,7 @@ function showCatalogGroup(){
  const grid=$('collected-cards');
  grid.replaceChildren();
  const isEvent=group==='event',isSpecial=group==='special';
- const stressNote=showingRace()?' 스트레스 효과는 비딩 적중 시 퇴사 게이지에 반영돼요.':'';
+ const stressNote=showingRace()?' 스트레스 효과는 비딩을 맞히면 적용돼요.':'';
  $('catalog-rule').textContent=isEvent?'라운드마다 이벤트 한 장을 공개해요.'+stressNote:
   isSpecial?'특수 카드는 선도 수트와 관계없이 낼 수 있어요.'+(showingRace()?' 보통 스트레스 효과는 비딩 적중 시 반영돼요. 〈권영찬 선생님의 은총〉은 예외예요.':''):
   '보통 선도 수트 중 숫자가 가장 높은 카드가 이겨요. 으뜸패는 다른 수트의 일반 카드를 이겨요. 이벤트에 따라 달라져요.';
@@ -309,7 +309,7 @@ function updateGuideGoal(race,pressure){
  $('guide-pressure').hidden=!pressure;
  $('guide-race-penalty').hidden=!!pressure;
  document.querySelectorAll('[data-survival-guide]').forEach(section=>{section.hidden=!!race});
- $('guide-score-intro').textContent=race?'3~6명이 플레이해요. 퇴사 게이지는 라운드 정산에서 바뀌어요.':'3~6명이 플레이해요. 스트레스는 라운드 정산에서 적용돼요.';
+ $('guide-score-intro').textContent=race?'3~6명이 플레이해요. 스트레스는 라운드 정산에서 바뀌어요.':'3~6명이 플레이해요. 스트레스는 라운드 정산에서 적용돼요.';
 }
 function updateRoomGuide(state){
  updateGuideGoal(state.exitRace,state.carryPressure);
@@ -320,7 +320,7 @@ function updateRoomGuide(state){
  $('guide-room-profile').hidden=false;
  $('guide-room-mode').textContent=modeName(state.mode)+' 모드 · '+(state.exitRace?'먼저 퇴사하기':'생존 규칙');
  $('guide-round-limit').textContent='최대 '+rounds+'라운드';
- $('guide-stress-limit').textContent=state.exitRace?'퇴사 게이지 '+stress+'칸이 우승 기준':'스트레스 '+stress+' 이상이면 퇴사';
+ $('guide-stress-limit').textContent=state.exitRace?'스트레스 '+stress+'칸에 먼저 도달하면 우승':'스트레스 '+stress+' 이상이면 퇴사';
  const hand=$('guide-room-hand');
  hand.hidden=!state.round||!state.trickCount;
  if(!hand.hidden)hand.textContent='이번 라운드 손패 '+state.trickCount+'장';
@@ -809,7 +809,7 @@ function appendTrickStress(container,state,trick){
  for(const {seat,amount,card} of trick.stressEffects){
   const source=card===undefined?state.event.title:face(card);
   const item=el('li',state.players[seat].name+' · '+source+' 효과로 ');
-  item.append(el('strong',state.exitRace&&card===KWON_BLESSING_CARD?'퇴사 게이지 −2':stressEffect(amount)));
+  item.append(el('strong',state.exitRace&&card===KWON_BLESSING_CARD?'스트레스 −2':stressEffect(amount)));
   if(state.exitRace)item.append(card===KWON_BLESSING_CARD?' · 비딩 결과와 무관하게 정산':' · 비딩 적중 시 반영');
   list.append(item);
  }
@@ -923,12 +923,12 @@ let handObserver, bidDraft, settlementKey;
 function bidOutcomes(state){
  if(state.exitRace){
   const panel=el('div',undefined,'bid-outcomes');
-  for(const [title,good,bad] of [['일반 비딩','적중 +1','실패 기본 0'],['0 비딩 · 게이지 1칸부터','적중 +2','실패 −1']]){
+  for(const [title,good,bad] of [['일반 비딩','적중 +1','실패 기본 0'],['0 비딩 · 스트레스 1칸부터','적중 +2','실패 −1']]){
    const item=el('div',undefined,'bid-outcome');
    item.append(el('strong',title),el('p',good+' · '+bad));
    panel.append(item);
   }
-  panel.append(el('p','비딩을 맞히면 일반적인 카드·이벤트의 스트레스 효과가 게이지에 최대 1칸 반영돼요. 라운드당 최대 +2칸이에요.','bid-event-note'));
+  panel.append(el('p','비딩을 맞히면 일반적인 카드·이벤트 효과에 따라 스트레스가 최대 1칸 늘거나 줄어요. 라운드당 최대 +2칸이에요.','bid-event-note'));
   if(state.players[state.me]?.pendingPressure)panel.append(el('p','지난 라운드에서 예약된 스트레스 +1은 이번 비딩을 맞히면 반영돼요.','bid-event-note'));
   return panel;
  }
@@ -967,9 +967,9 @@ function scoreCard(state,player,name){
   if(error&&player.delta)detail.push('비딩 실패로 트릭의 스트레스 효과 제외');
   if(!error&&base===2&&!modifier&&player.delta>0)detail.push('라운드 상한 +2 적용');
   if(carried)detail.push(error?'예약된 스트레스 소멸':'예약된 스트레스 +1 포함');
-  if(blessingRecovery)detail.push('〈권영찬 선생님의 은총〉 퇴사 게이지 −'+blessingRecovery);
+  if(blessingRecovery)detail.push('〈권영찬 선생님의 은총〉 스트레스 −'+blessingRecovery);
   detail.push('이번 라운드 '+signed(change)+'칸');
-  card.append(el('p',detail.join(' · ')),el('p','퇴사 게이지 '+player.stress+' / '+state.stressLimit));
+  card.append(el('p',detail.join(' · ')),el('p','스트레스 '+player.stress+' / '+state.stressLimit));
   if(player.pendingPressure&&state.phase==='score')card.append(el('p','〈'+state.event.title+'〉 스트레스 +1 예약 · 다음 라운드 비딩 적중 시 반영'));
   return card;
  }
@@ -1002,7 +1002,7 @@ function scoreCard(state,player,name){
 function winnerReason(state,player){
  if(state.forfeitEnd)return player.name+' · 경기 가능한 마지막 참가자로 부전승';
  if(!state.exitRace)return player.name+' · '+(state.players.filter(p=>!p.left&&!p.out).length===1?'마지막까지 생존':'정산 기준 최저 스트레스 '+player.stress);
- if(!player.out)return player.name+' · '+state.round+'라운드 종료, 가장 높은 퇴사 게이지 '+player.stress+'칸';
+ if(!player.out)return player.name+' · '+state.round+'라운드 종료, 가장 높은 스트레스 '+player.stress+'칸';
  const bid=player.bid===0?'0 비딩':'비딩';
  return player.name+' · '+bid+' 적중으로 '+player.raceScore.change+'칸 획득 → 퇴사 목표 '+state.stressLimit+'칸 도달';
 }
@@ -1018,7 +1018,7 @@ function renderRanking(state){
   const row=el('li',undefined,player.seat===state.me?'ranking-mine':'');
   const name=el('span',player.name,'ranking-name');
   if(player.seat===state.me)name.append(el('small',' (나)'));
-  row.append(el('strong',rank,'ranking-place'),name,el('span',(state.exitRace?'퇴사 게이지 ':'스트레스 ')+player.stress,'ranking-stress'));
+  row.append(el('strong',rank,'ranking-place'),name,el('span','스트레스 '+player.stress,'ranking-stress'));
   list.append(row);
  }
  for(const player of first)appendRow(player,first.length>1?'공동 1위':'1위');
@@ -1196,7 +1196,7 @@ function render(motion={}){
  seatSources.set(p.seat,avatar);
  item.append(avatar,profile);
  const playerName=el('strong',name(p.seat)+(p.seat===s.me?' (나)':''));
- const playerStatus=el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':(s.exitRace?'퇴사 게이지 ':'스트레스 ')+p.stress+' / '+stressLimit,'person-status');
+ const playerStatus=el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+p.stress+' / '+stressLimit,'person-status');
  playerName.title=playerName.textContent;
  playerStatus.title=playerStatus.textContent;
  profile.append(playerName);
