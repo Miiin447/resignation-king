@@ -785,9 +785,6 @@ body:has(#entrance:not([hidden])) #lobby-chat-log > p { overflow-wrap:anywhere; 
 
 #entrance .lobby-presence { padding:5px clamp(8px,2vw,22px); color:#263b32; font-size:13px; min-width:0; }
 .lobby-presence summary { cursor:pointer; overflow-wrap:anywhere; }
-#presence-aliases { max-height:100px; overflow:auto; margin-block:5px; }
-#presence-aliases ul { margin:0 0 5px; padding-inline-start:22px; overflow-wrap:anywhere; }
-#presence-aliases p { margin:0 0 5px; }
 
 @media (max-width: 480px) {
  #settlement-body .round-score p, #settlement-body .blessing-save {
@@ -842,4 +839,22 @@ body:has(#entrance:not([hidden])) #lobby-chat-log > p { overflow-wrap:anywhere; 
 .final-result .ranking-winner .ranking-place { color:#715016; }
 .final-result .ranking-reason { word-break:keep-all; overflow-wrap:anywhere; }
 
-.room-title .lobby-presence { width:fit-content; max-width:100%; font-size:13px; line-height:1.45; color:#305448; }
+
+
+.room-heading-line,.presence-heading,#presence-pages:not([hidden]) { display:flex; align-items:center; gap:8px; }
+.room-heading-line h2 { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+#game .room-heading-line .room-presence-trigger {
+ flex:none; margin:0; padding:2px 7px; min-height:24px; border:1px solid var(--line);
+ border-radius:5px; background:#f4f6f1; color:#355448; font:inherit; font-size:12px; white-space:nowrap;
+}
+#entrance button.lobby-presence { margin:0; background:transparent; text-align:start; border:0; }
+#presence-dialog { box-sizing:border-box; width:min(340px,calc(100vw - 24px)); padding:14px; border:1px solid var(--line); border-radius:12px; color:#263b32; background:#fffdf7; }
+#presence-dialog::backdrop { background:#18251f80; }
+.presence-heading { justify-content:space-between; }
+.presence-heading h2 { margin:0; font-size:18px; }
+#presence-summary { margin:8px 0; font-size:13px; }
+#presence-aliases { margin:0; padding:0; list-style:none; }
+#presence-aliases li { display:flex; align-items:center; gap:10px; padding:5px 0; border-top:1px solid var(--line); font-size:14px; overflow-wrap:anywhere; }
+#presence-aliases li span { flex:none; color:#53685c; font-size:12px; }
+#presence-pages:not([hidden]) { justify-content:center; margin-top:8px; }
+#presence-pages span { font-size:13px; }

@@ -211,28 +211,40 @@ window.addEventListener('storage',event=>{
  publishPresence();
 });
 
-const lobbyPresencePanel=$('lobby-presence');
+const presenceDialog=$('presence-dialog');
+let presenceSnapshot, presencePage=0, roomLobbyLabel='로비 ···';
+function renderPresencePage(){
+ const groups=presenceSnapshot?.aliases;
+ const entries=groups?[...groups.main.map(name=>['메인 대기',name]),...groups.room.map(name=>['대기방',name])]:[];
+ const pages=Math.max(1,Math.ceil(entries.length/4));
+ presencePage=Math.min(presencePage,pages-1);
+ $('presence-summary').textContent=$('presence-counts').textContent;
+ const list=$('presence-aliases');list.replaceChildren();
+ for(const [group,name] of entries.slice(presencePage*4,presencePage*4+4)){
+  const row=el('li');row.append(el('span',group),el('strong',name));list.append(row);
+ }
+ if(groups&&!entries.length)list.append(el('li','공개한 대기 별명이 없어요.'));
+ $('presence-pages').hidden=pages===1;
+ $('presence-page').textContent=(presencePage+1)+' / '+pages;
+ $('presence-prev').disabled=presencePage===0;
+ $('presence-next').disabled=presencePage===pages-1;
+}
+function openPresence(){
+ presencePage=0;renderPresencePage();presenceDialog.showModal();
+}
+$('lobby-presence').onclick=openPresence;
+$('presence-prev').onclick=()=>{presencePage--;renderPresencePage()};
+$('presence-next').onclick=()=>{presencePage++;renderPresencePage()};
+presenceDialog.onclose=()=>{const trigger=s?$('room-lobby-count'):$('lobby-presence');trigger?.focus({preventScroll:true})};
 function renderPresence(summary,state){
- const roomLobbyLabel=summary?'메인 로비 대기 '+summary.main+'명':'메인 로비 인원 확인 불가';
+ presenceSnapshot=summary;
+ roomLobbyLabel=summary?'로비 '+summary.main+'명':'로비 확인 불가';
  const roomCount=$('room-lobby-count');
- if(roomCount && roomCount.textContent!==roomLobbyLabel)roomCount.textContent=roomLobbyLabel;
- const counts=$('presence-counts'), aliases=$('presence-aliases');
- const label=summary
+ if(roomCount)roomCount.textContent=roomLobbyLabel;
+ $('presence-counts').textContent=summary
   ? '접속 '+(summary.main+summary.room+summary.playing)+'명 · 메인 대기 '+summary.main+'명 · 대기방 '+summary.room+'명 · 경기 중 '+summary.playing+'명'
   : state==='unsupported'?'이 환경에서는 접속 현황을 표시할 수 없어요.':'접속 현황을 확인할 수 없어요.';
- if(counts.textContent!==label)counts.textContent=label;
- aliases.replaceChildren();
- aliases.hidden=!summary;
- if(!summary)return;
- for(const [activity,title] of [['main','메인 대기'],['room','대기방']]){
-  const names=summary.aliases[activity];
-  if(names.length){
-   const list=el('ul');list.setAttribute('aria-label',title+' 공개 별명');
-   list.append(...names.map(name=>el('li',name)));
-   aliases.append(el('p',title+' 공개 별명'),list);
-  }
- }
- if(!aliases.childElementCount)aliases.append(el('p','공개한 대기 별명이 없어요.'));
+ if(presenceDialog.open)renderPresencePage();
 }
 
 async function startPresence(restored){
@@ -1201,10 +1213,12 @@ function render(motion={}){
   copyNoticeTimer=setTimeout(()=>{notice.textContent=''},2400);
  },false,'none'));
  const roomTitle=el('div',undefined,'room-title');
- roomTitle.append(bar.firstChild,el('p',roomState+' · '+modeName(s.mode)+' · '+(s.exitRace?'먼저 퇴사하기':'생존 규칙')+' · '+(s.round?s.round+'/':'최대 ')+(s.maxRounds??10)+'라운드','meta'));
- lobbyPresencePanel.querySelector('#presence-counts').hidden=true;
- lobbyPresencePanel.querySelector('#room-lobby-count').hidden=false;
- roomTitle.append(lobbyPresencePanel);
+ const roomHeading=el('div',undefined,'room-heading-line');
+ const lobbyButton=el('button',roomLobbyLabel,'room-presence-trigger');
+ lobbyButton.type='button';lobbyButton.id='room-lobby-count';lobbyButton.onclick=openPresence;
+ lobbyButton.setAttribute('aria-haspopup','dialog');lobbyButton.setAttribute('aria-controls','presence-dialog');
+ roomHeading.append(bar.firstChild,lobbyButton);
+ roomTitle.append(roomHeading,el('p',roomState+' · '+modeName(s.mode)+' · '+(s.exitRace?'먼저 퇴사하기':'생존 규칙')+' · '+(s.round?s.round+'/':'최대 ')+(s.maxRounds??10)+'라운드','meta'));
  bar.prepend(roomTitle);
  const controls=el('div',undefined,'room-controls');
  controls.append(bar.lastChild,btn('방 나가기',leaveRoom,false,'none'));bar.append(controls);
