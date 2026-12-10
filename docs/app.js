@@ -4,7 +4,7 @@ import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.j
 import {events} from './catalog-events.js?v=event-balance2';
 import {cardArrivals,cardFlight} from './card-arrival.mjs';
 import {url as hostedUrl,publishableKey} from './config.js';
-import {cardArt} from './scene.js?v=hold-expression1';
+import {cardArt} from './scene.js?v=kwon-blessing1';
 import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,setMusicScene} from './sound.js?v=office-effects1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
@@ -58,7 +58,8 @@ document.addEventListener('change',event=>{
 });
 document.addEventListener('cancel',()=>playSound('close'),true);
 volumeInput.addEventListener('change',previewSound);
-const symbols=['AI','수작업','간식','회의'], special=['연차','대표 직통 호출','업무 지시 캡처','기적의 칼퇴근','저한테 말씀 안 하셨는데요?','최종_진짜최종','그 건은 보류할게요','저희 회사가 하겠습니다','팀즈 좀 봐주세요'];
+const symbols=['AI','수작업','간식','회의'], special=['연차','대표 직통 호출','업무 지시 캡처','기적의 칼퇴근','저한테 말씀 안 하셨는데요?','최종_진짜최종','그 건은 보류할게요','저희 회사가 하겠습니다','팀즈 좀 봐주세요','권영찬 선생님의 은총'];
+const KWON_BLESSING_CARD=65;
 const face=c=>c<52?symbols[Math.floor(c/13)]:special[faceIndexFor(c)-52];
 const label=c=>face(c)+(c<52?' '+(c%13+1):'');
 const workCards = [
@@ -123,7 +124,8 @@ $('avatar-random').onclick=()=>{saveAvatar(null);$('avatar-editor').close()};
 const raceSpecialEffects={
  3:'일반 카드에 집니다. 내면 스트레스 1 해소.',
  4:'일반 카드에 집니다. 이 트릭에서 지면 스트레스 1 해소.',
- 8:'패배형 카드예요. 이 트릭에서 지면 스트레스 1 해소, 이기면 스트레스 +1.'
+ 8:'패배형 카드예요. 이 트릭에서 지면 스트레스 1 해소, 이기면 스트레스 +1.',
+ 9:'이 트릭에서는 반드시 집니다. 라운드 정산 때 나를 제외한 재직자 모두의 퇴사 게이지가 2칸 줄어요. 비딩 결과와 무관하며 최저 0칸이에요.'
 };
 const raceEventText=new Map();
 const usesPressure=()=>!s||!!s.carryPressure;
@@ -136,7 +138,7 @@ function showCatalogGroup(){
  const isEvent=group==='event',isSpecial=group==='special';
  const stressNote=showingRace()?' 스트레스 효과는 비딩 적중 시 퇴사 게이지에 반영돼요.':'';
  $('catalog-rule').textContent=isEvent?'라운드마다 이벤트 한 장을 공개해요.'+stressNote:
-  isSpecial?'특수 카드는 선도 수트와 관계없이 낼 수 있어요.'+stressNote:
+  isSpecial?'특수 카드는 선도 수트와 관계없이 낼 수 있어요.'+(showingRace()?' 보통 스트레스 효과는 비딩 적중 시 반영돼요. 〈권영찬 선생님의 은총〉은 예외예요.':''):
   '보통 선도 수트 중 숫자가 가장 높은 카드가 이겨요. 으뜸패는 다른 수트의 일반 카드를 이겨요. 이벤트에 따라 달라져요.';
  const count=isEvent?events.length:isSpecial?special.length:13;
  for(let i=0;i<count;i++){
@@ -751,7 +753,8 @@ const specialNotes = [
  ['제발 이번이 진짜 최종이길…','바로 앞 일반 카드의 수트와 숫자를 복사해요. 원본과 공동 1위면 이 카드가 이겨요. 복사할 수 없으면 낼 수 없지만, 마지막 한 장이면 효과 없이 냅니다.'],
  ['잠깐, 그 건은 보류할게요.','이미 나온 가장 강한 일반 카드 한 장을 승리 후보에서 제외해요. 선도 수트는 유지돼요. 앞에 일반 카드가 없으면 효과 없이 내는 패배형 카드예요.'],
  ['네, 저희 회사가 하겠습니다.','이번 트릭의 선도 수트 14가 돼요. 먼저 내면 뒤에 처음 나온 일반 카드의 수트를 따르고, 끝까지 일반 카드가 없으면 패배형이에요. 낮은 숫자가 이기는 규칙도 적용돼요.'],
- ['제발 읽기만이라도…','패배형 카드예요. 이 트릭에서 지면 스트레스 2 회복, 이기면 스트레스 +1이에요.']
+ ['제발 읽기만이라도…','패배형 카드예요. 이 트릭에서 지면 스트레스 2 회복, 이기면 스트레스 +1이에요.'],
+ ['선생님, 그것만은 제발…','이 트릭에서는 반드시 집니다. 라운드 정산 때 나를 제외한 재직자 모두의 스트레스를 2 회복해요. 최저 0이에요.']
 ];
 const eventImages=new Map();
 async function loadEventArt(id,image){
@@ -802,12 +805,12 @@ function stressEffect(amount){return amount>0?'스트레스 +'+amount:'스트레
 function appendTrickStress(container,state,trick){
  if(!trick.stressEffects?.length)return;
  const list=el('ul',undefined,'trick-stress');
- list.setAttribute('aria-label',state.exitRace?'비딩 적중 시 퇴사 게이지에 반영되는 스트레스':'이번 트릭에서 정산에 반영되는 스트레스');
+ list.setAttribute('aria-label','이번 트릭에서 정산에 반영되는 효과');
  for(const {seat,amount,card} of trick.stressEffects){
   const source=card===undefined?state.event.title:face(card);
   const item=el('li',state.players[seat].name+' · '+source+' 효과로 ');
-  item.append(el('strong',stressEffect(amount)));
-  if(state.exitRace)item.append(' · 비딩 적중 시 반영');
+  item.append(el('strong',state.exitRace&&card===KWON_BLESSING_CARD?'퇴사 게이지 −2':stressEffect(amount)));
+  if(state.exitRace)item.append(card===KWON_BLESSING_CARD?' · 비딩 결과와 무관하게 정산':' · 비딩 적중 시 반영');
   list.append(item);
  }
  container.append(list);
@@ -838,6 +841,7 @@ function baseTrickReason(result,event,trick,trickCount){
    if(event===15&&others.some(isCapture))return '오늘은 캡처가 호출을 막을 수 없어 대표 직통 호출이 이겼어요.';
    return '대표 직통 호출이 이번 트릭에서 가장 강한 카드예요.';
   }
+  if(result.table[0]?.card===KWON_BLESSING_CARD)return '〈권영찬 선생님의 은총〉은 반드시 지므로 다음으로 먼저 낸 '+face(card)+' 카드가 이겼어요.';
   return '모두 패배형 특수 카드라 먼저 낸 '+face(card)+' 카드가 이겼어요.';
  }
  const suit=Math.floor(card/13), low=lowWins(event,suit);
@@ -924,7 +928,7 @@ function bidOutcomes(state){
    item.append(el('strong',title),el('p',good+' · '+bad));
    panel.append(item);
   }
-  panel.append(el('p','비딩을 맞히면 카드·이벤트의 스트레스 효과가 게이지에 최대 1칸 반영돼요. 라운드당 최대 +2칸이에요.','bid-event-note'));
+  panel.append(el('p','비딩을 맞히면 일반적인 카드·이벤트의 스트레스 효과가 게이지에 최대 1칸 반영돼요. 라운드당 최대 +2칸이에요.','bid-event-note'));
   if(state.players[state.me]?.pendingPressure)panel.append(el('p','지난 라운드에서 예약된 스트레스 +1은 이번 비딩을 맞히면 반영돼요.','bid-event-note'));
   return panel;
  }
@@ -957,12 +961,13 @@ function scoreCard(state,player,name){
  const signed=n=>n>0?'+'+n:String(n);
  card.append(el('p','예측 '+player.bid+'번 · 실제 '+player.points+'번 → '+(error?'오차 +'+error:'적중')));
  if(state.exitRace){
-  const {base,modifier,change,carried}=player.raceScore;
+  const {base,modifier,change,carried,blessingRecovery}=player.raceScore;
   const detail=['비딩 '+signed(base)];
   if(modifier)detail.push(stressEffect(modifier)+' 반영');
   if(error&&player.delta)detail.push('비딩 실패로 트릭의 스트레스 효과 제외');
   if(!error&&base===2&&!modifier&&player.delta>0)detail.push('라운드 상한 +2 적용');
   if(carried)detail.push(error?'예약된 스트레스 소멸':'예약된 스트레스 +1 포함');
+  if(blessingRecovery)detail.push('〈권영찬 선생님의 은총〉 퇴사 게이지 −'+blessingRecovery);
   detail.push('이번 라운드 '+signed(change)+'칸');
   card.append(el('p',detail.join(' · ')),el('p','퇴사 게이지 '+player.stress+' / '+state.stressLimit));
   if(player.pendingPressure&&state.phase==='score')card.append(el('p','〈'+state.event.title+'〉 스트레스 +1 예약 · 다음 라운드 비딩 적중 시 반영'));
@@ -986,7 +991,9 @@ function scoreCard(state,player,name){
  const eventDelta=player.delta-cardDelta+player.penalty-error-zeroDelta;
  if(eventDelta)effects.push('〈'+state.event.title+'〉 '+signed(eventDelta));
  if(zeroDelta)effects.push('0 비딩 '+(zeroDelta<0?'성공 −1':'실패 +1'));
- const net=player.delta+player.penalty;
+ const recovered=state.history.reduce((sum,trick)=>sum-((trick.stressEffects??[]).find(effect=>effect.card===KWON_BLESSING_CARD&&effect.seat===player.seat)?.amount??0),0);
+ if(recovered)effects.push('〈권영찬 선생님의 은총〉 −'+recovered);
+ const net=player.delta+player.penalty-recovered;
  const outcome='스트레스 '+player.stress+(net===0?' 유지':player.stress===0?' (최저 0)':'');
  effects.push(outcome);
  card.append(el('p',effects.join(' → ')));
@@ -1228,7 +1235,7 @@ function render(motion={}){
   const status=el('p',canStart?'게임 시작 가능 · '+count+'명 참가':'3명이 모이면 시작할 수 있어요.',canStart?'lobby-status lobby-ready':'lobby-status');
   status.setAttribute('role','status');
   box.append(status);
-  box.append(s.me===0?btn('게임 시작',()=>action('start','round-hand-ai-events-v3'),!canStart,'none'):el('p','방장이 시작하면 손패를 받아요.'));
+  box.append(s.me===0?btn('게임 시작',()=>action('start','round-hand-ai-events-v4'),!canStart,'none'):el('p','방장이 시작하면 손패를 받아요.'));
   return;
  }
  if(s.revealed?.length)box.append(el('p','공개한 카드 · '+s.revealed.map(t=>name(t.seat)+' '+playedLabel(t.card)).join(' / ')));
