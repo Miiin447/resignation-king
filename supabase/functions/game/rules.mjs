@@ -410,6 +410,7 @@ function move(s,p,a,now){
  if(a.type==='revise-bid' && s.phase==='bid-revision' && now<s.bidRevisionUntil && !p.bot && p.bidRevision===undefined && [-1,0,1].includes(a.value)){
   const nextBid=p.bid+a.value;
   requireRule(nextBid>=0 && nextBid<=handSize(s),'수정 비딩은 0부터 이번 라운드 트릭 수 사이여야 합니다.');
+  requireRule(!s.exitRace||nextBid!==0||p.stress>=1||p.left,'0 비딩은 퇴사 게이지 1칸부터 도전할 수 있어요.');
   p.bidRevision=a.value;
   advanceBidRevision(s,now);
   return;
