@@ -144,3 +144,39 @@ test('compact lobby and guide provide scroll containers for oversized content',(
  assert.match(css,/@media\(max-width:760px\), \(max-height:480px\)\s*\{\s*#entrance #rooms\s*\{[^}]*min-height:44px;[^}]*overflow-y:auto/);
  assert.match(readFileSync(new URL('../docs/index.html',import.meta.url),'utf8'),/id="lobby-guide-page" tabindex="0"/);
 });
+
+test('the card catalog opens with bundled rule text during a failed request',async()=>{
+ let shown=0;
+ const opener={},dialog={showModal(){this.open=true}};
+ runInNewContext(section("$('open-collection').onclick=async()=>{",'const invite='),{
+  $:id=>id==='collection'?dialog:opener,
+  usesPressure:()=>true,showingRace:()=>true,raceEventText:new Map(),previewOnly:false,
+  ready:Promise.resolve(),request:async()=>{throw Error('offline')},showCatalogGroup(){shown++}
+ });
+ const opening=opener.onclick();
+ assert.equal(dialog.open,true);
+ await opening;
+ assert.equal(shown,1);
+});
+
+test('mobile lobby chat restores all cached messages in the scrollable drawer',()=>{
+ const log={id:'lobby-chat-log',children:[],scrollHeight:200,clientHeight:90,scrollTop:0,replaceChildren(...children){this.children=children}};
+ const context={
+  chatCursors:new Map(),entrance:{hidden:false},mobileChat:{open:false},
+  lobbyChatPager:{update(rows){log.children=rows.slice(0,1)}},$:()=>log,
+  el:(tag,text)=>({tag,text,dataset:{},append(){}}),playSound(){}
+ };
+ const functions=runInNewContext(section('function renderCachedLobbyChat()','let readingLobbyChat')+
+  '\n({appendMessages,renderCachedLobbyChat})',context);
+ const messages=Array.from({length:4},(_,i)=>({id:i+1,name:'직원',text:'예시'}));
+ functions.appendMessages(log,messages,4);
+ assert.equal(log.children.length,1);
+ context.mobileChat.open=true;
+ functions.renderCachedLobbyChat();
+ assert.equal(log.children.length,4);
+ assert.equal(log.children[0].dataset.entry,'1');
+ context.mobileChat.open=false;
+ functions.renderCachedLobbyChat();
+ assert.equal(log.children.length,1);
+ assert.equal(log.children[0].dataset.entry,'4');
+});
