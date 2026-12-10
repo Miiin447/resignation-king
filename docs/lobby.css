@@ -841,3 +841,5 @@ body:has(#entrance:not([hidden])) #lobby-chat-log > p { overflow-wrap:anywhere; 
 }
 .final-result .ranking-winner .ranking-place { color:#715016; }
 .final-result .ranking-reason { word-break:keep-all; overflow-wrap:anywhere; }
+
+.room-lobby-count { display:inline-block; font-size:13px; line-height:1.45; color:#305448; }

@@ -211,7 +211,11 @@ window.addEventListener('storage',event=>{
  publishPresence();
 });
 
+let roomLobbyLabel='메인 로비 인원 확인 중…';
 function renderPresence(summary,state){
+ roomLobbyLabel=summary?'메인 로비 대기 '+summary.main+'명':'메인 로비 인원 확인 불가';
+ const roomCount=$('room-lobby-count');
+ if(roomCount && roomCount.textContent!==roomLobbyLabel)roomCount.textContent=roomLobbyLabel;
  const counts=$('presence-counts'), aliases=$('presence-aliases');
  const label=summary
   ? '접속 '+(summary.main+summary.room+summary.playing)+'명 · 메인 대기 '+summary.main+'명 · 대기방 '+summary.room+'명 · 경기 중 '+summary.playing+'명'
@@ -1198,6 +1202,8 @@ function render(motion={}){
  },false,'none'));
  const roomTitle=el('div',undefined,'room-title');
  roomTitle.append(bar.firstChild,el('p',roomState+' · '+modeName(s.mode)+' · '+(s.exitRace?'먼저 퇴사하기':'생존 규칙')+' · '+(s.round?s.round+'/':'최대 ')+(s.maxRounds??10)+'라운드','meta'));
+ const lobbyCount=el('span',roomLobbyLabel,'room-lobby-count');
+ lobbyCount.id='room-lobby-count';roomTitle.append(lobbyCount);
  bar.prepend(roomTitle);
  const controls=el('div',undefined,'room-controls');
  controls.append(bar.lastChild,btn('방 나가기',leaveRoom,false,'none'));bar.append(controls);
