@@ -37,7 +37,7 @@ export const events = [
  ['넵. 넵. 넵.','첫 3트릭은 라운드의 첫 선 플레이어가 시작합니다. 4번째 트릭부터는 직전 트릭 승자가 시작합니다.']
 ];
 export const raceEvents={
- 4:'비딩에 실패한 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 퇴사 게이지에 반영해요.',
+ 4:'비딩에 실패한 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 스트레스에 반영해요.',
  5:'비딩을 맞히면 스트레스 +1.',
  7:'AI로 트릭을 이길 때마다 스트레스 +1.',
  12:'첫 트릭 승자는 스트레스 +1.',
@@ -46,17 +46,17 @@ export const raceEvents={
  18:'다른 직원이 간식을 낸 트릭을 간식 이외의 카드로 이기면 스트레스 +1. 직원마다 라운드에 한 번.',
  19:'첫 트릭과 마지막 트릭 승자는 각각 스트레스 +1. 트릭이 하나면 한 번만 적용돼요.',
  20:'연차로 트릭에서 질 때마다 스트레스 +1.',
- 21:'비딩보다 많이 이긴 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 퇴사 게이지에 반영해요.',
+ 21:'비딩보다 많이 이긴 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 스트레스에 반영해요.',
  22:'간식이 으뜸패예요. 간식으로 트릭을 이길 때마다 스트레스 +1.',
  24:'두 트릭을 연속으로 이기면 스트레스 +1. 직원마다 라운드에 한 번만 적용돼요.',
  25:'트릭 2위는 스트레스 +1. 직원마다 라운드에 한 번만 적용돼요. 패배형 카드와 보류된 카드는 제외해요.',
- 26:'비딩 오차가 가장 큰 직원 모두 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 퇴사 게이지에 반영해요. 전원 적중하면 효과가 없어요.'
+ 26:'비딩 오차가 가장 큰 직원 모두 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 스트레스에 반영해요. 전원 적중하면 효과가 없어요.'
 };
 export const legacyRaceEvents={
  ...raceEvents,
- 4:'비딩에 실패하면 이번 라운드 퇴사 게이지 −1.',
- 21:'비딩보다 많이 이기면 이번 라운드 퇴사 게이지 −1.',
- 26:'이번 라운드에서 비딩 오차가 가장 큰 직원 모두 퇴사 게이지 −1. 전원 적중하면 효과가 없어요.'
+ 4:'비딩에 실패하면 이번 라운드 스트레스 −1.',
+ 21:'비딩보다 많이 이기면 이번 라운드 스트레스 −1.',
+ 26:'이번 라운드에서 비딩 오차가 가장 큰 직원 모두 스트레스 −1. 전원 적중하면 효과가 없어요.'
 };
 export const deck = Array.from({length:KWON_BLESSING_CARD+1},(_,i)=>i).filter(c=>c!==53 && c!==54);
 export const suit = c => c < 52 ? Math.floor(c/13) : -1;
@@ -422,13 +422,13 @@ function move(s,p,a,now){
   return;
  }
  if(a.type==='bid' && s.phase==='bid' && p.bid===null && Number.isInteger(a.value) && a.value>=0 && a.value<=bidMaximum(s)){
-  requireRule(!s.exitRace||a.value!==0||p.stress>=1||p.left,'0 비딩은 퇴사 게이지 1칸부터 도전할 수 있어요.');
+  requireRule(!s.exitRace||a.value!==0||p.stress>=1||p.left,'0 비딩은 스트레스 1칸부터 도전할 수 있어요.');
   p.bid=a.value;if(players.every(x=>x.bid!==null))s.phase='play';return;
  }
  if(a.type==='revise-bid' && s.phase==='bid-revision' && now<s.bidRevisionUntil && !p.bot && p.bidRevision===undefined && [-1,0,1].includes(a.value)){
   const nextBid=p.bid+a.value;
   requireRule(nextBid>=0 && nextBid<=handSize(s),'수정 비딩은 0부터 이번 라운드 트릭 수 사이여야 합니다.');
-  requireRule(!s.exitRace||nextBid!==0||p.stress>=1||p.left,'0 비딩은 퇴사 게이지 1칸부터 도전할 수 있어요.');
+  requireRule(!s.exitRace||nextBid!==0||p.stress>=1||p.left,'0 비딩은 스트레스 1칸부터 도전할 수 있어요.');
   p.bidRevision=a.value;
   advanceBidRevision(s,now);
   return;
