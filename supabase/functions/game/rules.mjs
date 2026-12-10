@@ -1,5 +1,6 @@
 export const suits = ['AI','수작업','간식','회의'];
-export const specials = ['연차','대표 직통 호출','업무 지시 캡처','기적의 칼퇴근','저한테 말씀 안 하셨는데요?','최종_진짜최종','그 건은 보류할게요','저희 회사가 하겠습니다','팀즈 좀 봐주세요'];
+export const specials = ['연차','대표 직통 호출','업무 지시 캡처','기적의 칼퇴근','저한테 말씀 안 하셨는데요?','최종_진짜최종','그 건은 보류할게요','저희 회사가 하겠습니다','팀즈 좀 봐주세요','권영찬 선생님의 은총'];
+export const KWON_BLESSING_CARD=65;
 export const BID_FEEDBACK_EVENT=28, AI_INDEPENDENCE_EVENT=29, SAME_OPENER_EVENT=30;
 const BID_REVISION_MS=20_000;
 export const events = [
@@ -57,7 +58,7 @@ export const legacyRaceEvents={
  21:'비딩보다 많이 이기면 이번 라운드 퇴사 게이지 −1.',
  26:'이번 라운드에서 비딩 오차가 가장 큰 직원 모두 퇴사 게이지 −1. 전원 적중하면 효과가 없어요.'
 };
-export const deck = Array.from({length:65},(_,i)=>i).filter(c=>c!==53 && c!==54);
+export const deck = Array.from({length:KWON_BLESSING_CARD+1},(_,i)=>i).filter(c=>c!==53 && c!==54);
 export const suit = c => c < 52 ? Math.floor(c/13) : -1;
 const kind = c => c<52 ? -1 : c<55 ? 0 : c<57 ? 1 : c<59 ? 2 : c-56;
 export const label = c => c<52 ? suits[suit(c)]+' '+(c%13+1) : specials[kind(c)];
@@ -106,7 +107,7 @@ function deal(s){
  delete s.scoreConfirmed;
  delete s.bidRevisionUntil;
  s.round++;
- const cards=shuffle(deck), players=active(s);
+ const cards=shuffle(s.blessingCard?deck:deck.filter(c=>c!==KWON_BLESSING_CARD)), players=active(s);
  s.event=drawEvent(s);
  for(const p of players){
   Object.assign(p,{hand:cards.splice(0,handSize(s)),points:0,bid:null,choice:null,delta:0});
@@ -147,6 +148,7 @@ function rankTrick(table,event,trick,trickCount){
  const call=table.some(t=>kind(t.card)===1);
  function rank(entry){
   const c=entry.copiedCard??entry.card;
+  if(c===KWON_BLESSING_CARD)return -1; // Even a trick with only losing specials goes to someone else.
   if(kind(c)===2 && call && event!==15)return 100;
   if(kind(c)===1)return 90;
   const family=effectiveSuit(entry,lead);
@@ -174,6 +176,9 @@ export function advanceSettlement(s,now){
  }
  return false;
 }
+function blessingRecovery(s,seat){
+ return (s.history??[]).reduce((sum,trick)=>sum-((trick.stressEffects??[]).find(effect=>effect.card===KWON_BLESSING_CARD&&effect.seat===seat)?.amount??0),0);
+}
 function settleRace(s,players){
  const highestError=s.event===26?Math.max(0,...players.map(p=>Math.abs(p.bid-p.points))):0;
  for(const p of players){
@@ -186,8 +191,10 @@ function settleRace(s,players){
   const combined=error?Math.min(base,legacyMissPenalty?-1:0):Math.min(2,base+correction);
   if(s.carryPressure)p.pendingPressure=error>0&&missedEvent&&s.round<roundLimit(s);
   const before=p.stress;
-  p.stress=Math.max(0,before+combined);
-  p.raceScore={base,modifier:combined-base,change:p.stress-before,...(carried?{carried:true}:{})};
+  const beforeRecovery=Math.max(0,before+combined);
+  const recovery=Math.min(beforeRecovery,blessingRecovery(s,p.seat));
+  p.stress=beforeRecovery-recovery;
+  p.raceScore={base,modifier:combined-base,change:p.stress-before,...(recovery?{blessingRecovery:recovery}:{}),...(carried?{carried:true}:{})};
   p.out=p.stress>=stressLimit(s);
  }
  const resigned=players.filter(p=>p.out);
@@ -213,7 +220,7 @@ export function settle(s){
   }
  }
  for(const p of players){
-  p.stress=Math.max(0,p.stress+p.delta+p.penalty);
+  p.stress=Math.max(0,p.stress+p.delta+p.penalty-blessingRecovery(s,p.seat));
   p.out=p.stress>=stressLimit(s);
  }
  const alive=active(s);
@@ -292,6 +299,9 @@ function play(s,p,c,now){
   if(kind(t.card)===3 || (kind(t.card)===4 && t.seat!==win.seat))applyStress(t.seat,-1,t.card);
   if(t.card===64)applyStress(t.seat,t.seat===win.seat?1:-2,t.card);
   if(e===20 && kind(t.card)===0 && t.seat!==win.seat)applyStress(t.seat,1);
+  if(t.card===KWON_BLESSING_CARD){
+   for(const other of active(s))if(other.seat!==t.seat&&!other.left)stressEffects.push({seat:other.seat,amount:-2,card:t.card});
+  }
  }
  const result={winner:w.seat,table:s.table,stressEffects};
  if(e===27&&family===1&&!lastTrick&&!w.left){
@@ -385,7 +395,9 @@ export function act(s,uid,a,now=Date.now()){
 }
 function move(s,p,a,now){
  if(a.type==='start' && s.phase==='lobby' && p.seat===0 && s.players.length>=3){
-  const supportsSameOpener=a.value==='round-hand-ai-events-v3';
+  const supportsBlessingCard=a.value==='round-hand-ai-events-v4';
+  const supportsSameOpener=supportsBlessingCard||a.value==='round-hand-ai-events-v3';
+  if(supportsBlessingCard)s.blessingCard=true;
   const supportsAiEvents=supportsSameOpener||a.value==='round-hand-ai-events-v2';
   if(!supportsSameOpener)s.remaining=s.remaining.filter(id=>id!==SAME_OPENER_EVENT);
   if(!supportsAiEvents)s.remaining=s.remaining.filter(id=>id!==BID_FEEDBACK_EVENT && id!==AI_INDEPENDENCE_EVENT);
@@ -432,7 +444,7 @@ export function view(s,uid,spectating=false){
   trickCount:round?handSize(s):null,bidMax:round?bidMaximum(s):null,
   me:me?.seat??null,hand:me?.hand??[],legal:me&&phase==='play'&&turn===me.seat?legal(s,me):[],myBid:me?.bid??null,
   trickLead:phase==='play'?(table[0]?.seat??turn):null,
-  tableLeader:phase==='play'&&table.length?winning(table,event,trick,handSize(s)):null,
+  tableLeader:phase==='play'&&table.some(entry=>entry.card!==KWON_BLESSING_CARD)?winning(table,event,trick,handSize(s)):null,
   bidRevision:phase==='bid-revision'?{until:s.bidRevisionUntil}:null,
   settlement:phase==='score'?{until:s.scoreUntil,confirmed:(s.scoreConfirmed??[]).filter(seat=>!s.players[seat].out&&!s.players[seat].left),total:active(s).filter(p=>!p.left).length}:null,
   forfeitEnd:!!s.forfeitEnd,players:s.players.map(p=>({seat:p.seat,name:p.name,avatar:p.avatar??null,out:p.out,left:!!p.left,timedOut:!!p.timedOut,stress:p.stress,points:p.points,delta:p.delta,penalty:p.penalty,...(p.raceScore?{raceScore:p.raceScore}:{}),...(p.pendingPressure?{pendingPressure:true}:{}),
