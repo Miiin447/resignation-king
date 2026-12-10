@@ -667,14 +667,13 @@ main:has(#entrance:not([hidden])) > #error:empty { display:none; }
 #entrance .directory .bar { gap:6px; margin-bottom:6px; }
 #entrance .directory .bar h2 { overflow-wrap:anywhere; }
 #entrance .directory .bar button { flex:none; padding:6px 7px; }
-#entrance :is(#rooms,#feedback-notes), body:has(#entrance:not([hidden])) #lobby-chat-log {
+#entrance :is(#rooms,#feedback-notes), #entrance #lobby-chat-log {
  flex:1; min-height:0; height:auto; max-height:none; overflow:clip;
  display:flex; flex-direction:column; gap:5px;
 }
 #entrance #feedback-notes[hidden] { display:none; }
 #entrance #rooms > :is(.room-row,.meta), #entrance #feedback-notes > li,
- body:has(#entrance:not([hidden])) #lobby-chat-log > p { flex:none; margin:0; }
-body:has(#entrance:not([hidden])) #lobby-chat-log > p { overflow-wrap:anywhere; }
+ #entrance #lobby-chat-log > p { flex:none; margin:0; overflow-wrap:anywhere; }
 #entrance #rooms > .meta { padding:7px 0; }
 #entrance #feedback-empty { margin-top:8px; }
 #entrance .feedback-entry { margin-top:6px; }

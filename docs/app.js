@@ -159,12 +159,17 @@ $('catalog-group').querySelector('option[value="special"]').textContent='특수 
 $('catalog-group').onchange=showCatalogGroup;
 $('open-collection').onclick=async()=>{
  const pressure=usesPressure();
- if(showingRace()&&!raceEventText.has(pressure)&&!previewOnly){
-  try{await ready;raceEventText.set(pressure,(await request({type:'race-guide',legacyPressure:!pressure})).events)}
-  catch{error('카드 효과를 불러오지 못했어요.');return}
- }
+ const dialog=$('collection');
  showCatalogGroup();
- $('collection').showModal();
+ dialog.showModal();
+ if(showingRace()&&!raceEventText.has(pressure)&&!previewOnly){
+  try{
+   await ready;
+   raceEventText.set(pressure,(await request({type:'race-guide',legacyPressure:!pressure})).events);
+   if(dialog.open&&usesPressure()===pressure)showCatalogGroup();
+  }
+  catch{/* The catalog already includes the matching rule text. */}
+ }
 };
 const invite=new URL(location.href).searchParams.get('room')?.toUpperCase();
 $('nick').value=localStorage.getItem(key+'-name')||'';
@@ -418,6 +423,7 @@ function lobbyPages(list,{newestLast=false}={}){
    else schedule();
   },
   disable(){enabled=false;observer.disconnect();nav.hidden=true},
+  enable(){enabled=true;observer.observe(list);nav.hidden=false;schedule()},
  };
 }
 const roomsPager=lobbyPages($('rooms'));
@@ -502,8 +508,10 @@ mobileChatToggle.onclick=()=>{
  const body=$('mobile-chat-body'), inRoom=!$('chat-stack').hidden;
  if(inRoom)body.append($('room-chat'));
  body.append($('lobby-chat'));
+ lobbyChatPager.disable();
  mobileChatTabs.hidden=!inRoom;
  mobileChat.showModal();
+ renderCachedLobbyChat();
  mobileChatToggle.setAttribute('aria-expanded','true');
  showMobileChatTab(inRoom?selectedChat:'lobby');
 };
@@ -515,8 +523,12 @@ mobileChat.onclose=()=>{
  if(mobileChat.open)return;
  const stack=$('chat-stack');
  stack.prepend($('room-chat'));
- if(stack.hidden)entrance.querySelector('.feedback-board').before($('lobby-chat'));
+ if(stack.hidden){
+  entrance.querySelector('.feedback-board').before($('lobby-chat'));
+  lobbyChatPager.enable();
+ }
  else stack.append($('lobby-chat'));
+ renderCachedLobbyChat();
  mobileChatToggle.setAttribute('aria-expanded','false');
 };
 mobileChatViewport.addEventListener('change',event=>{
@@ -524,17 +536,21 @@ mobileChatViewport.addEventListener('change',event=>{
  if(event.matches&&entrance.dataset.lobbyView==='chat')lobbyTabButtons[0].click();
 });
 const chatCursors=new Map();
+function renderCachedLobbyChat(){
+ const log=$('lobby-chat-log'), recent=chatCursors.get(log);
+ if(recent?.messages)appendMessages(log,recent.messages,recent.revision,true);
+}
 function appendMessages(log,messages,revision,sent=false){
  const previous=chatCursors.get(log);
  if(previous && revision<previous.revision)return;
  const last=messages.at(-1)?.id??0;
  const first=messages[0]?.id??0;
- if(previous && previous.first===first && previous.last===last){
+ const inLobby=log.id==='lobby-chat-log'&&!entrance.hidden&&!mobileChat.open;
+ if(previous && previous.first===first && previous.last===last && previous.inLobby===inLobby){
   previous.revision=revision;
   return;
  }
- chatCursors.set(log,{first,last,revision});
- const inLobby=log.id==='lobby-chat-log'&&!entrance.hidden;
+ chatCursors.set(log,{first,last,revision,inLobby});
  const pinned=log.scrollHeight-log.scrollTop-log.clientHeight<28;
  const oldTop=log.scrollTop;
  const rows=messages.map(message=>{
