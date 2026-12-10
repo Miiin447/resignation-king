@@ -2,7 +2,7 @@ import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=room-order1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
 import {events,raceEvents,legacyRaceEvents} from './catalog-events.js?v=race-teams1';
-import {revisionReason,raceBreakdown,preventedRetirement} from './race-summary.mjs';
+import {raceBreakdown,preventedRetirement} from './race-summary.mjs';
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement2';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
@@ -953,7 +953,7 @@ let handObserver, bidDraft, settlementKey;
 function bidOutcomes(state){
  if(state.exitRace){
   const panel=el('div',undefined,'bid-outcomes');
-  for(const [title,good,bad] of [['일반 비딩','적중 +1','실패 기본 0'],['0 비딩 · 스트레스 1칸부터','적중 +2','실패 −1']]){
+  for(const [title,good,bad] of [['일반 비딩','적중 +1','실패 기본 0'],['0 비딩','적중 +2','실패 −1']]){
    const item=el('div',undefined,'bid-outcome');
    item.append(el('strong',title),el('p',good+' · '+bad));
    panel.append(item);
@@ -1292,18 +1292,10 @@ function render(motion={}){
    for(const [delta,label] of [[-1,'−1'],[0,'유지'],[1,'+1']]){
     const target=s.myBid+delta;
     if(target<0||target>s.trickCount)continue;
-    const reason=revisionReason(s,target);
-    const button=btn(label+' ('+s.myBid+' → '+target+')',()=>action('revise-bid',delta),!!reason,'none');
-    if(reason){
-     button.title=reason;
-     if(target===0)button.setAttribute('aria-describedby','revision-zero-reason');
-    }
+    const button=btn(label+' ('+s.myBid+' → '+target+')',()=>action('revise-bid',delta),false,'none');
     choices.append(button);
    }
    box.append(choices);
-   if(s.myBid===1 && revisionReason(s,0)){
-    const note=el('p',revisionReason(s,0),'rule-hint');note.id='revision-zero-reason';box.append(note);
-   }
   }
  }
  if(s.phase==='choose')heading(retiredWatching?'다른 참가자가 카드를 고르는 중':s.event.id===11?'오른쪽에 건넬 한 장':'공개할 한 장');
@@ -1473,7 +1465,7 @@ function render(motion={}){
      confirm.textContent=value===null?'예측 횟수를 고르세요':value+'번으로 제출';
     }
     for(let i=0;i<=(s.bidMax??(s.event.id===9?10:5));i++){
-     choices.append(btn(String(i),()=>{bidDraft.value=i;updateChoice()},Boolean(s.exitRace&&i===0&&me.stress<1),'select'));
+     choices.append(btn(String(i),()=>{bidDraft.value=i;updateChoice()},false,'select'));
     }
     updateChoice();
     box.append(bidOutcomes(s),choices,confirm);
