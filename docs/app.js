@@ -2,6 +2,7 @@ import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
 import {events} from './catalog-events.js?v=event-balance2';
+import {cardArrivals,cardFlight} from './card-arrival.mjs';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';
 import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,setMusicScene} from './sound.js?v=office-effects1';
@@ -660,15 +661,14 @@ function accept(next,sentChat=false){
  if(!previous||JSON.stringify(screen)!==JSON.stringify(previous)){
   const newRound=next.round>0 && (!previous||next.round!==previous.round);
   const newPlay=next.phase==='play' && previous?.phase!=='play';
-  const placed=next.phase==='play' && next.table?.length>0 &&
-   (next.table.length>(previous?.table?.length??0)||next.trick!==previous?.trick);
+  const arrivals=cardArrivals(previous,next), placed=arrivals.live.length>0;
   const newTurn=next.phase==='play' && next.turn===next.me &&
    (newPlay||next.trick!==previous?.trick||next.turn!==previous?.turn);
   const departures=new Set(next.players.filter(player=>player.out && player.stress>=(next.stressLimit??10) &&
    previous?.players[player.seat]?.out===false).map(player=>player.seat));
   const phaseChanged=previous?.phase!==next.phase;
   const bidSubmitted=previous?.phase==='bid' && next.myBid!=null && previous.myBid==null;
-  render({newRound,newPlay,placed,newTurn,departures,phaseChanged,bidSubmitted});
+  render({newRound,newPlay,placed,arrivals,newTurn,departures,phaseChanged,bidSubmitted});
  }
  updateCountdown();
  updateSettlementProgress();
@@ -1149,6 +1149,7 @@ function render(motion={}){
  game.dataset.phase=s.phase;
  const eventKey=s.event?s.code+':'+s.round+':'+s.event.id:null;
  const previousEvent=game.querySelector('.panel.event');
+ const arriving=[], seatSources=new Map();
  game.replaceChildren();const panel=(cls='')=>{const box=el('section',undefined,'panel '+cls);game.append(box);return box};
  const name=i=>s.players[i].name+' · '+(i+1)+'번';
  const owner=s.players.find(p=>!p.left)??s.players[0];
@@ -1184,7 +1185,9 @@ function render(motion={}){
  const portraits=roomAvatars(s.code);
  const stressLimit=s.stressLimit??10;
  for(const p of s.players){const item=el('div',undefined,'person'+(p.seat===s.me?' mine':'')), profile=el('div',undefined,'person-copy');
- item.append(playerAvatar(p,portraits[p.seat],motion.departures?.has(p.seat),stressLimit),profile);
+ const avatar=playerAvatar(p,portraits[p.seat],motion.departures?.has(p.seat),stressLimit);
+ seatSources.set(p.seat,avatar);
+ item.append(avatar,profile);
  const playerName=el('strong',name(p.seat)+(p.seat===s.me?' (나)':''));
  const playerStatus=el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':(s.exitRace?'퇴사 게이지 ':'스트레스 ')+p.stress+' / '+stressLimit,'person-status');
  playerName.title=playerName.textContent;
@@ -1279,11 +1282,12 @@ function render(motion={}){
   if(s.table.length && !revealing){
    const table=el('div',undefined,'cards trick-table');
    for(const [index,t] of s.table.entries()){
-    const played=el('div',undefined,motion.placed&&index===s.table.length-1?'trick-entry motion-played':'trick-entry'), card=el('span');
+    const played=el('div',undefined,'trick-entry'), card=el('span');
     card.setAttribute('role','img');cardFace(card,t.card);
     if(s.table.some(entry=>entry.holds===t.seat))played.append(el('strong','보류','hold-stamp'));
     played.append(withCardNote(t.card,card),el('small',name(t.seat)+playedEffect(t,s.table),'played-by'));
     table.append(played);
+    if(motion.arrivals?.live.includes(t.seat))arriving.push([t.seat,card]);
    }
    tableArea.append(table);
   }
@@ -1324,6 +1328,7 @@ function render(motion={}){
     if(last.table.some(play=>play.holds===entry.seat))item.append(el('strong','보류','hold-stamp'));
     item.append(card,el('small',s.players[entry.seat].name+playedEffect(entry,last.table)+(winner?' · 승리':''),'played-by'));
     cards.append(item);
+    if(motion.arrivals?.completed.includes(entry.seat))arriving.push([entry.seat,card]);
    }
    result.append(cards);
    tableArea.append(result);
@@ -1425,6 +1430,21 @@ function render(motion={}){
   if(historyDialog.open)renderHistory();
   controls.prepend(btn('트릭 기록',()=>{renderHistory();historyDialog.showModal()},false,'open'));
  }else if(historyDialog.open)historyDialog.close();
+ if(arriving.length&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+  const mySeat=s.me;
+  requestAnimationFrame(()=>{
+   if(document.hidden)return;
+   // Read positions before animating so the effect cannot move or block the UI.
+   const flights=arriving.flatMap(([seat,card],index)=>{
+    if(!card.isConnected||typeof card.animate!=='function')return [];
+    const own=seat===mySeat, from=own?handArea.querySelector('.hand-cards')??seatSources.get(seat):seatSources.get(seat);
+    const dest=card.getBoundingClientRect();
+    if(!dest.width||!dest.height)return [];
+    return [[card,cardFlight(from?.getBoundingClientRect(),dest,own,index)]];
+   });
+   for(const [card,{frames,options}] of flights)card.animate(frames,options);
+  });
+ }
 }
 let listing=false, directoryState=null;
 async function listRooms(){
