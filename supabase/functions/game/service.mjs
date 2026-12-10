@@ -93,7 +93,8 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot){
   const state=room(a.mode,true,true);
   state.teamsLossBonus=true;
   act(state,uid,{type:'join',name:a.name,avatar:a.avatar});
-  state.presence={[uid]:clock()};
+  state.createdAt=clock();
+  state.presence={[uid]:state.createdAt};
   for(let i=0;i<8;i++){
    const key=code();
    if(await store.create(key,state))return respond(key,1,state,uid,clock());

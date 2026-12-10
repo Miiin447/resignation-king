@@ -61,7 +61,7 @@ const store={
   const directory=url+'/rest/v1/office_directory';
   let cursor='';
   for(;;){
-   const batch=await database('?select=code,host,count,waiting,mode&order=code.asc&limit=100'+cursor,{},directory);
+   const batch=await database('?select=code,host,count,waiting,mode,createdAt:created_at_ms&order=code.asc&limit=100'+cursor,{},directory);
    const runningShort=batch.filter((room:{waiting:boolean;mode:string})=>!room.waiting && room.mode==='short');
    const limits=new Map<string,number>();
    if(runningShort.length){

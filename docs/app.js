@@ -1,5 +1,5 @@
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
-import {connectLobbyPresence,gameAlias} from './lobby-presence.js';
+import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=room-order1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
 import {events,raceEvents,legacyRaceEvents} from './catalog-events.js?v=race-teams1';
 import {revisionReason,raceBreakdown,preventedRetirement} from './race-summary.mjs';
@@ -171,7 +171,7 @@ $('nick').value=localStorage.getItem(key+'-name')||'';
 $('invite').hidden=!invite;
 const nickInput=$('nick');
 const aliasKey=key+'-presence-consent', roomKey=key+'-room';
-let updatePresence, sharedAlias=gameAlias(sessionStorage.getItem(aliasKey));
+let notifyRoomCreated, updatePresence, sharedAlias=gameAlias(sessionStorage.getItem(aliasKey));
 let roomInAnotherTab=false;
 if(sharedAlias)nickInput.value=sharedAlias;
 
@@ -259,7 +259,7 @@ async function startPresence(restored){
    return id;
   }
   const id=navigator.locks?await navigator.locks.request(idKey,getPresenceId):getPresenceId();
-  updatePresence=connectLobbyPresence(client,id,renderPresence);
+  ({update:updatePresence,notifyRoomCreated}=connectLobbyPresence(client,id,renderPresence,scheduleDirectoryRefresh));
   publishPresence();
  }catch{
   renderPresence(null,'unavailable');
@@ -1515,7 +1515,16 @@ function render(motion={}){
   });
  }
 }
-let listing=false, directoryState=null;
+let listing=false, directoryState=null, knownRooms=new Set();
+let directoryRefreshTimer, refreshAfterListing=false;
+function scheduleDirectoryRefresh(){
+ if(s||document.hidden||directoryRefreshTimer)return;
+ directoryRefreshTimer=setTimeout(()=>{
+  directoryRefreshTimer=undefined;
+  if(listing)refreshAfterListing=true;
+  else listRooms();
+ },400);
+}
 async function listRooms(){
  if(previewOnly||s||listing||document.hidden)return;
  listing=true;
@@ -1524,9 +1533,11 @@ async function listRooms(){
   const {rooms}=await request({type:'list'});
   if(s)return;
   const joinable=r=>r.waiting&&r.count<6;
-  rooms.sort((a,b)=>Number(joinable(b))-Number(joinable(a))||a.code.localeCompare(b.code));
+  rooms.sort((a,b)=>Number(joinable(b))-Number(joinable(a))||(b.createdAt??0)-(a.createdAt??0)||a.code.localeCompare(b.code));
   const signature=JSON.stringify(rooms.map(({code,waiting,count,mode,maxRounds})=>[code,waiting,count,mode,maxRounds]));
   if(signature===directoryState)return;
+  const newRoom=rooms.some(r=>joinable(r)&&!knownRooms.has(r.code));
+  knownRooms=new Set(rooms.map(r=>r.code));
   directoryState=signature;
   if(!rooms.length){roomsPager.update([el('p','열려 있는 방이 없어요. 첫 방을 만들어 보세요.','meta')]);return}
   roomsPager.update(rooms.map((room,index)=>{
@@ -1535,9 +1546,12 @@ async function listRooms(){
    const caption=!room.waiting?'관전':room.count===6?'만석':'입장';
    row.dataset.entry=room.code;
    row.append(copy,btn(caption,()=>enter(room.waiting?'join':'spectate',room.code),room.waiting&&!joinable(room),'none'));return row;
-  }));
+  }),newRoom);
  }catch(e){directoryState=null;roomsPager.update([el('p','방 목록을 불러오지 못했습니다.','meta')])}
- finally{listing=false}
+ finally{
+  listing=false;
+  if(refreshAfterListing){refreshAfterListing=false;scheduleDirectoryRefresh()}
+ }
 }
 async function enter(type,code){
  const name=$('nick').value.trim();
@@ -1545,7 +1559,7 @@ async function enter(type,code){
 
  localStorage.setItem(key+'-name',name);await ready;
  const mode=type==='create'?document.querySelector('input[name=mode]:checked').value:undefined;
- try{accept(await request({type,name,code,avatar:type==='spectate'?undefined:chosenAvatar,mode}));playSound('join')}catch(e){await listRooms();throw e}
+ try{accept(await request({type,name,code,avatar:type==='spectate'?undefined:chosenAvatar,mode}));if(type==='create')notifyRoomCreated?.();playSound('join')}catch(e){await listRooms();throw e}
 }
 const ready=setup();ready.catch(e=>error(e.message));
 const feedbackNote=$('feedback-note'),feedbackSend=$('feedback-send'),feedbackStatus=$('feedback-status');

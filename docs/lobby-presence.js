@@ -24,7 +24,7 @@ function summarize(state){
  return summary;
 }
 
-export function connectLobbyPresence(client,id,render){
+export function connectLobbyPresence(client,id,render,onRoomCreated){
  const channel=client.channel('resignation-king:lobby-presence:v1',{config:{presence:{key:id,enabled:true}}});
  let desired, published, synced=false, joined=false, publishing=false, retry;
  let paused=false, acknowledged=false, generation=0;
@@ -58,6 +58,7 @@ export function connectLobbyPresence(client,id,render){
    retry=setTimeout(publish,4000);
   }
  }
+ channel.on('broadcast',{event:'room-created'},onRoomCreated);
  channel.on('presence',{event:'sync'},()=>{synced=true;refresh()}).subscribe(status=>{
   clearTimeout(retry);
   generation++;
@@ -85,11 +86,14 @@ export function connectLobbyPresence(client,id,render){
   paused=false;
   publish();
  });
- return (activity,alias)=>{
+ function update(activity,alias){
   const payload=waiting(activity)&&alias?{activity,alias}:{activity};
   if(payload.activity===desired?.activity&&payload.alias===desired?.alias)return;
   desired=payload;
   clearTimeout(retry);
   publish();
- };
+ }
+ return {update, notifyRoomCreated(){
+  if(joined && !paused)channel.send({type:'broadcast',event:'room-created',payload:{}}).catch(()=>{});
+ }};
 }
