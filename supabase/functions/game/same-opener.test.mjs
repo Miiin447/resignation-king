@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {act,room,view,expireSeats,events,SAME_OPENER_EVENT as N} from './rules.mjs';
+import {act,room,view,expireSeats,advanceSettlement,events,SAME_OPENER_EVENT as N} from './rules.mjs';
 import {dispatch} from './service.mjs';
 const now=100_000, ids=['A','B','C'];
 function fixture(event=N,tricks=5,mode='standard',opener=0){
@@ -73,13 +73,27 @@ test('departure or expiration before a trick starts falls back to next active se
   assert.equal(s.turn,1);
  }
 });
-test('old game clients cannot draw the new event, but continue to draw compatible cards',()=>{
- for(const [protocol,wanted] of [['round-hand-v1',23],['round-hand-ai-events-v2',29],['round-hand-ai-events-v3',N]]){
+test('same-opener is deferred to round two only on clients that support it',()=>{
+ for(const [protocol,wanted,supported] of [
+  ['round-hand-v1',23,false],
+  ['round-hand-ai-events-v2',29,false],
+  ['round-hand-ai-events-v3',29,true],
+  ['round-hand-ai-events-v4',29,true]
+ ]){
   const s=room('short',true,true);
   for(const uid of ids)act(s,uid,{type:'join',name:uid});
   s.remaining=[23,29,N];
   act(s,'A',{type:'start',value:protocol},now);
   assert.equal(s.event,wanted);
+  assert.equal(s.remaining.includes(N),supported);
+  if(!supported)continue;
+  for(const uid of ids)act(s,uid,{type:'bid',value:1},now);
+  playTrick(s);
+  assert.equal(s.phase,'score');
+  for(const uid of ids)act(s,uid,{type:'next'},now);
+  assert.equal(advanceSettlement(s,now),true);
+  assert.equal(s.round,2);
+  assert.equal(s.event,N);
  }
 });
 test('catalog still matches the server and includes only the appended event',async()=>{
