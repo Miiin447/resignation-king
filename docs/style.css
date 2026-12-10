@@ -127,3 +127,5 @@ button.playing-card.cannot-play { opacity:.62; cursor:help; }
 .sound-settings > div { position:absolute; right:0; top:calc(100% + .65rem); z-index:10; display:grid; gap:.6rem; width:12rem; max-width:70vw; padding:.85rem; border:1px solid #93a79d; border-radius:.6rem; box-shadow:0 .4rem 1rem #172b2330; background:#fcfaf4; color:#213b31; }
 .sound-settings label { display:flex; justify-content:space-between; gap:.5rem; }
 .sound-settings input { width:100%; padding:0; margin:0; accent-color:#215e49; }
+
+.blessing-save{border-inline-start:4px solid #b1801c;padding:.6em .85em;background:#fff2c6;color:#492f05;overflow-wrap:anywhere}

@@ -2,6 +2,7 @@ import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
 import {events,raceEvents,legacyRaceEvents} from './catalog-events.js?v=race-teams1';
+import {revisionReason,raceBreakdown,preventedRetirement} from './race-summary.mjs';
 import {cardArrivals,cardFlight} from './card-arrival.mjs';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
@@ -649,9 +650,10 @@ function accept(next,sentChat=false){
  peerTag=nextTag;
  next=state;
  const first=!s, {version,serverNow,waiting,signalTopic,chat,...screen}=next;
+ const freshStep=s?.code===next.code && s.round===next.round && version===s.version+1 && !document.hidden && performance.now()-synchronizedAt<15000;
  const previous=s&&Object.fromEntries(Object.entries(s).filter(([field])=>!['version','serverNow','waiting','signalTopic','chat'].includes(field)));
 
- if(s?.code!==next.code || s.round!==next.round)trickRevealUntil=0;
+ if(s?.code!==next.code || s.round!==next.round || (!freshStep && version!==s?.version))trickRevealUntil=0;
  else if((next.history?.length??0)>(s.history?.length??0))trickRevealUntil=performance.now()+trickRevealMs;
  const readyLobby=next.phase==='lobby'&&roomPlayerCount(next)>=3;
  if(!readyLobby)readyCuePending=false;
@@ -667,14 +669,14 @@ function accept(next,sentChat=false){
  if(!previous||JSON.stringify(screen)!==JSON.stringify(previous)){
   const newRound=next.round>0 && (!previous||next.round!==previous.round);
   const newPlay=next.phase==='play' && previous?.phase!=='play';
-  const arrivals=cardArrivals(previous,next), placed=arrivals.live.length>0;
+  const arrivals=cardArrivals(freshStep?previous:null,next), placed=arrivals.live.length>0;
   const newTurn=next.phase==='play' && next.turn===next.me &&
    (newPlay||next.trick!==previous?.trick||next.turn!==previous?.turn);
   const departures=new Set(next.players.filter(player=>player.out && player.stress>=(next.stressLimit??10) &&
    previous?.players[player.seat]?.out===false).map(player=>player.seat));
   const phaseChanged=previous?.phase!==next.phase;
   const bidSubmitted=previous?.phase==='bid' && next.myBid!=null && previous.myBid==null;
-  render({newRound,newPlay,placed,arrivals,newTurn,departures,phaseChanged,bidSubmitted});
+  render({freshSettlement:freshStep&&previous?.phase==='play',newRound,newPlay,placed,arrivals,newTurn,departures,phaseChanged,bidSubmitted});
  }
  updateCountdown();
  updateSettlementProgress();
@@ -967,15 +969,7 @@ function scoreCard(state,player,name){
  const signed=n=>n>0?'+'+n:String(n);
  card.append(el('p','예측 '+player.bid+'번 · 실제 '+player.points+'번 → '+(error?'오차 +'+error:'적중')));
  if(state.exitRace){
-  const {base,modifier,change,carried,blessingRecovery}=player.raceScore;
-  const detail=['비딩 '+signed(base)];
-  if(modifier)detail.push(stressEffect(modifier)+' 반영');
-  if(error&&player.delta)detail.push('비딩 실패로 트릭의 스트레스 효과 제외');
-  if(!error&&base===2&&!modifier&&player.delta>0)detail.push('라운드 상한 +2 적용');
-  if(carried)detail.push(error?'예약된 스트레스 소멸':'예약된 스트레스 +1 포함');
-  if(blessingRecovery)detail.push('〈권영찬 선생님의 은총〉 스트레스 −'+blessingRecovery);
-  detail.push('이번 라운드 '+signed(change)+'칸');
-  card.append(el('p',detail.join(' · ')),el('p','스트레스 '+player.stress+' / '+state.stressLimit));
+  card.append(el('p',raceBreakdown(state,player)),el('p','스트레스 '+player.stress+' / '+state.stressLimit));
   if(player.pendingPressure&&state.phase==='score')card.append(el('p','〈'+state.event.title+'〉 스트레스 +1 예약 · 다음 라운드 비딩 적중 시 반영'));
   return card;
  }
@@ -1039,7 +1033,7 @@ function renderRanking(state){
   ...first.map(player=>el('p',winnerReason(state,player),'ranking-reason')),
   list.childElementCount?list:el('p','순위를 표시할 참가자가 없어요.'));
 }
-function renderSettlement(state,title,players){
+function renderSettlement(state,title,players,freshSettlement){
  const dialog=$('settlement');
  const key=state.code+':'+state.round+':'+state.phase;
  renderRanking(state);
@@ -1050,6 +1044,9 @@ function renderSettlement(state,title,players){
   $('settlement-title').textContent=title;
   const body=$('settlement-breakdown');
   body.replaceChildren();
+  const saved=players.filter(p=>preventedRetirement(state,p));
+  const notice=saved.length?el('p',saved.map(p=>p.name+' · '+(p.stress+p.raceScore.blessingRecovery)+' → '+p.stress+'칸').join(', ')+' · 은총으로 퇴사 목표 '+state.stressLimit+'칸 아래가 됐어요.','blessing-save'):null;
+  if(notice)body.append(notice);
   if(mine){
    body.append(scoreCard(state,mine,mine.name));
    if(mine.out&&state.phase==='score')body.append(el('p','퇴사 판정을 받았어요. 지금 자리에서 경기를 계속 관전할 수 있어요.','rule-hint'));
@@ -1063,7 +1060,12 @@ function renderSettlement(state,title,players){
    body.append(breakdown);
   }
   setTimeout(()=>{
-   if(settlementKey===key && !dialog.open && !$('collection').open)dialog.showModal();
+   if(settlementKey===key && !dialog.open && !$('collection').open){
+    dialog.showModal();
+    if(freshSettlement && notice && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+     notice.animate([{backgroundColor:'#ffd45c',boxShadow:'inset 0 0 0 2px #b1801c'},{backgroundColor:'#fff2c6',boxShadow:'inset 0 0 0 0 transparent'}],{duration:850,easing:'ease-out'});
+    }
+   }
   },Math.max(0,trickRevealUntil-performance.now()));
  }
 }
@@ -1254,9 +1256,18 @@ function render(motion={}){
    box.append(el('p','기존 비딩: '+s.myBid+'번'));
    const choices=el('div',undefined,'bid-choices bid-revision-options');
    for(const [delta,label] of [[-1,'−1'],[0,'유지'],[1,'+1']]){
-    choices.append(btn(label,()=>action('revise-bid',delta),s.myBid+delta<0||s.myBid+delta>s.trickCount,'none'));
+    const target=s.myBid+delta,reason=revisionReason(s,target);
+    const button=btn(label+' ('+s.myBid+' → '+target+')',()=>action('revise-bid',delta),!!reason,'none');
+    if(reason){
+     button.title=reason;
+     if(target===0)button.setAttribute('aria-describedby','revision-zero-reason');
+    }
+    choices.append(button);
    }
    box.append(choices);
+   if(s.myBid===1 && revisionReason(s,0)){
+    const note=el('p',revisionReason(s,0),'rule-hint');note.id='revision-zero-reason';box.append(note);
+   }
   }
  }
  if(s.phase==='choose')heading(retiredWatching?'다른 참가자가 카드를 고르는 중':s.event.id===11?'오른쪽에 건넬 한 장':'공개할 한 장');
@@ -1310,7 +1321,7 @@ function render(motion={}){
   const title=s.phase==='end'?(s.winners.length?resultLabel+' · '+s.winners.map(name).join(', '):'경기 종료'):'라운드 정산';
   heading(title);
   const scored=s.forfeitEnd?[]:s.players.filter(p=>!p.left && p.bid!==null && s.history.some(h=>h.table.some(t=>t.seat===p.seat)));
-  renderSettlement(s,title,scored);
+  renderSettlement(s,title,scored,motion.freshSettlement);
   box.append(btn(s.forfeitEnd?'결과 다시 보기':'정산 다시 보기',()=>$('settlement').showModal()));
   if(s.settlement){
    box.append(el('p',undefined,'settlement-progress'));
