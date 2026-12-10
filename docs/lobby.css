@@ -801,3 +801,20 @@ body:has(#entrance:not([hidden])) #lobby-chat-log > p { overflow-wrap:anywhere; 
   line-height: 1.5;
  }
 }
+
+.trick-table .table-front-runner .playing-card {
+ outline: 2px solid #21644f;
+ outline-offset: 1px;
+}
+.trick-table .leader-tag {
+ display: inline-block;
+ margin-inline-end: 4px;
+ border-radius: 4px;
+ padding: 2px 5px;
+ background: #214e40;
+ color: white;
+ font-size: 12px;
+ font-weight: 700;
+ line-height: 1.2;
+ pointer-events: none;
+}

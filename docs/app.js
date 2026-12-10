@@ -1286,7 +1286,11 @@ function render(motion={}){
    const leader=s.tableLeader;
    const status=el('div',undefined,'trick-status');
    status.append(el('span',s.event.id===10?'수트 자유':lead?'선도 수트 · '+lead:'선도 수트 · 아직 없음'));
-   status.append(el('span',leader?'이 트릭 1위 · '+label(leader.copiedCard??leader.card)+' ('+s.players[leader.seat].name+')':'아직 낸 카드가 없어요.'));
+   const trump=trumpSuit(s.event.id,s.trick,s.trickCount);
+   if(trump>=0)status.append(el('span','으뜸패 · '+symbols[trump]));
+   const standing=leader?'현재 선두 · '+label(leader.copiedCard??leader.card)+' ('+s.players[leader.seat].name+')':
+    s.table.length?'승리 후보 대기 · 은총은 이 트릭에서 져요.':'첫 카드 대기';
+   status.append(el('span',standing));
    box.append(status);
   }
   const showRevisedBids=s.event.id===28&&s.trick===2&&!s.table.length;
@@ -1308,8 +1312,13 @@ function render(motion={}){
    for(const [index,t] of s.table.entries()){
     const played=el('div',undefined,'trick-entry'), card=el('span');
     card.setAttribute('role','img');cardFace(card,t.card);
+    const caption=el('small',name(t.seat)+playedEffect(t,s.table),'played-by');
+    if(s.tableLeader?.seat===t.seat){
+     played.classList.add('table-front-runner');
+     caption.prepend(el('span','선두','leader-tag'));
+    }
     if(s.table.some(entry=>entry.holds===t.seat))played.append(el('strong','보류','hold-stamp'));
-    played.append(withCardNote(t.card,card),el('small',name(t.seat)+playedEffect(t,s.table),'played-by'));
+    played.append(withCardNote(t.card,card),caption);
     table.append(played);
     if(motion.arrivals?.live.includes(t.seat))arriving.push([t.seat,card]);
    }
@@ -1369,7 +1378,7 @@ function render(motion={}){
  if(s.phase==='play'){
   const progress=el('div',undefined,'hand-progress');
   const gap=me.bid-me.points;
-  const status=gap>0?gap+'번 부족':gap===0?'현재 예측과 일치':(-gap)+'번 초과';
+  const status=gap>0?gap+'번 더 필요':gap===0?'남은 트릭을 모두 지면 적중':(-gap)+'번 초과';
   progress.append(el('strong','내 예측 '+me.bid+'번 · 현재 획득 '+me.points+'번'),el('span',status));
   if(s.event.id===9)progress.append(el('small','이번 라운드는 회의로 이기면 비딩에서 2번으로 계산해요.'));
   handArea.append(progress);
