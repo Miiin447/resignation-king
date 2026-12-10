@@ -179,6 +179,17 @@ export function advanceSettlement(s,now){
 function blessingRecovery(s,seat){
  return (s.history??[]).reduce((sum,trick)=>sum-((trick.stressEffects??[]).find(effect=>effect.card===KWON_BLESSING_CARD&&effect.seat===seat)?.amount??0),0);
 }
+function finishRace(s){
+ s.winners=s.rankGroups?.[0]??[];
+ s.phase='end';
+}
+function rankRemaining(s,players){
+ const groups=Map.groupBy(players,p=>p.stress);
+ for(const stress of [...groups.keys()].sort((a,b)=>b-a)){
+  (s.rankGroups??=[]).push(groups.get(stress).map(p=>p.seat));
+ }
+ finishRace(s);
+}
 function settleRace(s,players){
  const highestError=s.event===26?Math.max(0,...players.map(p=>Math.abs(p.bid-p.points))):0;
  for(const p of players){
@@ -198,11 +209,10 @@ function settleRace(s,players){
   p.out=p.stress>=stressLimit(s);
  }
  const resigned=players.filter(p=>p.out);
- if(resigned.length||s.round>=roundLimit(s)){
-  const best=Math.max(...players.map(p=>p.stress));
-  s.winners=(resigned.length?resigned:players.filter(p=>p.stress===best)).map(p=>p.seat);
-  s.phase='end';
- }else s.phase='score';
+ if(resigned.length)(s.rankGroups??=[]).push(resigned.map(p=>p.seat));
+ const remaining=active(s);
+ if(remaining.length<=1||s.round>=roundLimit(s))rankRemaining(s,remaining);
+ else s.phase='score';
 }
 export function settle(s){
  for(const p of s.players)if(p.left)p.out=true;
@@ -363,8 +373,13 @@ export function expireSeats(s,seats,disconnected=[],now=Date.now()){
 }
 export function finishSurvivor(state,seat){
  delete state.awaitingSurvivor;
- state.phase='end';
- state.winners=seat===undefined?[]:[seat];
+ if(state.exitRace){
+  if(seat!==undefined)(state.rankGroups??=[]).push([seat]);
+  finishRace(state);
+ }else{
+  state.phase='end';
+  state.winners=seat===undefined?[]:[seat];
+ }
  state.forfeitEnd=true;
 }
 function advanceVacantSeats(s,now){
@@ -444,6 +459,7 @@ export function view(s,uid,spectating=false){
  const visible=['play','bid-revision','score','end'].includes(phase);
  return {phase,round,...(s.exitRace?{exitRace:true,...(s.teamsLossBonus?{teamsLossBonus:true}:{}),...(s.carryPressure?{carryPressure:true}:{})}:{}),stressLimit:stressLimit(s),zeroBidRisk:!!s.zeroBidRisk,mode:s.mode??'standard',maxRounds:roundLimit(s),event:event===undefined?null:{id:event,title:events[event][0],text:(s.exitRace && (s.carryPressure?raceEvents:legacyRaceEvents)[event])||events[event][1]},trick,turn,history,table,winners,revealed,
   trickCount:round?handSize(s):null,bidMax:round?bidMaximum(s):null,
+  ...(s.rankGroups?{rankGroups:s.rankGroups}:{}),
   me:me?.seat??null,hand:me?.hand??[],legal:me&&phase==='play'&&turn===me.seat?legal(s,me):[],myBid:me?.bid??null,
   trickLead:phase==='play'?(table[0]?.seat??turn):null,
   tableLeader:phase==='play'&&table.some(entry=>entry.card!==KWON_BLESSING_CARD)?winning(table,event,trick,handSize(s)):null,

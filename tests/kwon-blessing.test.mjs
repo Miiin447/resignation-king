@@ -92,5 +92,7 @@ test('event #25 does not count blessing as second place',()=>{
 test('two results preserve ordinary zero-bid or retirement gains for the card owner',()=>{
  const state=fixture({stress:[1,2,1],hands:[[blessing],[0],[26]]});
  bids(state,[0,1,1]);play(state,[blessing,0,26]);
- assert.deepEqual(gauges(state),[3,1,0]);assert.deepEqual(state.winners,[0]);
+ assert.deepEqual(gauges(state),[3,1,0]);
+ assert.deepEqual(state.rankGroups,[[0]]);
+ assert.equal(state.phase,'score');
 });

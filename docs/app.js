@@ -2,7 +2,7 @@ import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=room-order1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
 import {events,raceEvents,legacyRaceEvents} from './catalog-events.js?v=race-teams1';
-import {raceBreakdown,preventedRetirement} from './race-summary.mjs';
+import {raceBreakdown,preventedRetirement,settlementRanks} from './race-summary.mjs?v=full-rank1';
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement2';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
@@ -1022,38 +1022,28 @@ function scoreCard(state,player,name){
  return card;
 }
 function winnerReason(state,player){
- if(state.forfeitEnd)return player.name+' · 경기 가능한 마지막 참가자로 부전승';
+ if(state.forfeitEnd&&(!state.exitRace||!player.out))return player.name+' · 경기 가능한 마지막 참가자로 부전승';
  if(!state.exitRace)return player.name+' · '+(state.players.filter(p=>!p.left&&!p.out).length===1?'마지막까지 생존':'정산 기준 최저 스트레스 '+player.stress);
  if(!player.out)return player.name+' · '+state.round+'라운드 종료, 가장 높은 스트레스 '+player.stress+'칸';
+ if(!player.raceScore)return player.name+' · 퇴사 목표 '+state.stressLimit+'칸 도달';
  const bid=player.bid===0?'0 비딩':'비딩';
  return player.name+' · '+bid+' 적중으로 '+player.raceScore.change+'칸 획득 → 퇴사 목표 '+state.stressLimit+'칸 도달';
 }
 function renderRanking(state){
  const ranking=$('settlement-ranking');
- const winners=new Set(state.phase==='end'?state.winners:[]);
- const participants=state.players.filter(player=>!player.left).sort((a,b)=>(state.exitRace?b.stress-a.stress:a.stress-b.stress)||a.seat-b.seat);
- const first=participants.filter(player=>winners.has(player.seat));
- const active=participants.filter(player=>!player.out&&!winners.has(player.seat));
- const retired=participants.filter(player=>player.out&&!winners.has(player.seat));
+ const rows=settlementRanks(state);
  const list=el('ol',undefined,'ranking-list');
- function appendRow(player,rank){
+ for(const {player,rank,tied,winner} of rows){
   const row=el('li',undefined,player.seat===state.me?'ranking-mine':'');
   const name=el('span',player.name,'ranking-name');
-  if(winners.has(player.seat))row.classList.add('ranking-winner');
+  if(winner)row.classList.add('ranking-winner');
   if(player.seat===state.me)name.append(el('small',' (나)'));
-  row.append(el('strong',rank,'ranking-place'),name,el('span','스트레스 '+player.stress,'ranking-stress'));
+  const place=rank===null?'퇴사':(tied?'공동 ':'')+rank+'위';
+  row.append(el('strong',place,'ranking-place'),name,el('span','스트레스 '+player.stress,'ranking-stress'));
   list.append(row);
  }
- for(const player of first)appendRow(player,first.length>1?'공동 1위':'1위');
- let rank=0;
- for(const [index,player] of active.entries()){
-  if(index===0||active[index-1].stress!==player.stress)rank=first.length+index+1;
-  const tied=active[index-1]?.stress===player.stress||active[index+1]?.stress===player.stress;
-  appendRow(player,(tied?'공동 ':'')+rank+'위');
- }
- for(const player of retired)appendRow(player,'퇴사');
  ranking.replaceChildren(el('h3',state.phase==='end'?'최종 순위':'현재 순위'),
-  ...first.map(player=>el('p',winnerReason(state,player),'ranking-reason')),
+  ...rows.filter(row=>row.winner).map(({player})=>el('p',winnerReason(state,player),'ranking-reason')),
   list.childElementCount?list:el('p','순위를 표시할 참가자가 없어요.'));
 }
 function renderSettlement(state,title,players,freshSettlement){
@@ -1069,7 +1059,7 @@ function renderSettlement(state,title,players,freshSettlement){
   const resultNames=state.winners.map(seat=>state.players[seat].name);
   $('settlement-title').textContent=final&&resultNames.length?resultNames.join(' · '):title;
   const retired=state.exitRace && state.winners.some(seat=>state.players[seat].out);
-  const outcome=state.forfeitEnd?'부전승':retired?'퇴사 성공':'우승';
+  const outcome=retired?'퇴사 성공':state.forfeitEnd?'부전승':'우승';
   $('settlement-kicker').textContent=final?(state.round+'라운드 · '+(resultNames.length>1?'공동 ':'')+(resultNames.length?outcome:'경기 종료')):'퇴사킹';
   const body=$('settlement-breakdown');
   body.replaceChildren();
