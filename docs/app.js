@@ -853,6 +853,11 @@ function baseTrickReason(result,event,trick,trickCount){
   return '모두 패배형 특수 카드라 먼저 낸 '+face(card)+' 카드가 이겼어요.';
  }
  const suit=Math.floor(card/13), low=lowWins(event,suit);
+ if(others.includes(63)&&lead!==undefined){
+  const family=Math.floor(lead/13);
+  if(family===suit && low)return '낮은 숫자 우선으로 '+label(card)+'이 '+symbols[family]+' 14가 된 〈저희 회사가 하겠습니다〉를 이겼어요.';
+  if(family!==suit && suit===trumpSuit(event,trick,trickCount))return '으뜸패인 '+label(card)+'이 '+symbols[family]+' 14를 이겼어요.';
+ }
  const rivals=others.filter(c=>c<52&&Math.floor(c/13)===suit);
  if(rivals.length){
   const nearest=low?Math.min(...rivals):Math.max(...rivals);
@@ -876,6 +881,7 @@ function trickHint(state){
  const rule='같은 '+name+'끼리는 '+(low?'낮은':'높은')+' 숫자가 이겨요.';
  const exception=trump>=0 && trump!==suit?' 다른 일반 카드 중에는 으뜸패('+symbols[trump]+')만 '+name+' 카드를 이겨요.':' 다른 종류의 일반 카드는 '+name+' 카드를 이길 수 없어요.';
  if(event===10)return '이번에는 선도 수트를 따르지 않아도 돼요. '+rule+exception;
+ if(event===29 && suit===0 && state.turn!==state.me)return 'AI가 선도 수트예요. 이 이벤트에서는 AI가 있어도 라운드에 한 번 다른 일반 수트를 낼 수 있어요. '+rule+exception;
  if(state.spectating||state.players[state.me]?.out)return name+' 카드가 있으면 '+name+'나 사용 가능한 특수 카드를 낼 수 있어요. '+rule+exception;
  if(event===29 && suit===0 && follows && state.legal.some(c=>c>=13&&c<52))return 'AI 카드가 있지만, 이번 라운드에 한 번 다른 일반 수트를 낼 수 있어요. '+rule+exception;
  if(follows)return name+' 카드가 있으니 '+name+' 또는 지금 낼 수 있는 특수 카드를 고르세요. '+rule+exception;
@@ -1017,6 +1023,7 @@ function renderRanking(state){
  function appendRow(player,rank){
   const row=el('li',undefined,player.seat===state.me?'ranking-mine':'');
   const name=el('span',player.name,'ranking-name');
+  if(winners.has(player.seat))row.classList.add('ranking-winner');
   if(player.seat===state.me)name.append(el('small',' (나)'));
   row.append(el('strong',rank,'ranking-place'),name,el('span','스트레스 '+player.stress,'ranking-stress'));
   list.append(row);
@@ -1035,13 +1042,19 @@ function renderRanking(state){
 }
 function renderSettlement(state,title,players,freshSettlement){
  const dialog=$('settlement');
+ const final=state.phase==='end';
+ dialog.classList.toggle('final-result',final);
  const key=state.code+':'+state.round+':'+state.phase;
  renderRanking(state);
  if(settlementKey!==key){
   settlementKey=key;
   $('settlement-error').textContent='';
   const mine=players.find(player=>player.seat===state.me);
-  $('settlement-title').textContent=title;
+  const resultNames=state.winners.map(seat=>state.players[seat].name);
+  $('settlement-title').textContent=final&&resultNames.length?resultNames.join(' · '):title;
+  const retired=state.exitRace && state.winners.some(seat=>state.players[seat].out);
+  const outcome=state.forfeitEnd?'부전승':retired?'퇴사 성공':'우승';
+  $('settlement-kicker').textContent=final?(state.round+'라운드 · '+(resultNames.length>1?'공동 ':'')+(resultNames.length?outcome:'경기 종료')):'퇴사킹';
   const body=$('settlement-breakdown');
   body.replaceChildren();
   const saved=players.filter(p=>preventedRetirement(state,p));

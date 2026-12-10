@@ -818,3 +818,26 @@ body:has(#entrance:not([hidden])) #lobby-chat-log > p { overflow-wrap:anywhere; 
  line-height: 1.2;
  pointer-events: none;
 }
+
+#settlement.final-result { border-color:#af995e; }
+.final-result .settlement-header {
+ position:relative; isolation:isolate; overflow:hidden;
+ padding:clamp(20px,5vw,32px); padding-inline-end:29%;
+ background:#183e34; border-bottom:3px solid #d9bb75;
+}
+.final-result .settlement-header::before {
+ content:""; position:absolute; inset:0 0 0 50%; z-index:-1;
+ background:linear-gradient(90deg,#183e34,transparent 85%),url('./resign-pocket.webp') center 43% / cover;
+ opacity:.76; pointer-events:none;
+}
+.final-result .settlement-header small { color:#ffe4a3; font-weight:700; }
+.final-result .settlement-header h2 {
+ margin:7px 0 0; font-size:clamp(22px,5vw,32px); line-height:1.22;
+ letter-spacing:-.035em; word-break:keep-all; overflow-wrap:anywhere;
+ text-shadow:0 1px 5px #12342e;
+}
+.final-result .ranking-list .ranking-winner {
+ background:#fff3d3; border-inline-start:3px solid #aa7d28; color:#493b20;
+}
+.final-result .ranking-winner .ranking-place { color:#715016; }
+.final-result .ranking-reason { word-break:keep-all; overflow-wrap:anywhere; }
