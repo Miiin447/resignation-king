@@ -11,7 +11,7 @@ export const events = [
  ['유화 정책','비딩 적중 시 스트레스 1 회복'],
  ['방향성이 바뀌었습니다','낮은 숫자가 높은 숫자를 이깁니다'],
  ['AI 구독 만료','AI로 승리할 때마다 스트레스 +1'],
- ['오전과 오후가 다릅니다','1~3트릭은 AI, 4트릭부터 수작업이 으뜸패'],
+ ['오전과 오후가 다릅니다','앞 절반(올림)은 AI, 나머지는 수작업이 으뜸패.'],
  ['회의를 위한 회의','회의로 이기면 비딩 정산에서 2트릭으로 계산'],
  ['자율적으로 하세요','으뜸패 없이 아무 수트나 낼 수 있습니다'],
  ['조직개편','비딩 전 오른쪽 직원에게 한 장 전달'],
@@ -21,7 +21,7 @@ export const events = [
  ['제가 언제 그랬죠?','업무 지시 캡처의 호출 방어 무효'],
  ['있네? 먹어볼까?','간식으로 승리할 때마다 스트레스 +1'],
  ['냉장고 습격','간식끼리는 낮은 숫자가 승리'],
- ['부스러기의 역습','마지막 트릭 승자 스트레스 +2'],
+ ['부스러기의 역습','다른 직원이 간식을 낸 트릭을 간식 이외의 카드로 이기면 스트레스 +2. 직원마다 라운드에 한 번.'],
  ['쓰레기는 그대로','첫 트릭과 마지막 트릭 승자 스트레스 +1'],
  ['영원히 승인되지 않는 연차','연차로 패배할 때마다 스트레스 +1'],
  ['업무 재분배','비딩 초과 달성 시 스트레스 +1'],
@@ -30,7 +30,7 @@ export const events = [
  ['화장실 사용 불가','같은 직원이 두 트릭을 연속으로 이기면 스트레스 +1. 직원마다 라운드에 한 번만 적용돼요.'],
  ["아까 '대충'이라고 하셨죠?",'트릭 2위는 스트레스 +1. 직원마다 라운드에 한 번만 적용돼요. 패배형 카드와 보류된 카드는 순위에서 제외해요.'],
  ['그렇게 하시면 안 돼요','이번 라운드에서 비딩 벌점이 가장 큰 직원은 스트레스 +1. 동점자는 모두 적용하고, 최고 벌점이 0이면 적용하지 않아요.'],
- ['스테이플러 수집가','수작업 카드로 처음 트릭을 이긴 직원은 다음 트릭의 시작권을 오른쪽 직원에게 넘겨요.'],
+ ['스테이플러 돌려쓰세요','수작업으로 트릭을 이길 때마다 다음 선을 오른쪽 재직자에게 넘겨요. 마지막 트릭은 제외.'],
  ['피드백은 AI로','첫 트릭 후 각자 비딩을 한 번 유지하거나 ±1 수정합니다. 동시에 처리하고, 20초 안에 고르지 않으면 유지합니다.'],
  ['AI에게 끌려다니지 마세요','AI가 선도 수트일 때 AI 카드가 있어도, 라운드에 한 번 다른 일반 수트를 낼 수 있습니다.'],
  ['넵. 넵. 넵.','첫 3트릭은 라운드의 첫 선 플레이어가 시작합니다. 4번째 트릭부터는 직전 트릭 승자가 시작합니다.']
@@ -42,7 +42,7 @@ export const raceEvents={
  12:'첫 트릭 승자는 스트레스 +1.',
  14:'마지막 트릭 승자는 스트레스 +1.',
  16:'간식으로 트릭을 이길 때마다 스트레스 +1.',
- 18:'마지막 트릭 승자는 스트레스 +1.',
+ 18:'다른 직원이 간식을 낸 트릭을 간식 이외의 카드로 이기면 스트레스 +1. 직원마다 라운드에 한 번.',
  19:'첫 트릭과 마지막 트릭 승자는 각각 스트레스 +1. 트릭이 하나면 한 번만 적용돼요.',
  20:'연차로 트릭에서 질 때마다 스트레스 +1.',
  21:'비딩보다 많이 이긴 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 퇴사 게이지에 반영해요.',
@@ -93,6 +93,11 @@ function join(s,uid,name,avatar){
  requireRule(typeof name==='string' && name.trim().length>=1 && name.trim().length<=12,'별명을 1~12자로 입력하세요.');
  s.players.push({uid,seat:s.players.length,name:name.trim(),avatar:normalizeAvatar(avatar),stress:0,out:false,hand:[],bid:null,choice:null,points:0,delta:0});
 }
+const followupEvents=new Set([8,24,27,BID_FEEDBACK_EVENT,SAME_OPENER_EVENT]);
+function drawEvent(s){
+ const index=s.remaining.findLastIndex(id=>handSize(s)>1||!followupEvents.has(id));
+ return index<0&&!s.remaining.length?undefined:index<0?23:s.remaining.splice(index,1)[0];
+}
 function deal(s){
  s.maxRounds=roundLimit(s);
  s.stressLimit=stressLimit(s);
@@ -102,7 +107,7 @@ function deal(s){
  delete s.bidRevisionUntil;
  s.round++;
  const cards=shuffle(deck), players=active(s);
- s.event=s.remaining.pop();
+ s.event=drawEvent(s);
  for(const p of players){
   Object.assign(p,{hand:cards.splice(0,handSize(s)),points:0,bid:null,choice:null,delta:0});
   delete p.raceScore;
@@ -133,12 +138,12 @@ function regularStrength(family,number,lead,trump,event){
  const reversed=event===6||(event===17&&family===2);
  return (family===trump?50:family===lead?30:1)+(reversed?14-number:number);
 }
-function trumpSuit(event,trick){
- return event<4?event:event===22?2:event===8?(trick<=3?0:1):-1;
+function trumpSuit(event,trick,trickCount=5){
+ return event<4?event:event===22?2:event===8?(trick<=Math.ceil(trickCount/2)?0:1):-1;
 }
-function rankTrick(table,event,trick){
+function rankTrick(table,event,trick,trickCount){
  const lead=leadSuit(table);
- const trump=trumpSuit(event,trick);
+ const trump=trumpSuit(event,trick,trickCount);
  const call=table.some(t=>kind(t.card)===1);
  function rank(entry){
   const c=entry.copiedCard??entry.card;
@@ -153,8 +158,8 @@ function rankTrick(table,event,trick){
   .map((entry,index)=>({entry,index,strength:rank(entry),copied:entry.copiedCard!==undefined}))
   .sort((a,b)=>b.strength-a.strength||Number(b.copied)-Number(a.copied)||(a.copied?b.index-a.index:a.index-b.index));
 }
-export function winning(table,event,trick){
- return rankTrick(table,event,trick)[0].entry;
+export function winning(table,event,trick,trickCount){
+ return rankTrick(table,event,trick,trickCount)[0].entry;
 }
 export function advanceSettlement(s,now){
  if(s.phase!=='score'||s.awaitingSurvivor!==undefined)return false;
@@ -247,7 +252,7 @@ function play(s,p,c,now){
  }
  if(c===61 && s.table.at(-1)?.card<52)entry.copiedCard=s.table.at(-1).card;
  if(c===62){
-  const lead=leadSuit(s.table),trump=trumpSuit(s.event,s.trick);
+  const lead=leadSuit(s.table),trump=trumpSuit(s.event,s.trick,handSize(s));
   let best=-Infinity;
   for(const candidate of s.table.filter(play=>play.card<52)){
    const rank=regularStrength(suit(candidate.card),candidate.card%13+1,lead,trump,s.event);
@@ -258,7 +263,7 @@ function play(s,p,c,now){
  const order=s.order;
  s.turn=order[(order.indexOf(p.seat)+1)%order.length];
  if(s.table.length!==order.length)return;
- const [first,second]=rankTrick(s.table,s.event,s.trick);
+ const [first,second]=rankTrick(s.table,s.event,s.trick,handSize(s));
  const win=first.entry, w=s.players[win.seat], e=s.event, family=effectiveSuit(win,leadSuit(s.table));
  const stressEffects=[];
  function applyStress(seat,amount,card){
@@ -276,7 +281,8 @@ function play(s,p,c,now){
  if((e===7&&family===0)||([16,22].includes(e)&&family===2))winnerStress++;
  if(s.trick===1&&[12,19].includes(e))winnerStress++;
  const lastTrick=s.trick===handSize(s);
- if(lastTrick)winnerStress+=([14,18].includes(e)?2:e===19?1:0);
+ if(lastTrick)winnerStress+=(e===14?2:e===19?1:0);
+ if(e===18&&family!==2&&s.table.some(t=>t.seat!==w.seat&&suit(t.card)===2)&&!s.history.some(trick=>trick.winner===w.seat&&trick.stressEffects?.some(effect=>effect.seat===w.seat&&effect.card===undefined)))winnerStress+=2;
  if(winnerStress)applyStress(w.seat,winnerStress);
  if(e===25 && second?.strength>0){
   const seat=second.entry.seat;
@@ -288,7 +294,7 @@ function play(s,p,c,now){
   if(e===20 && kind(t.card)===0 && t.seat!==win.seat)applyStress(t.seat,1);
  }
  const result={winner:w.seat,table:s.table,stressEffects};
- if(e===27&&family===1&&!lastTrick&&!w.left&&!s.history.some(trick=>trick.nextLead!==undefined)){
+ if(e===27&&family===1&&!lastTrick&&!w.left){
   const afterWinner=order.indexOf(w.seat)+1;
   const clockwise=order.slice(afterWinner).concat(order.slice(0,afterWinner));
   const nextLead=clockwise.find(seat=>seat!==w.seat&&!s.players[seat].left);
@@ -426,7 +432,7 @@ export function view(s,uid,spectating=false){
   trickCount:round?handSize(s):null,bidMax:round?bidMaximum(s):null,
   me:me?.seat??null,hand:me?.hand??[],legal:me&&phase==='play'&&turn===me.seat?legal(s,me):[],myBid:me?.bid??null,
   trickLead:phase==='play'?(table[0]?.seat??turn):null,
-  tableLeader:phase==='play'&&table.length?winning(table,event,trick):null,
+  tableLeader:phase==='play'&&table.length?winning(table,event,trick,handSize(s)):null,
   bidRevision:phase==='bid-revision'?{until:s.bidRevisionUntil}:null,
   settlement:phase==='score'?{until:s.scoreUntil,confirmed:(s.scoreConfirmed??[]).filter(seat=>!s.players[seat].out&&!s.players[seat].left),total:active(s).filter(p=>!p.left).length}:null,
   forfeitEnd:!!s.forfeitEnd,players:s.players.map(p=>({seat:p.seat,name:p.name,avatar:p.avatar??null,out:p.out,left:!!p.left,timedOut:!!p.timedOut,stress:p.stress,points:p.points,delta:p.delta,penalty:p.penalty,...(p.raceScore?{raceScore:p.raceScore}:{}),...(p.pendingPressure?{pendingPressure:true}:{}),
