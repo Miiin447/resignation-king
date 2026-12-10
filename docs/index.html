@@ -41,7 +41,7 @@ layout: null
 <section class="lobby-controls" aria-label="회의실 로비">
 <div class="lobby-identity"><label for="nick">공개 게임 별명</label><input id="nick" maxlength="12" placeholder="어떤 이름으로 출근할까요?" autocomplete="off"><button type="button" id="open-avatar" data-sound="open">아바타 · 랜덤</button><button type="button" id="open-lobby-guide" data-sound="open">게임 방법</button><button id="invite" data-sound="none" hidden>초대받은 방 입장</button></div>
 <details id="lobby-presence" class="lobby-presence">
- <summary><span id="presence-counts" role="status">접속 현황을 확인하는 중…</span></summary>
+ <summary><span id="presence-counts" role="status">접속 현황을 확인하는 중…</span><span id="room-lobby-count" role="status" hidden>메인 로비 인원 확인 중…</span></summary>
  <div id="presence-aliases" hidden></div>
 </details>
 <nav class="lobby-tabs" aria-label="로비 메뉴">
