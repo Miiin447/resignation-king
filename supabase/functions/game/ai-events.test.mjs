@@ -15,7 +15,6 @@ function startFeedback(s){
 }
 for(const mode of ['standard','short']) test('feedback choices are private, single-use, simultaneous, '+mode,()=>{
  const s=fixture(A,2,mode);
- s.players[1].stress=1; // B is eligible to revise a bid to zero in retirement mode.
  startFeedback(s);
  assert.equal(s.phase,'bid-revision');
  assert.equal(s.trick,2);
@@ -23,7 +22,6 @@ for(const mode of ['standard','short']) test('feedback choices are private, sing
  assert.equal(s.history.length,1);
  assert.equal(s.bidRevisionUntil,time+20000);
  assert.throws(()=>act(s,'C',{type:'play',value:5},time));
- assert.throws(()=>act(s,'C',{type:'revise-bid',value:-1},time),/스트레스 1칸/);
  assert.equal(view(s,'A').players[2].submitted,false);
  act(s,'A',{type:'revise-bid',value:1},time);
  assert.equal(view(s,'A').myBid,1);
@@ -124,4 +122,13 @@ test('catalog, server and IDs are consistent',async()=>{
  assert.deepEqual(catalog,events);
  assert.equal(suits[0],'AI');
  assert.equal(events[11][0],'조직개편');
+});
+
+test('first-round zero works at zero stress even as the last bidder',()=>{
+ for(const mode of ['short','standard']){
+  const s=fixture(23,1,mode);s.phase='bid';
+  for(const p of s.players)p.bid=null;
+  for(const uid of ['A','B','C'])act(s,uid,{type:'bid',value:uid==='A'?1:0},time);
+  assert.equal(s.phase,'play');assert.equal(view(s,'C').myBid,0);
+ }
 });

@@ -1,9 +1,7 @@
 const signed=n=>n>0?'+'+n:String(n);
 
 export function revisionReason(state,bid){
- if(bid<0||bid>state.trickCount)return '이번 라운드의 비딩 범위를 벗어나요.';
- if(state.exitRace&&bid===0&&state.players[state.me].stress<1)return '0 비딩은 스트레스 1칸부터 선택할 수 있어요.';
- return '';
+ return bid<0||bid>state.trickCount?'이번 라운드의 비딩 범위를 벗어나요.':'';
 }
 
 export function raceBreakdown(state,p){

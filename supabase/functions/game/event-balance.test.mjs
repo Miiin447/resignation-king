@@ -25,7 +25,7 @@ for(let i=0;i<3;i++){const p=s.players[s.turn];game.act(s,p.uid,{type:'play',val
 for(const p of s.players)game.act(s,p.uid,{type:'next'},1);
 game.advanceSettlement(s,2);eq(s.event,30,'second round releases deferred event');
 const a=state(28,[[0,1],[13,14],[26,27]],true);trick(a,[0,13,26]);
-let denied=false;try{game.act(a,'p0',{type:'revise-bid',value:-1},101);}catch(e){denied=e.message.includes('스트레스 1칸');}
-eq(denied,true,'existing zero-bid guard');
+game.act(a,'p0',{type:'revise-bid',value:-1},101);
+eq(a.players[0].bidRevision,-1,'zero stress may revise one to zero');
 const b=state(29,[[0],[1,13],[26]]);b.table=[{seat:0,card:0}];
 eq(game.legal(b,b.players[1]),[1,13],'existing AI exception');
