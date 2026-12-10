@@ -1,7 +1,7 @@
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
-import {events} from './catalog-events.js?v=event-balance2';
+import {events,raceEvents,legacyRaceEvents} from './catalog-events.js?v=race-teams1';
 import {cardArrivals,cardFlight} from './card-arrival.mjs';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
@@ -130,7 +130,10 @@ const raceSpecialEffects={
 const raceEventText=new Map();
 const usesPressure=()=>!s||!!s.carryPressure;
 const showingRace=()=>!s||s.exitRace;
-function specialEffect(index,race){return (race&&raceSpecialEffects[index])||specialNotes[index][1]}
+function specialEffect(index,race){
+ if(index===8 && race && (!s||s.teamsLossBonus))return '패배형 카드예요. 이 트릭에서 지면 나에게 스트레스 +1. 비딩 적중 시 정산에 반영해요. 이기면 추가 효과가 없어요.';
+ return (race&&raceSpecialEffects[index])||specialNotes[index][1];
+}
 function showCatalogGroup(){
  const group=$('catalog-group').value;
  const grid=$('collected-cards');
@@ -144,13 +147,14 @@ function showCatalogGroup(){
  for(let i=0;i<count;i++){
   const card=Number(group)*13+i;
   const title=isEvent?events[i][0]:isSpecial?special[i]:playedLabel(card);
-  const effect=isEvent?((showingRace()&&raceEventText.get(usesPressure())?.[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
+  const effect=isEvent?((showingRace()&&(raceEventText.get(usesPressure())??(usesPressure()?raceEvents:legacyRaceEvents))[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
   const item=el('article'),img=el('img');img.alt='';img.loading='lazy';
   img.src=isEvent?'./events/'+i+'.webp?v=leave-laptop1':cardArt[isSpecial?52+i:card];
   item.append(img,el('h3',title),el('p',effect));grid.append(item);
  }
 }
 $('catalog-group').querySelector('option[value="event"]').textContent='회사 이벤트 · '+events.length+'종';
+$('catalog-group').querySelector('option[value="special"]').textContent='특수 카드 · '+special.length+'종';
 $('catalog-group').onchange=showCatalogGroup;
 $('open-collection').onclick=async()=>{
  const pressure=usesPressure();
@@ -826,6 +830,7 @@ function baseTrickReason(result,event,trick,trickCount){
  const heldSeats=new Set(result.table.filter(entry=>entry.holds!==undefined).map(entry=>entry.holds));
  const lead=result.table.find(entry=>entry.card<52)?.card;
  const winner=result.table.find(t=>t.seat===result.winner);
+ if(winner.copiedCard!==undefined && result.table.some(t=>t.card===winner.copiedCard && heldSeats.has(t.seat)))return '원본은 보류됐고 '+label(winner.copiedCard)+'를 복사한 최종_진짜최종이 이겼어요.';
  if(winner.copiedCard!==undefined)return '최종_진짜최종이 '+label(winner.copiedCard)+'를 복사해 원본과 동률로 앞섰어요.';
  const card=winner.card;
  const others=result.table.filter(t=>t.seat!==result.winner&&!heldSeats.has(t.seat)).map(t=>t.copiedCard??t.card);
@@ -841,6 +846,7 @@ function baseTrickReason(result,event,trick,trickCount){
    if(event===15&&others.some(isCapture))return '오늘은 캡처가 호출을 막을 수 없어 대표 직통 호출이 이겼어요.';
    return '대표 직통 호출이 이번 트릭에서 가장 강한 카드예요.';
   }
+  if(heldSeats.size)return '보류 후 남은 승리 후보 중 '+face(card)+' 카드가 우선이에요.';
   if(result.table[0]?.card===KWON_BLESSING_CARD)return '〈권영찬 선생님의 은총〉은 반드시 지므로 다음으로 먼저 낸 '+face(card)+' 카드가 이겼어요.';
   return '모두 패배형 특수 카드라 먼저 낸 '+face(card)+' 카드가 이겼어요.';
  }
