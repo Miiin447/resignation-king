@@ -1307,7 +1307,7 @@ function render(motion={}){
  }
  const results=(s.history||[]).map((h,i)=>{
   const reason=(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1,s.trickCount);
-  return h.nextLead===undefined?reason:reason+' 스테이플러 돌려쓰세요 효과로 '+s.players[h.nextLead].name+'님이 다음 트릭을 시작해요.';
+  return h.nextLead===undefined?reason:reason+' 스테이플러 수집가 효과로 '+s.players[h.nextLead].name+'님이 다음 트릭을 시작해요.';
  });
  if(results.length && (['play','bid-revision'].includes(s.phase) || (!s.forfeitEnd && ['score','end'].includes(s.phase)))){
   const last=s.history.at(-1);
