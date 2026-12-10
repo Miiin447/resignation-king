@@ -297,7 +297,11 @@ function play(s,p,c,now){
  }
  for(const t of s.table){
   if(kind(t.card)===3 || (kind(t.card)===4 && t.seat!==win.seat))applyStress(t.seat,-1,t.card);
-  if(t.card===64)applyStress(t.seat,t.seat===win.seat?1:-2,t.card);
+  if(t.card===64){
+   if(s.exitRace && s.teamsLossBonus){
+    if(t.seat!==win.seat)applyStress(t.seat,1,t.card);
+   }else applyStress(t.seat,t.seat===win.seat?1:-2,t.card);
+  }
   if(e===20 && kind(t.card)===0 && t.seat!==win.seat)applyStress(t.seat,1);
   if(t.card===KWON_BLESSING_CARD){
    for(const other of active(s))if(other.seat!==t.seat&&!other.left)stressEffects.push({seat:other.seat,amount:-2,card:t.card});
@@ -440,7 +444,7 @@ export function view(s,uid,spectating=false){
  const me=s.players.find(p=>p.uid===uid && !p.left);requireRule(me||spectating,'참가자만 접근할 수 있습니다.');
  const {phase,round,event,trick,turn,table,history,winners,revealed}=s;
  const visible=['play','bid-revision','score','end'].includes(phase);
- return {phase,round,...(s.exitRace?{exitRace:true,...(s.carryPressure?{carryPressure:true}:{})}:{}),stressLimit:stressLimit(s),zeroBidRisk:!!s.zeroBidRisk,mode:s.mode??'standard',maxRounds:roundLimit(s),event:event===undefined?null:{id:event,title:events[event][0],text:(s.exitRace && (s.carryPressure?raceEvents:legacyRaceEvents)[event])||events[event][1]},trick,turn,history,table,winners,revealed,
+ return {phase,round,...(s.exitRace?{exitRace:true,...(s.teamsLossBonus?{teamsLossBonus:true}:{}),...(s.carryPressure?{carryPressure:true}:{})}:{}),stressLimit:stressLimit(s),zeroBidRisk:!!s.zeroBidRisk,mode:s.mode??'standard',maxRounds:roundLimit(s),event:event===undefined?null:{id:event,title:events[event][0],text:(s.exitRace && (s.carryPressure?raceEvents:legacyRaceEvents)[event])||events[event][1]},trick,turn,history,table,winners,revealed,
   trickCount:round?handSize(s):null,bidMax:round?bidMaximum(s):null,
   me:me?.seat??null,hand:me?.hand??[],legal:me&&phase==='play'&&turn===me.seat?legal(s,me):[],myBid:me?.bid??null,
   trickLead:phase==='play'?(table[0]?.seat??turn):null,

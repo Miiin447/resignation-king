@@ -20,7 +20,8 @@ export function cardFlight(source,dest,own,index=0){
  return {
   frames:[
    {translate:x+'px '+translate+'px',rotate:angle+'deg',scale:'.86',opacity:.35},
-   {translate:'0px 0px',rotate:'0deg',scale:'1',opacity:1}
+   {offset:.74,translate:'0px 0px',rotate:'0deg',scale:'1.035',opacity:1,boxShadow:'0 0 0 3px rgba(53,148,149,.65)'},
+   {translate:'0px 0px',rotate:'0deg',scale:'1',opacity:1,boxShadow:'0 0 0 0 transparent'}
   ],
   options:{duration:230,delay:Math.min(index,3)*28,easing:'cubic-bezier(.18,.76,.32,1)',fill:'backwards'}
  };

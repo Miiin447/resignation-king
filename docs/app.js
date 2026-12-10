@@ -1,8 +1,9 @@
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
-import {events} from './catalog-events.js?v=event-balance2';
-import {cardArrivals,cardFlight} from './card-arrival.mjs';
+import {events,raceEvents,legacyRaceEvents} from './catalog-events.js?v=race-teams1';
+import {revisionReason,raceBreakdown,preventedRetirement} from './race-summary.mjs';
+import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement2';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
 import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,setMusicScene} from './sound.js?v=office-effects1';
@@ -130,7 +131,10 @@ const raceSpecialEffects={
 const raceEventText=new Map();
 const usesPressure=()=>!s||!!s.carryPressure;
 const showingRace=()=>!s||s.exitRace;
-function specialEffect(index,race){return (race&&raceSpecialEffects[index])||specialNotes[index][1]}
+function specialEffect(index,race){
+ if(index===8 && race && (!s||s.teamsLossBonus))return '패배형 카드예요. 이 트릭에서 지면 나에게 스트레스 +1. 비딩 적중 시 정산에 반영해요. 이기면 추가 효과가 없어요.';
+ return (race&&raceSpecialEffects[index])||specialNotes[index][1];
+}
 function showCatalogGroup(){
  const group=$('catalog-group').value;
  const grid=$('collected-cards');
@@ -144,13 +148,14 @@ function showCatalogGroup(){
  for(let i=0;i<count;i++){
   const card=Number(group)*13+i;
   const title=isEvent?events[i][0]:isSpecial?special[i]:playedLabel(card);
-  const effect=isEvent?((showingRace()&&raceEventText.get(usesPressure())?.[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
+  const effect=isEvent?((showingRace()&&(raceEventText.get(usesPressure())??(usesPressure()?raceEvents:legacyRaceEvents))[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
   const item=el('article'),img=el('img');img.alt='';img.loading='lazy';
   img.src=isEvent?'./events/'+i+'.webp?v=leave-laptop1':cardArt[isSpecial?52+i:card];
   item.append(img,el('h3',title),el('p',effect));grid.append(item);
  }
 }
 $('catalog-group').querySelector('option[value="event"]').textContent='회사 이벤트 · '+events.length+'종';
+$('catalog-group').querySelector('option[value="special"]').textContent='특수 카드 · '+special.length+'종';
 $('catalog-group').onchange=showCatalogGroup;
 $('open-collection').onclick=async()=>{
  const pressure=usesPressure();
@@ -645,9 +650,10 @@ function accept(next,sentChat=false){
  peerTag=nextTag;
  next=state;
  const first=!s, {version,serverNow,waiting,signalTopic,chat,...screen}=next;
+ const freshStep=s?.code===next.code && s.round===next.round && version===s.version+1 && !document.hidden && performance.now()-synchronizedAt<15000;
  const previous=s&&Object.fromEntries(Object.entries(s).filter(([field])=>!['version','serverNow','waiting','signalTopic','chat'].includes(field)));
 
- if(s?.code!==next.code || s.round!==next.round)trickRevealUntil=0;
+ if(s?.code!==next.code || s.round!==next.round || (!freshStep && version!==s?.version))trickRevealUntil=0;
  else if((next.history?.length??0)>(s.history?.length??0))trickRevealUntil=performance.now()+trickRevealMs;
  const readyLobby=next.phase==='lobby'&&roomPlayerCount(next)>=3;
  if(!readyLobby)readyCuePending=false;
@@ -663,14 +669,14 @@ function accept(next,sentChat=false){
  if(!previous||JSON.stringify(screen)!==JSON.stringify(previous)){
   const newRound=next.round>0 && (!previous||next.round!==previous.round);
   const newPlay=next.phase==='play' && previous?.phase!=='play';
-  const arrivals=cardArrivals(previous,next), placed=arrivals.live.length>0;
+  const arrivals=cardArrivals(freshStep?previous:null,next), placed=arrivals.live.length>0;
   const newTurn=next.phase==='play' && next.turn===next.me &&
    (newPlay||next.trick!==previous?.trick||next.turn!==previous?.turn);
   const departures=new Set(next.players.filter(player=>player.out && player.stress>=(next.stressLimit??10) &&
    previous?.players[player.seat]?.out===false).map(player=>player.seat));
   const phaseChanged=previous?.phase!==next.phase;
   const bidSubmitted=previous?.phase==='bid' && next.myBid!=null && previous.myBid==null;
-  render({newRound,newPlay,placed,arrivals,newTurn,departures,phaseChanged,bidSubmitted});
+  render({freshSettlement:freshStep&&previous?.phase==='play',newRound,newPlay,placed,arrivals,newTurn,departures,phaseChanged,bidSubmitted});
  }
  updateCountdown();
  updateSettlementProgress();
@@ -826,6 +832,7 @@ function baseTrickReason(result,event,trick,trickCount){
  const heldSeats=new Set(result.table.filter(entry=>entry.holds!==undefined).map(entry=>entry.holds));
  const lead=result.table.find(entry=>entry.card<52)?.card;
  const winner=result.table.find(t=>t.seat===result.winner);
+ if(winner.copiedCard!==undefined && result.table.some(t=>t.card===winner.copiedCard && heldSeats.has(t.seat)))return '원본은 보류됐고 '+label(winner.copiedCard)+'를 복사한 최종_진짜최종이 이겼어요.';
  if(winner.copiedCard!==undefined)return '최종_진짜최종이 '+label(winner.copiedCard)+'를 복사해 원본과 동률로 앞섰어요.';
  const card=winner.card;
  const others=result.table.filter(t=>t.seat!==result.winner&&!heldSeats.has(t.seat)).map(t=>t.copiedCard??t.card);
@@ -841,6 +848,7 @@ function baseTrickReason(result,event,trick,trickCount){
    if(event===15&&others.some(isCapture))return '오늘은 캡처가 호출을 막을 수 없어 대표 직통 호출이 이겼어요.';
    return '대표 직통 호출이 이번 트릭에서 가장 강한 카드예요.';
   }
+  if(heldSeats.size)return '보류 후 남은 승리 후보 중 '+face(card)+' 카드가 우선이에요.';
   if(result.table[0]?.card===KWON_BLESSING_CARD)return '〈권영찬 선생님의 은총〉은 반드시 지므로 다음으로 먼저 낸 '+face(card)+' 카드가 이겼어요.';
   return '모두 패배형 특수 카드라 먼저 낸 '+face(card)+' 카드가 이겼어요.';
  }
@@ -961,15 +969,7 @@ function scoreCard(state,player,name){
  const signed=n=>n>0?'+'+n:String(n);
  card.append(el('p','예측 '+player.bid+'번 · 실제 '+player.points+'번 → '+(error?'오차 +'+error:'적중')));
  if(state.exitRace){
-  const {base,modifier,change,carried,blessingRecovery}=player.raceScore;
-  const detail=['비딩 '+signed(base)];
-  if(modifier)detail.push(stressEffect(modifier)+' 반영');
-  if(error&&player.delta)detail.push('비딩 실패로 트릭의 스트레스 효과 제외');
-  if(!error&&base===2&&!modifier&&player.delta>0)detail.push('라운드 상한 +2 적용');
-  if(carried)detail.push(error?'예약된 스트레스 소멸':'예약된 스트레스 +1 포함');
-  if(blessingRecovery)detail.push('〈권영찬 선생님의 은총〉 스트레스 −'+blessingRecovery);
-  detail.push('이번 라운드 '+signed(change)+'칸');
-  card.append(el('p',detail.join(' · ')),el('p','스트레스 '+player.stress+' / '+state.stressLimit));
+  card.append(el('p',raceBreakdown(state,player)),el('p','스트레스 '+player.stress+' / '+state.stressLimit));
   if(player.pendingPressure&&state.phase==='score')card.append(el('p','〈'+state.event.title+'〉 스트레스 +1 예약 · 다음 라운드 비딩 적중 시 반영'));
   return card;
  }
@@ -1033,7 +1033,7 @@ function renderRanking(state){
   ...first.map(player=>el('p',winnerReason(state,player),'ranking-reason')),
   list.childElementCount?list:el('p','순위를 표시할 참가자가 없어요.'));
 }
-function renderSettlement(state,title,players){
+function renderSettlement(state,title,players,freshSettlement){
  const dialog=$('settlement');
  const key=state.code+':'+state.round+':'+state.phase;
  renderRanking(state);
@@ -1044,6 +1044,9 @@ function renderSettlement(state,title,players){
   $('settlement-title').textContent=title;
   const body=$('settlement-breakdown');
   body.replaceChildren();
+  const saved=players.filter(p=>preventedRetirement(state,p));
+  const notice=saved.length?el('p',saved.map(p=>p.name+' · '+(p.stress+p.raceScore.blessingRecovery)+' → '+p.stress+'칸').join(', ')+' · 은총으로 퇴사 목표 '+state.stressLimit+'칸 아래가 됐어요.','blessing-save'):null;
+  if(notice)body.append(notice);
   if(mine){
    body.append(scoreCard(state,mine,mine.name));
    if(mine.out&&state.phase==='score')body.append(el('p','퇴사 판정을 받았어요. 지금 자리에서 경기를 계속 관전할 수 있어요.','rule-hint'));
@@ -1057,7 +1060,12 @@ function renderSettlement(state,title,players){
    body.append(breakdown);
   }
   setTimeout(()=>{
-   if(settlementKey===key && !dialog.open && !$('collection').open)dialog.showModal();
+   if(settlementKey===key && !dialog.open && !$('collection').open){
+    dialog.showModal();
+    if(freshSettlement && notice && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+     notice.animate([{backgroundColor:'#ffd45c',boxShadow:'inset 0 0 0 2px #b1801c'},{backgroundColor:'#fff2c6',boxShadow:'inset 0 0 0 0 transparent'}],{duration:850,easing:'ease-out'});
+    }
+   }
   },Math.max(0,trickRevealUntil-performance.now()));
  }
 }
@@ -1248,9 +1256,20 @@ function render(motion={}){
    box.append(el('p','기존 비딩: '+s.myBid+'번'));
    const choices=el('div',undefined,'bid-choices bid-revision-options');
    for(const [delta,label] of [[-1,'−1'],[0,'유지'],[1,'+1']]){
-    choices.append(btn(label,()=>action('revise-bid',delta),s.myBid+delta<0||s.myBid+delta>s.trickCount,'none'));
+    const target=s.myBid+delta;
+    if(target<0||target>s.trickCount)continue;
+    const reason=revisionReason(s,target);
+    const button=btn(label+' ('+s.myBid+' → '+target+')',()=>action('revise-bid',delta),!!reason,'none');
+    if(reason){
+     button.title=reason;
+     if(target===0)button.setAttribute('aria-describedby','revision-zero-reason');
+    }
+    choices.append(button);
    }
    box.append(choices);
+   if(s.myBid===1 && revisionReason(s,0)){
+    const note=el('p',revisionReason(s,0),'rule-hint');note.id='revision-zero-reason';box.append(note);
+   }
   }
  }
  if(s.phase==='choose')heading(retiredWatching?'다른 참가자가 카드를 고르는 중':s.event.id===11?'오른쪽에 건넬 한 장':'공개할 한 장');
@@ -1269,7 +1288,11 @@ function render(motion={}){
    const leader=s.tableLeader;
    const status=el('div',undefined,'trick-status');
    status.append(el('span',s.event.id===10?'수트 자유':lead?'선도 수트 · '+lead:'선도 수트 · 아직 없음'));
-   status.append(el('span',leader?'이 트릭 1위 · '+label(leader.copiedCard??leader.card)+' ('+s.players[leader.seat].name+')':'아직 낸 카드가 없어요.'));
+   const trump=trumpSuit(s.event.id,s.trick,s.trickCount);
+   if(trump>=0)status.append(el('span','으뜸패 · '+symbols[trump]));
+   const standing=leader?'현재 선두 · '+label(leader.copiedCard??leader.card)+' ('+s.players[leader.seat].name+')':
+    s.table.length?'승리 후보 대기 · 은총은 이 트릭에서 져요.':'첫 카드 대기';
+   status.append(el('span',standing));
    box.append(status);
   }
   const showRevisedBids=s.event.id===28&&s.trick===2&&!s.table.length;
@@ -1291,8 +1314,13 @@ function render(motion={}){
    for(const [index,t] of s.table.entries()){
     const played=el('div',undefined,'trick-entry'), card=el('span');
     card.setAttribute('role','img');cardFace(card,t.card);
+    const caption=el('small',name(t.seat)+playedEffect(t,s.table),'played-by');
+    if(s.tableLeader?.seat===t.seat){
+     played.classList.add('table-front-runner');
+     caption.prepend(el('span','선두','leader-tag'));
+    }
     if(s.table.some(entry=>entry.holds===t.seat))played.append(el('strong','보류','hold-stamp'));
-    played.append(withCardNote(t.card,card),el('small',name(t.seat)+playedEffect(t,s.table),'played-by'));
+    played.append(withCardNote(t.card,card),caption);
     table.append(played);
     if(motion.arrivals?.live.includes(t.seat))arriving.push([t.seat,card]);
    }
@@ -1304,7 +1332,7 @@ function render(motion={}){
   const title=s.phase==='end'?(s.winners.length?resultLabel+' · '+s.winners.map(name).join(', '):'경기 종료'):'라운드 정산';
   heading(title);
   const scored=s.forfeitEnd?[]:s.players.filter(p=>!p.left && p.bid!==null && s.history.some(h=>h.table.some(t=>t.seat===p.seat)));
-  renderSettlement(s,title,scored);
+  renderSettlement(s,title,scored,motion.freshSettlement);
   box.append(btn(s.forfeitEnd?'결과 다시 보기':'정산 다시 보기',()=>$('settlement').showModal()));
   if(s.settlement){
    box.append(el('p',undefined,'settlement-progress'));
@@ -1352,7 +1380,7 @@ function render(motion={}){
  if(s.phase==='play'){
   const progress=el('div',undefined,'hand-progress');
   const gap=me.bid-me.points;
-  const status=gap>0?gap+'번 부족':gap===0?'현재 예측과 일치':(-gap)+'번 초과';
+  const status=gap>0?gap+'번 더 필요':gap===0?'남은 트릭을 모두 지면 적중':(-gap)+'번 초과';
   progress.append(el('strong','내 예측 '+me.bid+'번 · 현재 획득 '+me.points+'번'),el('span',status));
   if(s.event.id===9)progress.append(el('small','이번 라운드는 회의로 이기면 비딩에서 2번으로 계산해요.'));
   handArea.append(progress);

@@ -90,7 +90,9 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot){
  if(a.type==='race-guide')return {events:a.legacyPressure===true?legacyRaceEvents:raceEvents};
  if(a.type==='create'){
   if(a.mode!==undefined&&!['standard','short'].includes(a.mode))throw Error('게임 모드를 확인하세요.');
-  const state=room(a.mode,true,true);act(state,uid,{type:'join',name:a.name,avatar:a.avatar});
+  const state=room(a.mode,true,true);
+  state.teamsLossBonus=true;
+  act(state,uid,{type:'join',name:a.name,avatar:a.avatar});
   state.presence={[uid]:clock()};
   for(let i=0;i<8;i++){
    const key=code();
