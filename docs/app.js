@@ -1,7 +1,7 @@
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
-import {events} from './catalog-events.js?v=same-opener1';
+import {events} from './catalog-events.js?v=event-balance2';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=hold-expression1';
 import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,setMusicScene} from './sound.js?v=office-effects1';
@@ -780,13 +780,14 @@ function eventPanel(id, title, rule, round){
   id===24?'“저는 들어갔을 때부터 그랬는데요.”':id===25?'설명을 끝내기도 전에 대표가 ‘대충’이라는 한마디를 문제 삼아요.':
   id===20?'팀장은 노트북 화면만 보고, 연차 신청서는 책상에 쌓여요.':
   id===26?'대표가 정산표에서 가장 큰 비딩 오차를 지적해요.':
-  id===27?'서류를 묶으려는데 공용 스테이플러가 또 부대표 자리로 갔어요.':'';
+  id===18?'간식은 남이 먹었는데, 일 잘한 사람이 치워요.':
+  id===27?'공용 스테이플러를 썼으면 오른쪽 자리로 넘겨주세요.':'';
  if(flavor)text.append(el('p',flavor,'event-flavor'));
  text.append(el('p',rule));
  card.append(img,text);return card;
 }
-function trumpSuit(event,trick){
- return event<4?event:event===22?2:event===8?(trick<=3?0:1):-1;
+function trumpSuit(event,trick,trickCount=5){
+ return event<4?event:event===22?2:event===8?(trick<=Math.ceil(trickCount/2)?0:1):-1;
 }
 function lowWins(event,suit){return event===6||(event===17&&suit===2)}
 function playedEffect(entry,table){
@@ -811,14 +812,14 @@ function appendTrickStress(container,state,trick){
  }
  container.append(list);
 }
-function trickReason(result,event,trick){
+function trickReason(result,event,trick,trickCount){
  const held=result.table.find(entry=>entry.holds!==undefined);
- const reason=baseTrickReason(result,event,trick);
+ const reason=baseTrickReason(result,event,trick,trickCount);
  if(!held)return reason;
  const target=result.table.find(entry=>entry.seat===held.holds);
  return label(target.card)+'에 보류 도장이 찍혔어요. '+reason;
 }
-function baseTrickReason(result,event,trick){
+function baseTrickReason(result,event,trick,trickCount){
  const heldSeats=new Set(result.table.filter(entry=>entry.holds!==undefined).map(entry=>entry.holds));
  const lead=result.table.find(entry=>entry.card<52)?.card;
  const winner=result.table.find(t=>t.seat===result.winner);
@@ -846,13 +847,13 @@ function baseTrickReason(result,event,trick){
   return label(nearest)+'보다 '+(low?'낮은':'높은')+' '+label(card)+' 카드가 이겼어요.';
  }
  if(others.every(c=>c>=52))return label(card)+' 카드가 패배형 특수 카드를 이겼어요.';
- if(suit===trumpSuit(event,trick))return '이번 으뜸패인 '+symbols[suit]+' 카드가 다른 종류를 이겼어요.';
+ if(suit===trumpSuit(event,trick,trickCount))return '이번 으뜸패인 '+symbols[suit]+' 카드가 다른 종류를 이겼어요.';
  return '처음 나온 일반 카드와 같은 종류는 '+label(card)+' 한 장뿐이었어요.';
 }
 function trickHint(state){
  const leadCard=state.table.find(t=>t.card<52)?.card;
  const event=state.event.id;
- const trump=trumpSuit(event,state.trick);
+ const trump=trumpSuit(event,state.trick,state.trickCount);
  if(leadCard===undefined){
   const start=state.table.length?'지금까지는 특수 카드만 나왔어요. ':'';
   return start+'처음 나온 일반 카드가 선도 수트를 정해요.'+(trump>=0?' 이번 으뜸패는 '+symbols[trump]+'예요.':'');
@@ -1305,8 +1306,8 @@ function render(motion={}){
   if(s.forfeitEnd)box.append(el('p','남은 재직자가 한 명 이하라 경기가 종료됐습니다.'));
  }
  const results=(s.history||[]).map((h,i)=>{
-  const reason=(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1);
-  return h.nextLead===undefined?reason:reason+' 스테이플러 수집가 효과로 '+s.players[h.nextLead].name+'님이 다음 트릭을 시작해요.';
+  const reason=(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1,s.trickCount);
+  return h.nextLead===undefined?reason:reason+' 스테이플러 돌려쓰세요 효과로 '+s.players[h.nextLead].name+'님이 다음 트릭을 시작해요.';
  });
  if(results.length && (['play','bid-revision'].includes(s.phase) || (!s.forfeitEnd && ['score','end'].includes(s.phase)))){
   const last=s.history.at(-1);
