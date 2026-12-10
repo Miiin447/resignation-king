@@ -308,6 +308,7 @@ function measureSkippedRead(version){
 }
 const roomChanges=new Set(['start','bid','revise-bid','choose','play','next','chat']);
 async function request(a){
+ if(a.type==='pulse'||a.type==='spectate')a={...a,presenceV2:true};
  if(client){
   if(peerSyncAvailable&&(a.code||a.type==='create')){
    a={...a,peerSync:true,peerKey:!s,peerPublish:roomPeers?.connected===true&&roomChanges.has(a.type)};
@@ -358,11 +359,11 @@ function updateCountdown(){
  }
 }
 function startHeartbeat(){
- heartbeat??=new Worker(new URL('./heartbeat.js',import.meta.url));
+ heartbeat??=new Worker(new URL('./heartbeat.js?v=spectator-presence1',import.meta.url));
  heartbeat.onmessage=({data})=>{if(s?.code===data.code)accept(data)};
  const endpoint=client?url+'/functions/v1/game':new URL('./api/game',location.href).href;
  const headers={'Content-Type':'application/json',...(client?{apikey:publishableKey,'x-office-session':token}:{Authorization:'Bearer '+token})};
- heartbeat.postMessage({code:s.code,endpoint,headers,peerSync:!!client&&peerSyncAvailable});
+ heartbeat.postMessage({code:s.code,endpoint,headers,spectating:s.spectating,peerSync:!!client&&peerSyncAvailable});
 }
 function lobbyPages(list,{newestLast=false}={}){
  const nav=el('nav',undefined,'lobby-pager lobby-pager-empty');
@@ -432,6 +433,7 @@ const lobbyGuide=$('lobby-guide'),guideContent=$('lobby-guide-page');
 let guidePage=0,guidePages=[];
 function showLobbyGuide(){
  guideContent.replaceChildren(guidePages[guidePage]);
+ guideContent.scrollTop=0;
  $('lobby-guide-counter').textContent=(guidePage+1)+' / '+guidePages.length;
  $('lobby-guide-prev').disabled=guidePage===0;
  $('lobby-guide-next').disabled=guidePage>=guidePages.length-1;
@@ -657,8 +659,8 @@ async function applyPeerSnapshot([shared,tags,signature]){
 }
 function accept(next,sentChat=false){
  if(s&&s.code===next.code&&s.version>next.version)return;
- if(next.timedOut){
-  s=next;sessionStorage.setItem(key+'-notice','재접속 시간이 지나 이 경기에서 탈락했어요.');
+ if(next.timedOut||next.roomAccessExpired){
+  s=next;sessionStorage.setItem(key+'-notice',next.timedOut?'재접속 시간이 지나 이 경기에서 탈락했어요.':'방 접속 시간이 지나 로비로 돌아왔어요.');
   returnToEntrance();return;
  }
  const {peerKey,peerTag:nextTag,peerProof,...state}=next;
@@ -697,7 +699,7 @@ function accept(next,sentChat=false){
  updateCountdown();
  updateSettlementProgress();
  updateBidRevisionProgress();
- if(first&&!s.spectating&&s.phase!=='end')startHeartbeat();
+ if(first&&s.phase!=='end')startHeartbeat();
  if(s.phase==='end'){heartbeat?.terminate();heartbeat=null;}
  if(first&&client&&s.signalTopic){
   const code=s.code;
@@ -749,15 +751,22 @@ function returnToEntrance(){
  location.replace(location.pathname);
 }
 async function leaveRoom(){
- const competing=!s.spectating&&!['lobby','end'].includes(s.phase)&&!s.players[s.me].out;
+ const {code,phase}=s;
+ const competing=!s.spectating&&!['lobby','end'].includes(phase)&&!s.players[s.me].out;
  if(competing && !window.confirm('경기를 포기하고 나갈까요? 이 경기에는 다시 참가할 수 없습니다.'))return;
  try{
-  const result=await request({type:'leave',code:s.code,phase:s.phase,round:s.round,trick:s.trick??0});
+  const result=await request({type:'leave',code,phase,round:s.round,trick:s.trick??0});
   if(result.left){
    if(playSound('leave'))await new Promise(resolve=>setTimeout(resolve,leaveCueMs));
    returnToEntrance();
   }
  }catch(e){
+  if(phase==='lobby'&&e.message==='게임이 이미 진행되었습니다. 현재 화면을 확인하세요.'){
+   const next=await request({type:'read',code});
+   if(s?.code!==code)return;
+   accept(next);
+   if(s?.code===code&&s.phase!=='lobby')return leaveRoom();
+  }
   const legacyLocal=!url && ['현재 단계에서 처리할 수 없는 행동입니다.','퇴사 후에는 관전할 수 있습니다.'].includes(e.message);
   if(!legacyLocal)throw e;
   if(window.confirm('이 방은 이전 버전 서버에서 열렸습니다. 화면을 나가도 이 방의 자리는 남습니다. 로비로 돌아갈까요?'))returnToEntrance();
@@ -881,6 +890,7 @@ function baseTrickReason(result,event,trick,trickCount){
  }
  if(others.every(c=>c>=52))return label(card)+' 카드가 패배형 특수 카드를 이겼어요.';
  if(suit===trumpSuit(event,trick,trickCount))return '이번 으뜸패인 '+symbols[suit]+' 카드가 다른 종류를 이겼어요.';
+ if(heldSeats.size&&lead!==undefined&&Math.floor(lead/13)!==suit)return '선도 수트는 '+symbols[Math.floor(lead/13)]+'예요. 보류 후 남은 카드 중 '+label(card)+' 카드가 이겼어요.';
  return '처음 나온 일반 카드와 같은 종류는 '+label(card)+' 한 장뿐이었어요.';
 }
 function trickHint(state){
@@ -1541,7 +1551,23 @@ async function enter(type,code){
 
  localStorage.setItem(key+'-name',name);await ready;
  const mode=type==='create'?document.querySelector('input[name=mode]:checked').value:undefined;
- try{accept(await request({type,name,code,avatar:type==='spectate'?undefined:chosenAvatar,mode}));if(type==='create')notifyRoomCreated?.();playSound('join')}catch(e){await listRooms();throw e}
+ const avatar=type==='spectate'?undefined:chosenAvatar;
+ const createKey=key+'-pending-create';
+ let createRequestId;
+ if(type==='create'){
+  const options=JSON.stringify([name,mode,avatar]);
+  const pending=JSON.parse(sessionStorage.getItem(createKey)??'null');
+  createRequestId=pending?.options===options?pending.id:crypto.randomUUID();
+  sessionStorage.setItem(createKey,JSON.stringify({options,id:createRequestId}));
+ }
+ try{
+  const result=await request({type,name,code,avatar,mode,createRequestId});
+  if(type==='create')sessionStorage.removeItem(createKey);
+  if(result.createExpired)throw Error('이전에 만든 방이 만료됐어요. 다시 만들어 주세요.');
+  accept(result);
+  if(type==='create')notifyRoomCreated?.();
+  playSound('join');
+ }catch(e){await listRooms();throw e}
 }
 const ready=setup();ready.catch(e=>error(e.message));
 const feedbackNote=$('feedback-note'),feedbackSend=$('feedback-send'),feedbackStatus=$('feedback-status');

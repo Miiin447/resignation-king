@@ -685,7 +685,7 @@ body:has(#entrance:not([hidden])) #lobby-chat-log > p { overflow-wrap:anywhere; 
 .lobby-pager span { font-size:12px; font-variant-numeric:tabular-nums; }
 #lobby-guide { width:min(680px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); margin:auto; padding:14px; border:1px solid #9aada1; border-radius:12px; background:#fffdf7; color:#263b32; }
 #lobby-guide[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; height:min(480px,calc(100dvh - 24px)); overflow:clip; }
-#lobby-guide-page { min-height:0; overflow:clip; }
+#lobby-guide-page { min-height:0; overflow-y:auto; overscroll-behavior:contain; }
 #lobby-guide::backdrop { background:#18251f8c; }
 #lobby-guide .bar { justify-content:space-between; margin:0 0 10px; }
 #lobby-guide .bar h2 { margin:0; }
@@ -771,6 +771,9 @@ body:has(#entrance:not([hidden])) #lobby-chat-log > p { overflow-wrap:anywhere; 
 @media(max-width:420px), (max-height:480px) {
  #lobby-guide-page { font-size:14px; }
  #lobby-guide-page :is(ol,ul) { margin-block:6px; padding-inline-start:22px; }
+}
+@media(max-width:760px), (max-height:480px) {
+ #entrance #rooms { min-height:44px; overflow-y:auto; overscroll-behavior:contain; }
 }
 @media(max-height:480px) {
  body:has(#entrance:not([hidden])) header { padding-block:4px; }
