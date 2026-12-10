@@ -28,3 +28,25 @@ export function preventedRetirement(state,p){
  const before=p.stress+(p.raceScore?.blessingRecovery??0);
  return !!state.exitRace&&!p.left&&p.stress<state.stressLimit&&before>=state.stressLimit;
 }
+
+export function settlementRanks(state){
+ const groups=state.rankGroups??(state.phase==='end'&&state.winners.length?[state.winners]:[]);
+ const rows=[];
+ const ranked=new Set(groups.flat());
+ for(const [index,group] of groups.entries()){
+  const rank=rows.length+1;
+  for(const seat of group)rows.push({player:state.players[seat],rank,tied:group.length>1,winner:index===0});
+ }
+ const remaining=state.players.filter(player=>!player.left&&!ranked.has(player.seat))
+  .sort((a,b)=>(state.exitRace?b.stress-a.stress:a.stress-b.stress)||a.seat-b.seat);
+ const active=remaining.filter(player=>!player.out);
+ const offset=rows.length;
+ let rank=0;
+ for(const [index,player] of active.entries()){
+  if(active[index-1]?.stress!==player.stress)rank=offset+index+1;
+  const tied=active[index-1]?.stress===player.stress||active[index+1]?.stress===player.stress;
+  rows.push({player,rank,tied,winner:false});
+ }
+ for(const player of remaining.filter(player=>player.out))rows.push({player,rank:null,tied:false,winner:false});
+ return rows;
+}
