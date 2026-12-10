@@ -3,7 +3,7 @@ import {connectLobbyPresence,gameAlias} from './lobby-presence.js';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
 import {events,raceEvents,legacyRaceEvents} from './catalog-events.js?v=race-teams1';
 import {revisionReason,raceBreakdown,preventedRetirement} from './race-summary.mjs';
-import {cardArrivals,cardFlight} from './card-arrival.mjs';
+import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement2';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
 import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,setMusicScene} from './sound.js?v=office-effects1';
@@ -1256,7 +1256,9 @@ function render(motion={}){
    box.append(el('p','기존 비딩: '+s.myBid+'번'));
    const choices=el('div',undefined,'bid-choices bid-revision-options');
    for(const [delta,label] of [[-1,'−1'],[0,'유지'],[1,'+1']]){
-    const target=s.myBid+delta,reason=revisionReason(s,target);
+    const target=s.myBid+delta;
+    if(target<0||target>s.trickCount)continue;
+    const reason=revisionReason(s,target);
     const button=btn(label+' ('+s.myBid+' → '+target+')',()=>action('revise-bid',delta),!!reason,'none');
     if(reason){
      button.title=reason;
