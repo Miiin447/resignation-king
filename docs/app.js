@@ -1185,6 +1185,11 @@ function restoreLobbyView(){
  invite=null;$('invite').hidden=true;
  history.replaceState(null,'',location.pathname);
  entrance.hidden=false;window.scrollTo(0,0);
+ updateGuideGoal(true,true);
+ $('guide-mode-options').hidden=false;
+ $('guide-mode-title').textContent='모드별 퇴사 기준';
+ $('guide-room-profile').hidden=true;
+ paginateLobbyGuide();
  if(!idleDisconnected)lastLobbyActivity=Date.now();
  renderCachedLobbyChat();
  const notice=sessionStorage.getItem(key+'-notice');
