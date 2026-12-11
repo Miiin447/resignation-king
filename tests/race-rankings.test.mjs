@@ -100,7 +100,7 @@ test('a first-round 0 bid at 0 stress earns exactly two with neutral cards',asyn
 test('first rank survives spectator leave and a later simultaneous second place',async()=>{
  const game=await match('short',5);
  assert.equal(game.state.rankGroups,undefined);
- let result=await firstTrick(game,[2,0,0,0,0],[1,1,1,1,1]);
+ let result=await firstTrick(game,[game.start.stressLimit-1,0,0,0,0],[1,1,1,1,1]);
  assert.deepEqual(result.rankGroups,[[0]]);
  assert.equal(result.phase,'score');
  assert.equal(result.settlement.total,4);
@@ -117,7 +117,7 @@ test('first rank survives spectator leave and a later simultaneous second place'
  assert.equal(result.phase,'bid');
  assert.equal(result.round,2);
  for(const seat of [1,2]){
-  game.state.players[seat].stress=1;
+  game.state.players[seat].stress=game.start.stressLimit-2;
   game.state.players[seat].hand=[seat-1,seat+1];
  }
  game.state.players[3].hand=[12,11];
@@ -130,7 +130,8 @@ test('first rank survives spectator leave and a later simultaneous second place'
 
 test('simultaneous first place skips to last place and settles without another round',async()=>{
  const game=await match('standard',3);
- const result=await firstTrick(game,[0,3,4],[1,0,0]);
+ const limit=game.start.stressLimit;
+ const result=await firstTrick(game,[0,limit-2,limit-1],[1,0,0]);
  assert.equal(result.phase,'end');
  assert.deepEqual(result.rankGroups,[[1,2],[0]]);
  assert.deepEqual(result.winners,[1,2]);
@@ -139,13 +140,15 @@ test('simultaneous first place skips to last place and settles without another r
 
 test('all remaining participants can resign together without an extra rank',async()=>{
  const game=await match('short',3);
- const result=await firstTrick(game,[2,1,2],[1,0,0]);
+ const limit=game.start.stressLimit;
+ const result=await firstTrick(game,[limit-1,limit-2,limit-1],[1,0,0]);
  assert.equal(result.phase,'end');
  assert.deepEqual(result.rankGroups,[[0,1,2]]);
 });
 
 test('an already open short room reaches its saved round limit and ranks remaining stress ties',async()=>{
  const game=await match('short',5);
+ game.state.stressLimit=3;
  game.state.maxRounds=3;
  assert.equal(game.state.rankGroups,undefined);
  for(let round=1;round<3;round++){
@@ -165,7 +168,7 @@ test('an already open short room reaches its saved round limit and ranks remaini
 
 test('leave before rank assigns the last active seat without replacing first place',async()=>{
  const game=await match('short',3);
- await firstTrick(game,[2,0,0],[1,1,1]);
+ await firstTrick(game,[game.start.stressLimit-1,0,0],[1,1,1]);
  await game.send(1,'leave');
  const result=await game.send(2,'read');
  assert.equal(result.phase,'end');
@@ -177,7 +180,7 @@ test('leave before rank assigns the last active seat without replacing first pla
 
 test('grace, reconnection and survivor finalization preserve the earlier rank',async()=>{
  const game=await match('short',4);
- await firstTrick(game,[2,0,0,0],[1,1,1,1]);
+ await firstTrick(game,[game.start.stressLimit-1,0,0,0],[1,1,1,1]);
  await game.send(0,'leave');
  game.tick(30_000);
  assert.deepEqual((await game.send(3,'read')).waiting.map(p=>p.seat),[1,2,3]);
@@ -203,6 +206,7 @@ test('grace, reconnection and survivor finalization preserve the earlier rank',a
 
 test('a finished old room stays finished and displays its departed winner in first place',async()=>{
  const game=await match('short',3);
+ game.state.stressLimit=3;
  await firstTrick(game,[2,0,0],[1,1,1]);
  Object.assign(game.state,{phase:'end',winners:[0]});
  delete game.state.rankGroups;
@@ -216,4 +220,61 @@ test('a finished old room stays finished and displays its departed winner in fir
  assert.equal(result.rankGroups,undefined);
  assert.deepEqual(result.winners,[0]);
  assert.deepEqual(places(result),[[0,1,false,true],[1,2,true,false],[2,2,true,false]]);
+});
+
+for(const [mode,limit] of [['short',6],['standard',10]]){
+ test(mode+' uses the new threshold only for newly saved rooms',async()=>{
+  const game=await match(mode,4);
+  assert.equal(game.start.stressLimit,limit);
+  const result=await firstTrick(game,[limit-1,limit-1,0,0],[1,1,1,1]);
+  assert.deepEqual(result.rankGroups,[[0]]);
+  assert.equal(result.players[1].stress,limit-1);
+  assert.equal(result.players[1].out,false);
+  assert.equal(result.phase,'score');
+  assert.equal((await game.send(2,'pulse')).stressLimit,limit);
+  const old=await match(mode,3);
+  const previous=mode==='short'?3:5;
+  old.state.stressLimit=previous;
+  assert.equal((await old.send(1,'pulse')).stressLimit,previous);
+  assert.deepEqual((await firstTrick(old,[previous-1,0,0],[1,1,1])).rankGroups,[[0]]);
+ });
+}
+
+for(const mode of ['short','standard']){
+ test(mode+' three cards cap meeting bids and later bid revisions independently of stress',async()=>{
+  const game=await match(mode,3);
+  Object.assign(game.state,{round:3,event:9,leader:0,turn:0,order:[0,1,2]});
+  game.state.players.forEach((p,i)=>{p.hand=[39+i*3,40+i*3,41+i*3]});
+  assert.equal((await game.send(0,'read')).bidMax,3);
+  for(const value of [4,6])await assert.rejects(game.send(0,'bid',{value}));
+  const result=await playRound(game,[[0,0],[1,1],[2,3]]);
+  assert.equal(result.players[2].points,3);
+  assert.equal(result.players[2].raceScore.base,1);
+
+  const revision=await match(mode,3);
+  Object.assign(revision.state,{round:3,event:28,leader:0,turn:0,order:[0,1,2]});
+  revision.state.players.forEach((p,i)=>{p.hand=[i*3,i*3+1,i*3+2]});
+  for(const [seat,value] of [[0,1],[1,2],[2,3]])await revision.send(seat,'bid',{value});
+  for(const [seat,value] of [[0,0],[1,3],[2,6]])await revision.send(seat,'play',{value});
+  assert.equal(revision.state.phase,'bid-revision');
+  assert.equal((await revision.send(2,'read')).hand.length,2);
+  await assert.rejects(revision.send(2,'revise-bid',{value:1}));
+  await assert.rejects(revision.send(2,'revise-bid',{value:3}));
+  await revision.send(0,'revise-bid',{value:-1});
+  await revision.send(1,'revise-bid',{value:1});
+  const revised=await revision.send(2,'revise-bid',{value:0});
+  assert.deepEqual(revised.players.map(p=>p.bid),[0,3,3]);
+ });
+}
+
+test('legacy meeting bids stay valid after a player already submitted under the old rules',async()=>{
+ const game=await match('short',3);
+ delete game.state.boundedBids;
+ Object.assign(game.state,{round:3,event:9,leader:0,turn:0,order:[0,1,2]});
+ game.state.players.forEach((p,i)=>{p.hand=[39+i*3,40+i*3,41+i*3]});
+ game.state.players[2].bid=6;
+ assert.equal((await game.send(0,'read')).bidMax,6);
+ const result=await playRound(game,[[0,0],[1,0]]);
+ assert.equal(result.players[2].points,6);
+ assert.equal(result.players[2].raceScore.base,1);
 });
