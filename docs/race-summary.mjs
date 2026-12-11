@@ -20,7 +20,16 @@ export function raceBreakdown(state,p){
  if(inputs.length){
   if(hit){
    const sum=amounts.reduce((a,b)=>a+b,0)+carriedAmount+appeasement+eventBonus;
-   parts.push(inputs.join(', ')+' → 합계 '+signed(sum)+' → 실제 보정 '+signed(modifier)+(base+Math.sign(sum)>2?' (상한 +2)':''));
+   const lastTrickEvent=[14,31].includes(state.event.id);
+   const last=state.history?.at(-1);
+   // A last-trick winner cannot hit a zero bid. Only the PM opener can.
+   const eventAwarded=state.event.id===31&&last?.table?.[0]?.seat===p.seat&&last.stressEffects?.some(effect=>
+    effect.seat===p.seat&&effect.card===undefined&&effect.amount===1);
+   const capped=base+Math.sign(sum)>2;
+   parts.push(inputs.join(', ')+' → 합계 '+signed(sum)+' → 실제 보정 '+signed(modifier)+
+    (capped&&!lastTrickEvent?' (상한 +2)':''));
+   // A net +1 means removing this event would drop the signed correction to zero.
+   if(eventAwarded&&capped&&sum===1&&modifier===0)parts.push('이벤트 +1 조건 충족 · 라운드 상한으로 추가 없음');
   }else parts.push(inputs.join(', ')+' → 비딩 실패로 미반영');
  }else if(modifier)parts.push('이벤트 보정 '+signed(modifier));
  const printedBlessing=(state.history??[]).flatMap(t=>t.stressEffects??[])

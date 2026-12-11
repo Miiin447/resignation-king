@@ -18,3 +18,20 @@ test('gold notice requires crossing back below the actual threshold',()=>{
  }
  }
 });
+
+test('only an otherwise effective last-trick event gets the round cap explanation',()=>{
+ const message='이벤트 +1 조건 충족 · 라운드 상한으로 추가 없음';
+ for(const id of [14,31]){
+  const effect={seat:0,amount:1};
+  const last={table:[{seat:0,card:52}],winner:1,stressEffects:[effect]};
+  const base={...state,event:{id},history:[last]};
+  const p={seat:0,bid:0,points:0,delta:1,raceScore:{base:2,modifier:0,change:2}};
+  assert.equal(raceBreakdown(base,p).includes(message),id===31);
+  assert.ok(!raceBreakdown(base,{...p,points:1}).includes(message));
+  assert.ok(!raceBreakdown(base,{...p,bid:1,points:1,raceScore:{base:1,modifier:1,change:2}}).includes(message));
+  for(const carried of [true,-1]){
+   assert.ok(!raceBreakdown(base,{...p,raceScore:{...p.raceScore,carried}}).includes(message));
+  }
+  assert.ok(!raceBreakdown({...base,history:[{stressEffects:[{...effect,card:64}]}]},p).includes(message));
+ }
+});
