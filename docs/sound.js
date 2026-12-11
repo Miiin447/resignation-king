@@ -405,7 +405,7 @@ export function soundForUpdate(previous,next){
  const won=next.phase==='end'&&next.winners.includes(next.me);
  const winCue=next.exitRace&&next.players[next.me]?.out?'resign-win':'win';
  const newSettlement=['score','end'].includes(next.phase)&&!['score','end'].includes(previous.phase)&&newTricks>oldTricks;
- if(newTricks>oldTricks)playSound('trick',.12);
+ if(newTricks>oldTricks)playSound(next.history.at(-1)?.voided?'blocked':'trick',.12);
  if(!newSettlement){
   if(next.phase==='end'&&previous.phase!=='end')playSound(won?winCue:'end',.17);
   return;
