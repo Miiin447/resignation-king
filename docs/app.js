@@ -435,7 +435,7 @@ function measureSkippedRead(version){
 }
 const roomChanges=new Set(['start','bid','revise-bid','choose','play','next','chat','retirement-open','retirement-vote']);
 async function request(a){
- a={...a,cardRulesV2:true,balanceRulesV1:true,agreedRetirementV1:true};
+ a={...a,cardRulesV2:true,balanceRulesV1:true,agreedRetirementV1:true,allBidMissV1:true};
  if(['create','join','recover'].includes(a.type))a={...a,lobbyIdleV1:true};
  if(['create','join','recover','spectate','lobby-chat-send','feedback-submit'].includes(a.type))
   a={...a,roomRelease:2,confirmedNickname:confirmedNickname()};
@@ -457,7 +457,10 @@ async function request(a){
  const data=await r.json();if(!r.ok)throw Error(data.error);return data;
 }
 const modeName=mode=>mode==='short'?'단축':'정식';
-function updateGuideGoal(race,pressure){
+function updateGuideGoal(race,pressure,allBidMiss=true,rebalancedBlessing=true){
+ $('guide-blessing-amount').textContent=rebalancedBlessing?'1':'2';
+ $('guide-race-all-bid-miss').hidden=!allBidMiss;
+ $('guide-race-legacy-bid-miss').hidden=allBidMiss;
  $('guide-race-scoring').hidden=!race;
  $('guide-pressure').hidden=!pressure;
  $('guide-race-penalty').hidden=!!pressure;
@@ -465,7 +468,7 @@ function updateGuideGoal(race,pressure){
  $('guide-score-intro').textContent=race?'3~6명이 플레이해요. 스트레스는 라운드 정산에서 바뀌어요.':'3~6명이 플레이해요. 스트레스는 라운드 정산에서 적용돼요.';
 }
 function updateRoomGuide(state){
- updateGuideGoal(state.exitRace,state.carryPressure);
+ updateGuideGoal(state.exitRace,state.carryPressure,state.allBidMissV1===true,state.phase==='lobby'||state.rebalancedBlessing===true);
  const rounds=state.maxRounds??(state.mode==='short'?5:10);
  const stress=state.stressLimit??(state.round>0?10:state.mode==='short'?3:5);
  $('guide-mode-options').hidden=true;
@@ -561,7 +564,7 @@ function updateCountdown(){
  }
 }
 function startHeartbeat(){
- heartbeat??=new Worker(new URL('./heartbeat.js?v=agreed-retirement1',import.meta.url));
+ heartbeat??=new Worker(new URL('./heartbeat.js?v=bid-miss1',import.meta.url));
  heartbeat.onmessage=({data})=>{if(s?.code===data.code)accept(data)};
  const endpoint=client?url+'/functions/v1/game':new URL('./api/game',location.href).href;
  const headers={'Content-Type':'application/json',...(client?{apikey:publishableKey,'x-office-session':token}:{Authorization:'Bearer '+token})};
@@ -1521,13 +1524,13 @@ let handObserver, bidDraft, settlementKey;
 function bidOutcomes(state){
  if(state.exitRace){
   const panel=el('div',undefined,'bid-outcomes');
-  for(const [title,good,bad] of [['일반 비딩','적중 +1','실패 기본 0'],['0 비딩','적중 +2','실패 −1']]){
+  for(const [title,good,bad] of [['일반 비딩','적중 +1',state.allBidMissV1?'실패 −1':'실패 기본 0'],['0 비딩','적중 +2','실패 −1']]){
    const item=el('div',undefined,'bid-outcome');
    item.append(el('strong',title),el('p',good+' · '+bad));
    panel.append(item);
   }
   panel.append(el('p','비딩을 맞히면 일반적인 카드·이벤트 효과에 따라 스트레스가 최대 1칸 늘거나 줄어요. 라운드당 최대 +2칸이에요.','bid-event-note'));
-  if(state.balanceRulesV1)panel.append(el('p','0 비딩 실패는 스트레스 −5칸까지 누적돼요. 은총과 이벤트 감소는 0 이하에서는 적용되지 않아요.','bid-event-note'));
+  if(state.balanceRulesV1)panel.append(el('p',(state.allBidMissV1?'비딩 실패로':'0 비딩 실패로')+' 스트레스가 −5칸까지 내려가요. 은총과 이벤트의 감소는 0 이하에서 적용되지 않아요.','bid-event-note'));
   const pending=state.players[state.me]?.pendingPressure;
   if(pending)panel.append(el('p','이번 비딩을 맞히면 지난 예약 효과를 적용해요. '+stressEffect(pending===-1?-1:1),'bid-event-note'));
   return panel;
