@@ -56,6 +56,10 @@ export const raceEvents={
  25:'트릭 2위는 스트레스 +1. 직원마다 라운드에 한 번만 적용돼요. 패배형 카드와 보류된 카드는 제외해요.',
  26:'비딩 오차가 가장 큰 직원 모두 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 스트레스에 반영해요. 전원 적중하면 효과가 없어요.'
 };
+export const rebalancedRaceEvents={
+ 5:'0보다 큰 비딩을 맞히면 정산 때 스트레스 −1을 보정해요.',
+ 26:'비딩 오차가 가장 큰 직원 모두 스트레스 −1 예약. 바로 다음 라운드에 비딩을 맞히면 반영해요. 전원 적중하면 효과가 없어요.'
+};
 export const legacyRaceEvents={
  ...raceEvents,
  4:'비딩에 실패하면 이번 라운드 스트레스 −1.',
@@ -80,7 +84,7 @@ function shuffle(list){
  return a;
 }
 const stressLimit = state => state.stressLimit??(state.round>0?10:state.mode==='short'?3:5);
-export const roundLimit = state => state.mode==='short'?(state.maxRounds??(state.round>0?3:5)):10;
+export const roundLimit = state => state.maxRounds??(state.mode==='short'?(state.round>0?3:5):10);
 const handSize = state => state.handGrowth ? state.round : 5;
 const boundedBids = state => state.boundedBids===true||
  (state.phase==='bid'&&state.event===9&&active(state).every(p=>p.bid===null));
@@ -213,12 +217,14 @@ function settleRace(s,players){
   const missedEvent=(s.event===4&&!accuracyBonus)||(s.event===21&&p.points>p.bid)||(highestError>0&&error===highestError);
   const carried=s.carryPressure&&p.pendingPressure?(p.pendingPressure===-1?-1:1):0;
   const eventBonus=!error&&(accuracyBonus||p.stress===lowestStress||(mostAccurateWins>0&&p.points===mostAccurateWins));
-  const correction=Math.sign(p.delta+carried+Number(s.event===5)+Number(eventBonus));
+  const appeasement=s.event===5?(s.rebalancedEvents?(p.bid>0?-1:0):1):0;
+  const correction=Math.sign(p.delta+carried+appeasement+Number(eventBonus));
   const legacyMissPenalty=!s.carryPressure&&missedEvent;
   const combined=error?Math.min(base,legacyMissPenalty?-1:0):Math.min(2,base+correction);
   if(s.carryPressure){
    const reserve=error>0&&missedEvent&&s.round<roundLimit(s);
-   p.pendingPressure=reserve&&(s.event===21&&s.redistributionPenalty?-1:true);
+   const negativeReserve=(s.event===21&&s.redistributionPenalty)||(s.event===26&&s.rebalancedEvents);
+   p.pendingPressure=reserve&&(negativeReserve?-1:true);
   }
   const before=p.stress;
   const beforeRecovery=Math.max(0,before+combined);
@@ -490,9 +496,10 @@ export function view(s,uid,spectating=false){
  const me=s.players.find(p=>p.uid===uid && !p.left);requireRule(me||spectating,'참가자만 접근할 수 있습니다.');
  const {phase,round,event,trick,turn,table,history,winners}=s;
  const roundRaceEvents=s.carryPressure?raceEvents:legacyRaceEvents;
- let eventText=roundRaceEvents[event];
+ let eventText=(s.rebalancedEvents?rebalancedRaceEvents[event]:null)??roundRaceEvents[event];
  if(s.carryPressure&&event===4&&!s.immediateAccuracyBonus)eventText='비딩에 실패한 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 스트레스에 반영해요.';
  if(s.carryPressure&&event===21&&!s.redistributionPenalty)eventText='비딩보다 많이 이긴 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 스트레스에 반영해요.';
+ if(round>=roundLimit(s)&&eventText?.includes('예약'))eventText='마지막 라운드라 다음 라운드 효과가 없어요.';
  const transfer=event===11&&s.bidBeforeTransfer;
  const visible=['play','bid-revision','score','end'].includes(phase)||(transfer&&phase==='choose');
  return {phase,round,...(s.exitRace?{exitRace:true,...(s.teamsLossBonus?{teamsLossBonus:true}:{}),...(s.carryPressure?{carryPressure:true}:{})}:{}),stressLimit:stressLimit(s),zeroBidRisk:!!s.zeroBidRisk,mode:s.mode??'standard',maxRounds:roundLimit(s),event:event===undefined?null:{id:event,title:events[event][0],text:event===11&&!transfer?'비딩 전 오른쪽 직원에게 한 장 전달':event===9&&!boundedBids(s)?'회의로 이기면 비딩 정산에서 2트릭으로 계산':(s.exitRace&&eventText)||events[event][1]},trick,turn,history,table,winners,
@@ -502,6 +509,7 @@ export function view(s,uid,spectating=false){
   ...(s.bidBeforeTransfer?{bidBeforeTransfer:true}:{}),
   ...(s.noEscapePenalty?{noEscapePenalty:true}:{}),
   ...(s.rebalancedBlessing?{rebalancedBlessing:true}:{}),
+  ...(s.rebalancedEvents?{rebalancedEvents:true}:{}),
   ...(s.rankGroups?{rankGroups:s.rankGroups}:{}),
   me:me?.seat??null,hand:me?.hand??[],legal:me&&phase==='play'&&turn===me.seat?legal(s,me):[],myBid:me?.bid??null,
   firstTrickLead:['choose','bid'].includes(phase)

@@ -222,10 +222,12 @@ test('a finished old room stays finished and displays its departed winner in fir
  assert.deepEqual(places(result),[[0,1,false,true],[1,2,true,false],[2,2,true,false]]);
 });
 
-for(const [mode,limit] of [['short',6],['standard',10]]){
+for(const [mode,limit,rounds] of [['short',6,5],['standard',8,8]]){
  test(mode+' uses the new threshold only for newly saved rooms',async()=>{
   const game=await match(mode,4);
   assert.equal(game.start.stressLimit,limit);
+  assert.equal(game.start.maxRounds,rounds);
+  assert.equal(game.start.rebalancedEvents,true);
   const result=await firstTrick(game,[limit-1,limit-1,0,0],[1,1,1,1]);
   assert.deepEqual(result.rankGroups,[[0]]);
   assert.equal(result.players[1].stress,limit-1);
@@ -237,6 +239,14 @@ for(const [mode,limit] of [['short',6],['standard',10]]){
   old.state.stressLimit=previous;
   assert.equal((await old.send(1,'pulse')).stressLimit,previous);
   assert.deepEqual((await firstTrick(old,[previous-1,0,0],[1,1,1])).rankGroups,[[0]]);
+  const existing=await match(mode,3);
+  existing.state.stressLimit=mode==='short'?6:10;
+  if(mode==='standard')delete existing.state.maxRounds;
+  delete existing.state.rebalancedEvents;
+  const active=await existing.send(1,'read');
+  assert.equal(active.stressLimit,mode==='short'?6:10);
+  assert.equal(active.maxRounds,mode==='short'?5:10);
+  assert.equal(active.rebalancedEvents,undefined);
  });
 }
 
