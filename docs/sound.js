@@ -10,8 +10,8 @@ const storedMusic=localStorage.getItem(musicPreference);
 let musicLevel=storedMusic!==null&&Number.isFinite(Number(storedMusic))
  ? Math.min(100,Math.max(0,Number(storedMusic))) : 36;
 let musicGain, musicDuck, playingMusic, duckUntil=0;
-let loadingMusic=false, musicListener, lastTrack;
-const musicTracks=[
+let loadingMusic=false, musicListener, lastTrack, musicRequest=0;
+export const musicTracks=[
   {file:'resignation-king.mp3',title:'퇴사킹'},
   {file:'lobby-jazz.mp3',title:'Checking the Time'},
   {file:'lobby-alt.mp3',title:'One More Glance at the Clock'},
@@ -19,7 +19,8 @@ const musicTracks=[
   {file:'confidential-file.mp3',title:'The Confidential File'},
   {file:'confidential-file-alt.mp3',title:'The Sealed Dossier'},
   {file:'pretending-not-to-know.mp3',title:'모르는 척'},
-  {file:'see-you-tomorrow-maybe.mp3',title:'내일 봐요 아마도'}
+  {file:'see-you-tomorrow-maybe.mp3',title:'내일 봐요 아마도'},
+  {file:'final-for-real.mp3',title:'최중, 진짜 최종'}
 ];
 const audioBuffers=new Map();
 let effectsBuffer;
@@ -69,6 +70,7 @@ const duckedCues=new Set(['turn','bids','bid-confirm','round','round-end','win',
 export const musicVolume=()=>musicLevel;
 function publishMusic(){
  musicListener?.({
+  currentFile:playingMusic?.track.file,
   title:musicLevel?playingMusic?.track.title:null,
   canSkip:!!(musicLevel&&playingMusic&&!loadingMusic),
   muted:!musicLevel
@@ -80,6 +82,11 @@ export function onMusicChange(listener){
 }
 export function nextMusic(){
  if(playingMusic)syncMusic(true);
+}
+export async function selectMusic(file){
+ const track=musicTracks.find(item=>item.file===file);
+ if(!track||!musicLevel||!await prepareAudio())return false;
+ return syncMusic(true,track);
 }
 export function setMusicVolume(value){
  musicLevel=Math.min(100,Math.max(0,value));
@@ -124,21 +131,17 @@ async function loadNextTrack(){
  }
  return null;
 }
-async function syncMusic(advance=false){
- if(!musicGain||!musicLevel||loadingMusic||(!advance&&playingMusic))return;
+async function syncMusic(advance=false,selected){
+ if(!musicGain||!musicLevel||(!selected&&loadingMusic)||(!advance&&playingMusic))return false;
+ const request=++musicRequest;
+ if(selected)stopMusic();
  loadingMusic=true;
  publishMusic();
  try{
-  const next=await loadNextTrack();
-  if(!musicLevel||!next)return;
-  const at=context.currentTime, fade=.55;
-  if(playingMusic){
-   const old=playingMusic;
-   playingMusic=null;
-   old.gain.gain.cancelAndHoldAtTime(at);
-   old.gain.gain.linearRampToValueAtTime(0,at+fade);
-   old.source.stop(at+fade+.04);
-  }
+  const next=selected?{track:selected,buffer:await fetchAudio(selected.file,'office-bgm3')}:await loadNextTrack();
+  if(request!==musicRequest||!musicLevel||!next)return false;
+  const at=context.currentTime, fade=.16;
+  stopMusic();
   const source=context.createBufferSource(), gain=context.createGain();
   source.buffer=next.buffer;
   gain.gain.setValueAtTime(0,at);
@@ -155,12 +158,20 @@ async function syncMusic(advance=false){
   source.start(at);
   lastTrack=next.track;
   playingMusic={source,gain,track:next.track};
+  return true;
  }catch{
-  // Playback failures must not interrupt the game.
+  return false;
  }finally{
-  loadingMusic=false;
-  publishMusic();
+  if(request===musicRequest){
+   loadingMusic=false;
+   publishMusic();
+  }
  }
+}
+function stopMusic(){
+ const current=playingMusic;
+ playingMusic=null;
+ current?.source.stop();
 }
 function duckMusic(at,length){
  if(!musicDuck)return;

@@ -7,7 +7,7 @@ import {raceBreakdown,preventedRetirement,settlementRanks,executiveSeats} from '
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,playTurnCall} from './sound.js?v=continuous-bgm1';
+import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,selectMusic,playTurnCall} from './sound.js?v=selectable-bgm1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -28,7 +28,33 @@ motionSetting.onchange=()=>{
  }
 };
 const musicTrack=$('music-track'), musicNext=$('music-next');
-onMusicChange(({title,canSkip,muted})=>{
+const musicDialog=$('music-list-dialog'), musicListOpen=$('music-list-open'), musicListStatus=$('music-list-status');
+let musicSelection=0;
+const musicChoices=musicTracks.map(track=>{
+ const row=el('li'), button=el('button',track.title);
+ button.type='button';
+ button.onclick=async()=>{
+  const request=++musicSelection;
+  musicListStatus.hidden=true;
+  if(!await selectMusic(track.file)&&request===musicSelection){
+   musicListStatus.textContent=musicVolume()?'이 곡을 재생할 수 없어요. 다시 시도해 주세요.':'배경음악 음량을 올리면 곡을 선택할 수 있어요.';
+   musicListStatus.hidden=false;
+  }
+ };
+ row.append(button);$('music-list').append(row);
+ return {file:track.file,button};
+});
+musicListOpen.onclick=()=>{
+ musicListStatus.hidden=true;musicDialog.showModal();
+ const current=musicChoices.find(({button})=>button.hasAttribute('aria-current'))??musicChoices[0];
+ current.button.focus();
+};
+musicDialog.onclose=()=>musicListOpen.focus({preventScroll:true});
+onMusicChange(({title,canSkip,muted,currentFile})=>{
+ for(const {file,button} of musicChoices){
+  if(file===currentFile)button.setAttribute('aria-current','true');
+  else button.removeAttribute('aria-current');
+ }
  const label=title??(muted?'음악 꺼짐':'재생 대기');
  if(musicTrack.textContent!==label)musicTrack.textContent=label;
  musicTrack.title=label;
