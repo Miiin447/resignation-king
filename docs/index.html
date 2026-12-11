@@ -14,7 +14,10 @@ layout: null
 <dialog id="music-list-dialog" aria-labelledby="music-list-title">
  <div class="music-list-heading"><h2 id="music-list-title">배경음악</h2><form method="dialog"><button>닫기</button></form></div>
  <p id="music-list-status" role="status" hidden></p>
- <ul id="music-list"></ul>
+ <div class="music-list-scroll">
+  <div class="music-list-columns" aria-hidden="true"><span>곡</span><span>랜덤 제외</span></div>
+  <ul id="music-list" aria-label="배경음악 목록"></ul>
+ </div>
 </dialog>
 <dialog id="presence-dialog" aria-labelledby="presence-title">
  <div class="presence-heading"><h2 id="presence-title">로비 접속 현황</h2><form method="dialog"><button autofocus>닫기</button></form></div>

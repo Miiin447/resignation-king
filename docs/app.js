@@ -31,7 +31,8 @@ const musicTrack=$('music-track'), musicNext=$('music-next'), musicPause=$('musi
 const musicDialog=$('music-list-dialog'), musicListOpen=$('music-list-open'), musicListStatus=$('music-list-status');
 let musicSelection=0;
 const musicChoices=musicTracks.map(track=>{
- const row=el('li'), button=el('button',track.title);
+ const row=el('li'), button=el('button');
+ button.append(el('span',track.title));
  button.type='button';
  button.onclick=async()=>{
   const request=++musicSelection;
@@ -45,7 +46,7 @@ const musicChoices=musicTracks.map(track=>{
  const exclude=el('input');exclude.type='checkbox';exclude.checked=musicExcluded(track.file);
  exclude.setAttribute('aria-label',track.title+' 랜덤 재생에서 제외');
  exclude.onchange=()=>setMusicExcluded(track.file,exclude.checked);
- label.append(exclude,el('span','랜덤 재생에서 제외'));
+ label.append(exclude);
  row.append(button,label);$('music-list').append(row);
  return {file:track.file,button};
 });
