@@ -852,11 +852,15 @@ async function refresh(forTurnCall=false){
 }
 const notificationButton=$('call-notifications');
 const notificationStatus=$('call-notification-status');
+const notificationPermission=$('call-notification-permission');
 const notificationKey=key+'-call-notifications';
 const canNotify=window.isSecureContext&&typeof Notification!=='undefined';
 let notificationWorker;
 function callNotificationsEnabled(){
- return canNotify&&Notification.permission==='granted'&&localStorage.getItem(notificationKey)==='on';
+ return localStorage.getItem(notificationKey)!=='off';
+}
+function canShowCallNotification(){
+ return canNotify&&Notification.permission==='granted'&&callNotificationsEnabled();
 }
 function getNotificationWorker(){
  if(!navigator.serviceWorker)return;
@@ -866,37 +870,36 @@ function getNotificationWorker(){
 }
 function updateNotificationSetting(){
  const enabled=callNotificationsEnabled();
- notificationButton.hidden=!canNotify;
+ notificationButton.hidden=false;
+ notificationPermission.hidden=!enabled||!canNotify||Notification.permission==='granted';
  notificationButton.setAttribute('aria-pressed',String(enabled));
  notificationButton.textContent=enabled?'호출 알림 끄기':'호출 알림 켜기';
 }
 updateNotificationSetting();
-if(callNotificationsEnabled())getNotificationWorker();
-notificationButton.onclick=async()=>{
+if(canShowCallNotification())getNotificationWorker();
+notificationButton.onclick=()=>{
+ localStorage.setItem(notificationKey,callNotificationsEnabled()?'off':'on');
  notificationStatus.hidden=true;
- if(callNotificationsEnabled())localStorage.removeItem(notificationKey);
- else{
-  notificationButton.disabled=true;
-  try{
-   const permission=await Notification.requestPermission();
-   if(permission==='granted'){
-    localStorage.setItem(notificationKey,'on');
-    getNotificationWorker();
-   }else{
-    notificationStatus.textContent=permission==='denied'?'브라우저에서 이 사이트의 알림을 허용해 주세요.':'호출 알림이 켜지지 않았어요.';
-    notificationStatus.hidden=false;
-   }
-  }catch{
-   notificationStatus.textContent='이 브라우저에서 호출 알림을 켤 수 없어요.';
-   notificationStatus.hidden=false;
-  }finally{notificationButton.disabled=false}
- }
+ if(!callNotificationsEnabled())$('turn-call-notice').hidden=true;
+ if(canShowCallNotification())getNotificationWorker();
  updateNotificationSetting();
 };
+notificationPermission.onclick=async()=>{
+ notificationPermission.disabled=true;
+ try{
+  const permission=await Notification.requestPermission();
+  if(permission==='granted')getNotificationWorker();
+  notificationStatus.hidden=permission==='granted';
+  notificationStatus.textContent='브라우저에서 이 사이트의 알림을 허용해 주세요.';
+ }catch{
+  notificationStatus.textContent='이 브라우저에서 알림을 허용할 수 없어요.';
+  notificationStatus.hidden=false;
+ }finally{notificationPermission.disabled=false;updateNotificationSetting()}
+};
 async function showCallNotification(body,isCurrent){
- if(!document.hidden||!callNotificationsEnabled())return;
+ if(!document.hidden||!canShowCallNotification())return;
  const worker=await getNotificationWorker();
- if(!document.hidden||!callNotificationsEnabled()||!isCurrent())return;
+ if(!document.hidden||!canShowCallNotification()||!isCurrent())return;
  const options={body,tag:'resignation-king-call',silent:true};
  try{
   if(worker){await worker.showNotification('퇴사킹 호출',options);return}
@@ -907,7 +910,7 @@ async function showCallNotification(body,isCurrent){
 let turnCallTimer;
 function receiveTurnCall(state){
  const notice=$('turn-call-notice'), call=playerCall(state,state.me);
- if(!call||state.me==null){
+ if(!call||state.me==null||!callNotificationsEnabled()){
   notice.hidden=true;
   return;
  }
@@ -1947,7 +1950,7 @@ async function listRooms(){
    row.dataset.entry=room.code;
    const actions=el('div',undefined,'directory-actions');
    actions.append(btn(caption,()=>enter(room.waiting?(room.count===6?'recover':'join'):'spectate',room.code),false,'none'));
-   if(!room.waiting)actions.prepend(btn('이어하기',()=>enter('recover',room.code),false,'none'));
+   if(caption!=='이어하기')actions.prepend(btn('이어하기',()=>enter('recover',room.code),false,'none'));
    row.append(copy,actions);return row;
   }),newRoom);
  }catch(e){directoryState=null;roomsPager.update([el('p','방 목록을 불러오지 못했습니다.','meta')])}
@@ -1960,6 +1963,7 @@ async function enter(type,code){
  const name=confirmedNickname();
  if(!name){nickInput.focus();throw Error('게임 별명을 입력하고 확인해 주세요.')}
 
+ if(type==='recover'&&!window.confirm('같은 별명의 자리를 이 기기로 옮길까요? 이전 기기에서는 더 이상 조작할 수 없어요.'))return;
  localStorage.setItem(key+'-name',name);await ready;
  const mode=type==='create'?document.querySelector('input[name=mode]:checked').value:undefined;
  const avatar=type==='spectate'?undefined:chosenAvatar;

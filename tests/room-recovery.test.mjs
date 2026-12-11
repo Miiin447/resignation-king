@@ -187,8 +187,7 @@ test('a different browser can recover only one disconnected exact-name seat duri
  stored.phase='play';stored.round=2;stored.trick=1;stored.turn=0;stored.order=[0,1,2];
  stored.event=23;stored.players[0].hand=[5,6];stored.players[0].bid=1;
  const recover=(uid,name='방장')=>g.send(uid,'recover',{code,name,presenceV2:true});
- await assert.rejects(recover('active'),/연결 중/);
- g.tick(30000);
+ await assert.rejects(g.send('active','join',{code,name:'방장'}),/이어하기/);
  await assert.rejects(recover('different','방 장'),/같은 별명의 자리가 없어요/);
  stored.players[1].name='방장';
  await assert.rejects(recover('ambiguous'),/여러 자리/);
@@ -209,9 +208,8 @@ test('waiting room does not create duplicate seats and preserves configured game
   const g=fixture();
   const {code}=await g.send('original','create',{name:'동일',mode});
   const join=()=>g.send('new','join',{code,name:' 동일 '});
-  await assert.rejects(join(),/연결 중/);
-  g.tick(30000);
-  const state=await join();
+  await assert.rejects(join(),/이어하기/);
+  const state=await g.send('new','recover',{code,name:' 동일 '});
   assert.equal(state.players.length,1);assert.equal(state.me,0);
   assert.equal(state.maxRounds,mode==='short'?4:7);
   assert.equal(state.stressLimit,state.maxRounds);
