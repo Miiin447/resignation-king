@@ -1,13 +1,13 @@
 import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=flavor10';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
-import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
+import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=hair-mask1';
 import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents} from './catalog-events.js?v=final-pressure1';
 import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels} from './race-summary.mjs?v=final-rank1';
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=soft-turn-call1';
+import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=chiptone-call1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -1475,9 +1475,12 @@ function winnerReason(state,player){
  const bid=player.bid===0?'0 비딩':'비딩';
  return player.name+' · '+bid+' 적중으로 '+player.raceScore.change+'칸 획득 → 퇴사 목표 '+state.stressLimit+'칸 도달';
 }
-function renderRanking(state){
+function resultBadge(title){
+ const color={'임원 등기':'','팀장 진급':' team-lead-badge','만년 PM':' pm-badge','퇴사 성공':' retired-badge'}[title];
+ return el('span',title,'executive-badge'+color);
+}
+function renderRanking(state,{rows,labels}){
  const ranking=$('settlement-ranking');
- const rows=settlementRanks(state), labels=finalRankLabels(state,rows);
  const list=el('ol',undefined,'ranking-list');
  for(const {player,rank,tied,winner} of rows){
   const row=el('li',undefined,player.seat===state.me?'ranking-mine':'');
@@ -1485,10 +1488,7 @@ function renderRanking(state){
   if(winner)row.classList.add('ranking-winner');
   if(player.seat===state.me)name.append(el('small',' (나)'));
   const badge=labels.get(player.seat);
-  if(badge){
-   const badgeStyle={'임원 등기':'','팀장 진급':' team-lead-badge','만년 PM':' pm-badge','퇴사 성공':' retired-badge'}[badge];
-   name.append(el('span',badge,'executive-badge'+badgeStyle));
-  }
+  if(badge)name.append(resultBadge(badge));
   const place=rank===null?'퇴사':(tied?'공동 ':'')+rank+'위';
   row.append(el('strong',place,'ranking-place'),name,el('span','스트레스 '+player.stress,'ranking-stress'));
   list.append(row);
@@ -1497,12 +1497,12 @@ function renderRanking(state){
   ...rows.filter(row=>row.winner).map(({player})=>el('p',winnerReason(state,player),'ranking-reason')),
   list.childElementCount?list:el('p','순위를 표시할 참가자가 없어요.'));
 }
-function renderSettlement(state,title,players,freshSettlement){
+function renderSettlement(state,title,players,freshSettlement,ranking){
  const dialog=$('settlement');
  const final=state.phase==='end';
  dialog.classList.toggle('final-result',final);
  const key=state.code+':'+state.round+':'+state.phase;
- renderRanking(state);
+ renderRanking(state,ranking);
  if(settlementKey!==key){
   settlementKey=key;
   $('settlement-error').textContent='';
@@ -1623,7 +1623,7 @@ function roomAvatars(code){
  }
  return portraits;
 }
-function playerAvatar(player,portrait,newDeparture,stressLimit){
+function playerAvatar(player,portrait,newDeparture,stressLimit,hasFinalTitle){
  const avatar=el('div',undefined,'player-avatar');
  const stress=player.stress;
  const [tired,high,critical]=stressLimit===3?[1,2,3]:stressLimit===5?[2,3,4]:stressLimit===6?[2,4,5]:[3,6,9];
@@ -1634,7 +1634,7 @@ function playerAvatar(player,portrait,newDeparture,stressLimit){
   avatar.append(image);
  }
  avatar.append(el('span',undefined,'eye-shadow'));
- if(player.out && stress>=stressLimit)avatar.append(el('strong','퇴사 판정',newDeparture?'resignation-stamp motion-stamp':'resignation-stamp'));
+ if(!hasFinalTitle&&player.out&&stress>=stressLimit)avatar.append(el('strong','퇴사 판정',newDeparture?'resignation-stamp motion-stamp':'resignation-stamp'));
  return avatar;
 }
 let announcedTurn;
@@ -1759,8 +1759,11 @@ function render(motion={}){
  board.append(people);
  const portraits=roomAvatars(s.code);
  const stressLimit=s.stressLimit??10;
+ const rankingRows=['score','end'].includes(s.phase)?settlementRanks(s):[];
+ const rankLabels=finalRankLabels(s,rankingRows);
  for(const p of s.players){const item=el('div',undefined,'person'+(p.seat===s.me?' mine':'')), profile=el('div',undefined,'person-copy');
- const avatar=playerAvatar(p,portraits[p.seat],motion.departures?.has(p.seat),stressLimit);
+ const rankTitle=rankLabels.get(p.seat);
+ const avatar=playerAvatar(p,portraits[p.seat],motion.departures?.has(p.seat),stressLimit,!!rankTitle);
  seatSources.set(p.seat,avatar);
  item.append(avatar,profile);
  const playerName=el('strong',name(p.seat)+(p.seat===s.me?' (나)':''));
@@ -1784,6 +1787,11 @@ function render(motion={}){
   nameLine.append(call);
  }
  profile.append(nameLine);
+ if(rankTitle){
+  const badge=resultBadge(rankTitle);
+  badge.classList.add('profile-result-badge');
+  profile.append(badge);
+ }
  const trickLead=s.phase==='play'?(s.trickLead??s.table[0]?.seat??s.turn):firstLead;
  if(trickLead===p.seat){
   const badge=el('span','선','trick-lead-badge');
@@ -1897,7 +1905,7 @@ function render(motion={}){
   const title=s.phase==='end'?(s.winners.length?resultLabel+' · '+s.winners.map(name).join(', '):'경기 종료'):'라운드 정산';
   heading(title);
   const scored=s.forfeitEnd?[]:s.players.filter(p=>!p.left && p.bid!==null && s.history.some(h=>h.table.some(t=>t.seat===p.seat)));
-  renderSettlement(s,title,scored,motion.freshSettlement);
+  renderSettlement(s,title,scored,motion.freshSettlement,{rows:rankingRows,labels:rankLabels});
   box.append(btn(s.forfeitEnd?'결과 다시 보기':'정산 다시 보기',()=>$('settlement').showModal()));
   if(s.settlement){
    box.append(el('p',undefined,'settlement-progress'));
