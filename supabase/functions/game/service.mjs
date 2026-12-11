@@ -145,6 +145,10 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   state.redistributionPenalty=true;
   state.noEscapePenalty=true;
   if(a.cardRulesV2===true)state.cardRulesV2=true;
+  if(state.cardRulesV2&&a.balanceRulesV1===true){
+   state.balanceRulesV1=true;
+   if(state.mode!=='short')state.stressLimit=6;
+  }
   if(roomRelease!==undefined)state.roomRelease=roomRelease;
   state.teamsLossBonus=true;
   if(a.quoteEvents===true)state.quoteEvents=true;
@@ -175,7 +179,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   if(!record)throw Error('방을 찾을 수 없습니다.');
   const {state,version}=record;
   const now=clock();
-  if(state.cardRulesV2&&a.cardRulesV2!==true)throw Error('새 카드 규칙이 적용된 방입니다. 새로고침한 뒤 다시 들어오세요.');
+  if((state.cardRulesV2&&a.cardRulesV2!==true)||(state.balanceRulesV1&&a.balanceRulesV1!==true))throw Error('새 카드 규칙이 적용된 방입니다. 새로고침한 뒤 다시 들어오세요.');
   const me=state.players.find(p=>p.uid===uid);
   if(roomRelease!==undefined&&open(state)&&state.roomRelease!==roomRelease){
    if(me||state.spectators?.[uid])return {code:a.code,version,roomAccessExpired:true,roomReset:true};

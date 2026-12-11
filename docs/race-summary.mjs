@@ -1,4 +1,9 @@
 const signed=n=>n>0?'+'+n:String(n);
+export const stressValue=n=>n<0?'−'+Math.abs(n):String(n);
+export function negativeStressStamp(state,player){
+ if(!state.balanceRulesV1||['lobby','end'].includes(state.phase)||player.out||player.left||player.stress>=0)return '';
+ return player.stress<=-3?'임원 후보':'이달의 우수 직원';
+}
 const explained=n=>n===0?'0칸':(n>0?'+':'−')+Math.abs(n)+' ('+Math.abs(n)+'칸 '+(n>0?'증가':'감소')+')';
 
 export function revisionReason(state,bid){
@@ -15,7 +20,7 @@ export function raceBreakdown(state,p){
  const inputs=amounts.map(n=>'트릭 '+signed(n));
  const carriedAmount=carried===-1?-1:Number(!!carried);
  if(carriedAmount)inputs.push('지난 이벤트 예약 '+(carriedAmount<0?'−1':'+1'));
- const appeasement=state.event.id===5?(state.rebalancedEvents?(p.bid>0?-1:0):1):0;
+ const appeasement=state.balanceRulesV1?(p.raceScore.appeasement??0):state.event.id===5?(state.rebalancedEvents?(p.bid>0?-1:0):1):0;
  if(hit&&appeasement)inputs.push('유화 정책 '+(appeasement<0?'−1':'+1'));
  if(eventBonus)inputs.push('정산 이벤트 '+signed(eventBonus));
  if(inputs.length){
@@ -33,14 +38,16 @@ export function raceBreakdown(state,p){
    if(eventAwarded&&capped&&sum===1&&modifier===0)parts.push('이벤트 +1 조건 충족 · 라운드 상한으로 추가 없음');
   }else parts.push(inputs.join(', ')+' → 비딩 실패로 미반영');
  }else if(modifier)parts.push('이벤트 보정 '+signed(modifier));
- if(finalPressure)parts.push('마지막 라운드 이벤트 −1 · 실제 '+(finalPressureApplied?'−1':'0 (최저 0칸)'));
+ if(finalPressure)parts.push('마지막 라운드 이벤트 −1 · 실제 '+(finalPressureApplied?'−1':
+  (state.balanceRulesV1&&p.stress<0?'0 (음수 스트레스 유지)':'0 (최저 0칸)')));
  const printedBlessing=(state.history??[]).flatMap(t=>t.stressEffects??[])
   .filter(e=>e.seat===p.seat&&e.card===65).reduce((sum,e)=>sum-e.amount,0);
  if(printedBlessing||blessingRecovery){
   const amount=printedBlessing||blessingRecovery;
   parts.push('은총 효과 −'+amount+' ('+amount+'칸 감소) · 실제 '+(blessingRecovery?'−'+blessingRecovery:'0'));
  }
- if(typeof p.stress==='number'&&p.stress-change>=0&&p.stress-change+base+modifier<0)parts.push('최저 0칸 적용');
+ if(p.raceScore.stressFloorApplied!==undefined)parts.push('최저 '+stressValue(p.raceScore.stressFloorApplied)+'칸 적용');
+ else if(!state.balanceRulesV1&&typeof p.stress==='number'&&p.stress-change>=0&&p.stress-change+base+modifier<0)parts.push('최저 0칸 적용');
  parts.push('실제 스트레스 변화 '+explained(change));
  return parts.join(' · ');
 }
