@@ -1315,3 +1315,10 @@ body header .music-player :is(#music-pause,#music-next) {
 }
 #music-pause .music-play-icon, #music-pause[data-paused=true] .music-pause-icon { display:none; }
 #music-pause[data-paused=true] .music-play-icon { display:block; }
+
+#lobby-idle:not([hidden]) {
+ position:fixed; z-index:8; inset-inline-start:50%; transform:translateX(-50%);
+ bottom:calc(58px + env(safe-area-inset-bottom)); width:max-content; max-width:calc(100% - 28px);
+ padding:6px 10px; border:1px solid var(--line); border-radius:8px;
+ background:#fffdf7; color:#315447; font-size:13px;
+}

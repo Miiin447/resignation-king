@@ -43,7 +43,7 @@ test('room creation survives a dropped response, browser reload and parallel ret
  function browser(){
   return runInNewContext(section('async function run(fn)','async function setup()')+
    section('async function enter(type,code)','const ready=setup()')+'\n()=>run(()=>enter("create"))',{
-   busy:false,s:null,confirmedNickname:()=>'방장',sharedAlias:'',error:text=>{message=text},playSound(){},crypto:{randomUUID},
+   busy:false,s:null,idleDisconnected:false,confirmedNickname:()=>'방장',sharedAlias:'',error:text=>{message=text},playSound(){},crypto:{randomUUID},
    $:()=>({value:'방장'}),ready:Promise.resolve(),key:'test',chosenAvatar:null,
    document:{querySelector:()=>({value:'short'})},localStorage:{setItem(){}},
    sessionStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},
@@ -148,7 +148,7 @@ test('compact lobby and guide provide scroll containers for oversized content',(
 test('the card catalog opens with bundled rule text during a failed request',async()=>{
  let shown=0;
  const opener={},dialog={showModal(){this.open=true}};
- runInNewContext(section("$('open-collection').onclick=async()=>{",'let invite='),{
+ runInNewContext(section("$('open-collection').onclick=async()=>{",'const idleStorageKey='),{
   $:id=>id==='collection'?dialog:opener,
   usesPressure:()=>true,showingRace:()=>true,raceEventText:new Map(),previewOnly:false,
   ready:Promise.resolve(),request:async()=>{throw Error('offline')},showCatalogGroup(){shown++}
@@ -226,4 +226,33 @@ test('call notification migration preserves legacy opt-outs and new settings',()
   initialize(storage,'calls','granted');
   assert.equal(value,expected);
  }
+});
+
+test('lobby idle expires at 180 seconds, promotes host and ignores automatic heartbeats',async()=>{
+ const g=fixture();
+ const {code}=await g.send('host','create',{name:'방장',mode:'short',lobbyIdleV1:true});
+ await g.send('guest','join',{code,name:'참가자',lobbyIdleV1:true});
+ g.tick(179000);
+ const before=await g.send('host','pulse',{code,lobbyIdleAge:179000,presenceV2:true});
+ assert.equal(before.me,0);
+ await g.send('guest','pulse',{code,lobbyIdleAge:0,presenceV2:true});
+ g.tick(1000);
+ const expired=await g.send('host','pulse',{code,lobbyIdleAge:180000,presenceV2:true});
+ assert.equal(expired.lobbyIdleExpired,true);
+ const promoted=await g.send('guest','read',{code});
+ assert.equal(promoted.me,0);assert.equal(promoted.players.length,1);
+});
+
+test('a start that wins the race against idle leave preserves in-game membership',async()=>{
+ const g=fixture();
+ const {code}=await g.send('host','create',{name:'방장',mode:'short',lobbyIdleV1:true});
+ for(const id of ['guest','other'])await g.send(id,'join',{code,name:id,lobbyIdleV1:true});
+ g.tick(179000);
+ const started=await g.send('host','start',{code,round:0,trick:0,phase:'lobby',value:'round-hand-ai-events-v4'});
+ assert.equal(started.round,1);
+ g.tick(1000);
+ await assert.rejects(g.send('guest','leave',{code,round:0,trick:0,phase:'lobby'}),/이미 진행/);
+ const fresh=await g.send('guest','pulse',{code,lobbyIdleAge:180000,presenceV2:true});
+ assert.equal(fresh.players.length,3);assert.equal(fresh.players[1].left,false);
+ assert.equal(g.records.get(code).state.lobbyActivity,undefined);
 });

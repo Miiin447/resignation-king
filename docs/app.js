@@ -1,6 +1,6 @@
 import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=flavor2';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
-import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=room-order1';
+import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
 import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents} from './catalog-events.js?v=eight-rounds1';
 import {raceBreakdown,preventedRetirement,settlementRanks,executiveSeats} from './race-summary.mjs?v=eight-rounds1';
@@ -248,13 +248,16 @@ $('open-collection').onclick=async()=>{
   catch{/* The catalog already includes the matching rule text. */}
  }
 };
+const idleStorageKey=key+'-idle-disconnected';
+let idleDisconnected=sessionStorage.getItem(idleStorageKey)==='yes', idleLeaving=false;
+let lastLobbyActivity=Date.now();
 let invite=new URL(location.href).searchParams.get('room')?.toUpperCase();
 $('nick').value=localStorage.getItem(key+'-name')||'';
 $('invite').hidden=!invite;
 const nickInput=$('nick');
 const aliasNotice=$('public-nick-note');
 const aliasKey=key+'-presence-consent', roomKey=key+'-room';
-let notifyRoomCreated, updatePresence;
+let disconnectPresence, notifyRoomCreated, updatePresence;
 function publicAliasPreference(){
  try{return localStorage.getItem(aliasKey)??sessionStorage.getItem(aliasKey)}
  catch{return ''}
@@ -364,10 +367,12 @@ function renderPresence(summary,state){
 }
 
 async function startPresence(restored){
+ if(idleDisconnected)return;
  try{
   await ready;
   if(!client){renderPresence(null,'unsupported');return}
   await restored;
+  if(idleDisconnected||updatePresence)return;
   const idKey=key+'-presence-id';
   function getPresenceId(){
    const id=localStorage.getItem(idKey)||crypto.randomUUID();
@@ -375,7 +380,8 @@ async function startPresence(restored){
    return id;
   }
   const id=navigator.locks?await navigator.locks.request(idKey,getPresenceId):getPresenceId();
-  ({update:updatePresence,notifyRoomCreated}=connectLobbyPresence(client,id,renderPresence,scheduleDirectoryRefresh));
+  if(idleDisconnected||updatePresence)return;
+  ({update:updatePresence,notifyRoomCreated,disconnect:disconnectPresence}=connectLobbyPresence(client,id,renderPresence,scheduleDirectoryRefresh));
   publishPresence();
  }catch{
   renderPresence(null,'unavailable');
@@ -424,6 +430,7 @@ function measureSkippedRead(version){
 }
 const roomChanges=new Set(['start','bid','revise-bid','choose','play','next','chat']);
 async function request(a){
+ if(['create','join','recover'].includes(a.type))a={...a,lobbyIdleV1:true};
  if(['create','join','recover','spectate','lobby-chat-send','feedback-submit'].includes(a.type))
   a={...a,roomRelease:2,confirmedNickname:confirmedNickname()};
  if(a.type==='pulse'||a.type==='spectate'||a.type==='read')a={...a,presenceV2:true,...(a.type==='pulse'?{publicRoomAlias:sharedAlias}:{})};
@@ -489,11 +496,11 @@ function updateCountdown(){
  }
 }
 function startHeartbeat(){
- heartbeat??=new Worker(new URL('./heartbeat.js?v=public-room-title1',import.meta.url));
+ heartbeat??=new Worker(new URL('./heartbeat.js?v=lobby-idle1',import.meta.url));
  heartbeat.onmessage=({data})=>{if(s?.code===data.code)accept(data)};
  const endpoint=client?url+'/functions/v1/game':new URL('./api/game',location.href).href;
  const headers={'Content-Type':'application/json',...(client?{apikey:publishableKey,'x-office-session':token}:{Authorization:'Bearer '+token})};
- heartbeat.postMessage({code:s.code,endpoint,headers,spectating:s.spectating,publicRoomAlias:sharedAlias,peerSync:!!client&&peerSyncAvailable});
+ heartbeat.postMessage({code:s.code,endpoint,headers,spectating:s.spectating,lobbyInteractionAt:s.phase==='lobby'?lastLobbyActivity:undefined,publicRoomAlias:sharedAlias,peerSync:!!client&&peerSyncAvailable});
 }
 function lobbyPages(list,{newestLast=false}={}){
  const nav=el('nav',undefined,'lobby-pager lobby-pager-empty');
@@ -696,7 +703,7 @@ function appendMessages(log,messages,revision,sent=false){
 }
 let readingLobbyChat=false, quietChatReads=0, nextChatRead=0;
 async function refreshLobbyChat(immediate=false){
- if(previewOnly||readingLobbyChat||document.hidden||!$('lobby-chat').getClientRects().length)return;
+ if(idleDisconnected||previewOnly||readingLobbyChat||document.hidden||!$('lobby-chat').getClientRects().length)return;
  const now=Date.now();
  if(!immediate&&now<nextChatRead)return;
  readingLobbyChat=true;
@@ -717,6 +724,7 @@ async function refreshLobbyChat(immediate=false){
 $('lobby-chat-form').onsubmit=async event=>{
  event.preventDefault();
  const input=$('lobby-chat-input'),button=event.currentTarget.querySelector('button');
+ if(idleDisconnected)return;
  const alert=$('lobby-chat-error'),name=confirmedNickname(),text=input.value.trim();
  if(!text||button.disabled)return;
  if(!name){playSound('blocked');alert.textContent='먼저 게임 별명을 입력하고 확인해 주세요.';nickInput.focus();return;}
@@ -805,7 +813,8 @@ function accept(next,sentChat=false){
  if(s&&s.code===next.code&&(s.version>next.version||
   (s.version===next.version&&s.serverNow>next.serverNow)))return;
  if(next.timedOut||next.roomAccessExpired){
-  s=next;sessionStorage.setItem(key+'-notice',next.roomReset?'업데이트로 기존 방이 닫혔어요. 새 방에 입장해 주세요.':next.timedOut?'재접속 시간이 지나 이 경기에서 탈락했어요.':'방 접속 시간이 지나 로비로 돌아왔어요.');
+  if(next.lobbyIdleExpired||(next.timedOut&&s?.phase==='lobby'&&idleAge()>=lobbyIdleMs))disconnectIdleLobby();
+  s=next;sessionStorage.setItem(key+'-notice',next.lobbyIdleExpired?'자리 비움으로 대기방에서 나왔어요.':next.roomReset?'업데이트로 기존 방이 닫혔어요. 새 방에 입장해 주세요.':next.timedOut?'재접속 시간이 지나 이 경기에서 탈락했어요.':'방 접속 시간이 지나 로비로 돌아왔어요.');
   returnToEntrance(next.roomReset);return;
  }
  const {peerKey,peerTag:nextTag,peerProof,...state}=next;
@@ -827,6 +836,7 @@ function accept(next,sentChat=false){
  else if(!s||s.code!==next.code||roomPlayerCount(s)<3)readyCuePending=soundEnabled()&&soundVolume()>0;
  soundForUpdate(s,next);
  s=next;synchronizedAt=performance.now();
+ if(previous?.phase==='lobby'&&s.phase!=='lobby')heartbeat?.postMessage({lobbyActivity:null});
  receiveTurnCall(next);
  announceLobbyReady(.17);
  entrance.hidden=true;
@@ -1021,6 +1031,7 @@ function restoreLobbyView(){
  invite=null;$('invite').hidden=true;
  history.replaceState(null,'',location.pathname);
  entrance.hidden=false;window.scrollTo(0,0);
+ if(!idleDisconnected)lastLobbyActivity=Date.now();
  renderCachedLobbyChat();
  const notice=sessionStorage.getItem(key+'-notice');
  if(notice){sessionStorage.removeItem(key+'-notice');error(notice)}
@@ -2008,7 +2019,7 @@ function scheduleDirectoryRefresh(){
  },400);
 }
 async function listRooms(){
- if(previewOnly||s||listing||document.hidden)return;
+ if(idleDisconnected||previewOnly||s||listing||document.hidden)return;
  listing=true;
  try{
   await ready;
@@ -2040,6 +2051,7 @@ async function listRooms(){
  }
 }
 async function enter(type,code){
+ if(idleDisconnected){error('로비에 다시 연결한 뒤 이용해 주세요.');return}
  const name=confirmedNickname();
  if(!name){nickInput.focus();throw Error('게임 별명을 입력하고 확인해 주세요.')}
 
@@ -2070,7 +2082,7 @@ const feedbackNotes=$('feedback-notes'),feedbackEmpty=$('feedback-empty');
 const feedbackDate=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric'});
 let feedbackRequest=0,feedbackSignature;
 async function refreshFeedback(){
- if(s||document.hidden)return;
+ if(idleDisconnected||s||document.hidden)return;
  if(previewOnly){feedbackEmpty.textContent='온라인에서 방명록을 볼 수 있어요.';return}
  const current=++feedbackRequest;
  try{
@@ -2096,12 +2108,12 @@ async function refreshFeedback(){
 }
 function setFeedbackLocked(locked){feedbackNote.disabled=locked;feedbackSend.disabled=locked}
 let feedbackDraft;
-if(!previewOnly)ready.then(()=>setFeedbackLocked(false)).catch(()=>{
+if(!previewOnly)ready.then(()=>setFeedbackLocked(idleDisconnected)).catch(()=>{
  feedbackStatus.textContent='연결을 확인하고 페이지를 새로고침해 주세요.';
 });
 $('game-feedback').onsubmit=async event=>{
  event.preventDefault();
- if(feedbackSend.disabled)return;
+ if(idleDisconnected||feedbackSend.disabled)return;
  if(!confirmedNickname()){feedbackStatus.textContent='게임 별명을 입력하고 확인해 주세요.';nickInput.focus();return}
  const value=feedbackNote.value.trim();
  if(!value){feedbackStatus.textContent='의견을 한 줄로 입력해 주세요.';feedbackNote.focus();return}
@@ -2128,49 +2140,95 @@ $('invite').onclick=()=>run(()=>enter('join',invite));
 $('reload-rooms').onclick=listRooms;
 const sharedRoom=localStorage.getItem(roomKey);
 const saved=sessionStorage.getItem(roomKey)??sharedRoom;
-const restored=!previewOnly&&saved&&(!invite||invite===saved)
- ?run(async()=>{await ready;accept(await request({type:'pulse',code:saved}))})
+const restored=!idleDisconnected&&!previewOnly&&saved&&(!invite||invite===saved)
+ ?run(async()=>{await ready;accept(await request({type:'pulse',code:saved,lobbyIdleAge:0}))})
  :undefined;
 roomInAnotherTab=!!(sharedRoom&&(!saved||(invite&&invite!==saved)));
 startPresence(restored);
 function refreshVisibleLobby(){
+ if(idleDisconnected)return;
  listRooms();
  refreshLobbyChat(true);
  refreshFeedback();
 }
-const lobbyIdleMs=120000;
-let lastLobbyActivity=Date.now();
-function lobbyIsIdle(){
- return !s&&Date.now()-lastLobbyActivity>=lobbyIdleMs;
+const lobbyIdleMs=180000, lobbyWarningMs=150000;
+function idleAge(now=Date.now()){return !s||s.phase==='lobby'?now-lastLobbyActivity:0}
+function updateIdleBanner(age){
+ $('lobby-idle').hidden=!idleDisconnected&&age<lobbyWarningMs;
+ const message=idleDisconnected?'자리 비움으로 로비 연결이 끊겼어요.':'30초 안에 조작하지 않으면 자리 비움으로 연결이 끊겨요.';
+ const label=$('lobby-idle-message');
+ if(label.textContent!==message)label.textContent=message;
+ $('lobby-reconnect').hidden=!idleDisconnected;
 }
-function resumeLobbyPolling(){
- const wasIdle=lobbyIsIdle();
+function disconnectIdleLobby(){
+ idleDisconnected=true;
+ sessionStorage.setItem(idleStorageKey,'yes');
+ disconnectPresence?.();
+ disconnectPresence=updatePresence=notifyRoomCreated=undefined;
+ renderPresence(null,'unavailable');
+ $('rooms').setAttribute('inert','');
+ for(const id of ['create','invite','reload-rooms'])$(id).disabled=true;
+ setFeedbackLocked(true);
+ updateIdleBanner(0);
+}
+function recordLobbyActivity(event){
+ if(!event.isTrusted||idleDisconnected)return;
+ const now=Date.now(),age=idleAge(now);
+ lastLobbyActivity=now;
+ if(s?.phase==='lobby')heartbeat?.postMessage({lobbyActivity:now,immediate:age>=lobbyWarningMs});
+ updateIdleBanner(0);
+}
+async function checkLobbyIdle(){
+ if(previewOnly||idleDisconnected||idleLeaving)return;
+ const age=idleAge();
+ updateIdleBanner(age);
+ if(age<lobbyIdleMs||busy)return;
+ if(!s){disconnectIdleLobby();return}
+ const code=s.code;
+ idleLeaving=true;
+ try{
+  const result=await request({type:'leave',code,phase:'lobby',round:s.round,trick:s.trick??0});
+  if((result.left||result.timedOut)&&s?.code===code&&s.phase==='lobby'){disconnectIdleLobby();returnToEntrance()}
+ }catch{if(s?.code===code)await refresh()}
+ finally{idleLeaving=false}
+}
+$('lobby-reconnect').onclick=()=>{
+ idleDisconnected=false;
+ sessionStorage.removeItem(idleStorageKey);
  lastLobbyActivity=Date.now();
- if(wasIdle)refreshVisibleLobby();
- return wasIdle;
-}
+ $('rooms').removeAttribute('inert');
+ for(const id of ['create','invite','reload-rooms'])$(id).disabled=false;
+ setFeedbackLocked(false);
+ updateIdleBanner(0);
+ startPresence();refreshVisibleLobby();
+};
 function pollWhileActive(refreshPanel){
- if(!lobbyIsIdle())refreshPanel();
+ if(!idleDisconnected&&idleAge()<lobbyIdleMs)refreshPanel();
 }
-for(const event of ['pointerdown','keydown','wheel','touchstart']){
- document.addEventListener(event,resumeLobbyPolling,{passive:true});
+for(const event of ['pointerdown','keydown','wheel','touchstart','click']){
+ document.addEventListener(event,recordLobbyActivity,{passive:true,capture:true});
 }
+if(idleDisconnected)disconnectIdleLobby();
+setInterval(checkLobbyIdle,1000);
 refreshVisibleLobby();
 setInterval(pollWhileActive,8000,listRooms);
 setInterval(pollWhileActive,4000,refreshLobbyChat);
 setInterval(()=>{updateCountdown();updateSettlementProgress();updateBidRevisionProgress()},500);
 window.addEventListener('offline',()=>{skipRoomMotion=true});
-window.addEventListener('online',()=>heartbeat?.postMessage('pulse'));
+window.addEventListener('online',()=>{checkLobbyIdle();if(!idleDisconnected&&idleAge()<lobbyIdleMs)heartbeat?.postMessage('pulse')});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){skipRoomMotion=true;return}
+ checkLobbyIdle();
+ if(idleDisconnected||idleAge()>=lobbyIdleMs)return;
  heartbeat?.postMessage('pulse');
  refresh();
- if(!resumeLobbyPolling())refreshVisibleLobby();
+ refreshVisibleLobby();
  announceLobbyReady();
  announceTurn();
 });
 setInterval(pollRoom,roomPollMs);
 window.addEventListener('focus',()=>{
- if(s)refresh();
- else if(!resumeLobbyPolling())listRooms();
+ checkLobbyIdle();
+ if(idleDisconnected||idleAge()>=lobbyIdleMs)return;
+ if(s)refresh();else listRooms();
 });
