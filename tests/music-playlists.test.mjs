@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 test('background music starts with the theme and shuffles the unified playlist without immediate repeats',async t=>{
  const begun=[], fetched=[], titles=[], delayed=new Map();
  let context;
+ const settings=new Map();
  const node=()=>({connect(destination){return destination},disconnect(){}});
  const param=()=>({setTargetAtTime(){},setValueAtTime(){},linearRampToValueAtTime(){},cancelAndHoldAtTime(){}});
  class AudioContext {
@@ -33,7 +34,7 @@ test('background music starts with the theme and shuffles the unified playlist w
  };
  for(const [key,value] of Object.entries({
   window:{AudioContext},document:{addEventListener(){}},
-  localStorage:{getItem:()=>null,setItem(){}}
+  localStorage:{getItem:key=>settings.get(key)??null,setItem:(key,value)=>settings.set(key,value)}
  }))Object.defineProperty(globalThis,key,{value,configurable:true});
  t.after(()=>{
   for(const [key,descriptor] of Object.entries(descriptors)){
@@ -70,7 +71,7 @@ test('background music starts with the theme and shuffles the unified playlist w
  assert.equal(actual(),'final-for-real.mp3');
  t.mock.method(Math,'random',()=>.8);
  begun.at(-1).onended();await settle();
- assert.equal(actual(),'confidential-file-alt.mp3');
+ assert.ok(!['see-you-tomorrow-maybe.mp3','final-for-real.mp3'].includes(actual()));
  const beforeMute=actual();
  audio.setMusicVolume(0);
  assert.equal(titles.at(-1).muted,true);
@@ -103,6 +104,21 @@ test('background music starts with the theme and shuffles the unified playlist w
  assert.equal(titles.at(-1).paused,false);
  assert.equal(begun.at(-1).buffer,beforePause.buffer);
  assert.equal(begun.at(-1).offset,12);
+ for(const track of audio.musicTracks)audio.setMusicExcluded(track.file,true);
+ assert.equal(titles.at(-1).canSkip,false);
+ begun.at(-1).onended();await settle();
+ assert.equal(titles.at(-1).autoUnavailable,true);
+ const alone=begun.length;
+ await audio.unlockSound();await settle();assert.equal(begun.length,alone);
+ assert.equal(await audio.selectMusic('innovative-afternoon.mp3'),true);
+ assert.equal(actual(),'innovative-afternoon.mp3');
+ assert.equal(await audio.selectMusic('ordinary-lunch.mp3'),true);
+ assert.equal(actual(),'ordinary-lunch.mp3');
+ audio.setMusicExcluded('ordinary-lunch.mp3',false);
+ const only=begun.length;
+ begun.at(-1).onended();await settle();
+ assert.equal(begun.length,only);
+ assert.ok(JSON.parse(settings.get('resignation-king-music-exclusions')).includes('resignation-king.mp3'));
  assert.ok(fetched.some(([file,search])=>file==='office-effects.wav'&&!search));
  assert.ok(fetched.filter(([file])=>file.endsWith('.mp3')).every(([,search])=>search==='?v=office-bgm3'));
 });

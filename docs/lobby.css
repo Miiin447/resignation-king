@@ -1302,3 +1302,16 @@ html[data-game-motion=off] #game .hand-card-slot > .playing-card { transition:no
 
 .music-player #music-pause { flex:none; min-width:27px; min-height:24px; padding:2px 5px; font-size:12px; }
 @media(max-width:670px) { header .music-player #music-pause { min-height:20px; padding-block:1px; } }
+
+#music-list li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:center; }
+.music-exclude { display:flex; align-items:center; gap:3px; font-size:11px; white-space:nowrap; }
+.music-exclude input { flex:none; margin:0; }
+#music-list button { overflow-wrap:anywhere; }
+
+body header .music-player :is(#music-pause,#music-next) {
+ display:grid; place-items:center; flex:none;
+ width:32px; min-width:32px; height:30px; min-height:30px; padding:0;
+ border:1px solid var(--line); border-radius:6px;
+}
+#music-pause .music-play-icon, #music-pause[data-paused=true] .music-pause-icon { display:none; }
+#music-pause[data-paused=true] .music-play-icon { display:block; }
