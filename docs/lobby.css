@@ -97,18 +97,6 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 .player-board .people { display:grid; grid-template-columns:minmax(0,1fr); }
 .player-board .person { min-width:0; overflow-wrap:anywhere; }
 .player-board .person strong { line-height:1.3; }
-.player-board .negative-stress-stamp {
- display:block; width:fit-content; max-width:100%; padding:2px 7px; margin:2px 3px;
- border:3px double currentColor; border-radius:48% 51% 46% 50%; color:#243e75;
- background:repeating-linear-gradient(164deg,transparent 0 4px,#243e750d 4px 5px);
- font-weight:850; font-size:11px; line-height:1.15; word-break:keep-all; overflow-wrap:anywhere;
- transform:rotate(-5deg);
-}
-.player-board .executive-candidate-stamp {
- border-style:solid double double solid; border-radius:3px 2px 4px 2px; color:#8f2331;
- background:repeating-linear-gradient(168deg,transparent 0 5px,#8f23310d 5px 6px);
- transform:rotate(4deg);
-}
 .player-board .person .resignation-stamp { line-height:1.25; }
 @media(max-width:600px) {
  #game .panel { padding:12px; margin-bottom:9px; border-radius:12px; }
@@ -1417,4 +1405,10 @@ body header .music-player :is(#music-pause,#music-next) {
  #game[data-stage=match] .room-controls { gap:3px; }
  #game[data-stage=match] .room-controls button { padding-inline:5px; font-size:11px; }
  #game[data-stage=match] > .round-action { overflow-y:auto; overscroll-behavior:contain; }
+}
+
+#game[data-stage=match] #round-players .person:has(.resignation-stamp) { grid-template-columns:58px minmax(0,1fr); }
+#game[data-stage=match] #round-players .player-avatar:has(.resignation-stamp) { display:block; width:58px; height:58px; }
+@media(max-width:760px) {
+ #game[data-stage=match] #round-players .resignation-stamp { font-size:10px; }
 }
