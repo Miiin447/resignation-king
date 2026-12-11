@@ -1368,6 +1368,9 @@ function render(motion={}){
  }
  const arriving=[], seatSources=new Map();
  const sidebar=$('round-sidebar'), roster=$('round-players');
+ const previousRoster=roster.firstElementChild;
+ const rosterScroll=previousRoster?.scrollTop??0;
+ const rosterFocused=document.activeElement===previousRoster;
  sidebar.hidden=s.phase==='lobby';
  roster.replaceChildren();
  for(const child of [...game.children])if(child!==sidebar)child.remove();
@@ -1716,7 +1719,11 @@ function render(motion={}){
   if(historyDialog.open)renderHistory();
   controls.prepend(btn('트릭 기록',()=>{renderHistory();historyDialog.showModal()},false,'open'));
  }else if(historyDialog.open)historyDialog.close();
+ board.tabIndex=0;
+ board.setAttribute('aria-label','참가자 및 관전자');
  roster.append(board);
+ if(rosterFocused)board.focus({preventScroll:true});
+ board.scrollTop=rosterScroll;
  if(arriving.length&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
   const mySeat=s.me;
   requestAnimationFrame(()=>{
