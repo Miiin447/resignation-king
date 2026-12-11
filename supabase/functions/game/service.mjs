@@ -206,6 +206,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   if(state.allBidMissV1&&a.bidErrorPenaltyV1===true)state.bidErrorPenaltyV1=true;
   if(state.bidErrorPenaltyV1&&a.bidRewardV1===true)state.bidRewardV1=true;
   if(state.bidRewardV1&&a.fullBidRewardV1===true)state.fullBidRewardV1=true;
+  if(state.fullBidRewardV1&&a.deepGraceV1===true)state.deepGraceV1=true;
   if(roomRelease!==undefined)state.roomRelease=roomRelease;
   state.teamsLossBonus=true;
   if(a.quoteEvents===true)state.quoteEvents=true;
@@ -238,7 +239,8 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   const now=clock();
   if((state.cardRulesV2&&a.cardRulesV2!==true)||(state.balanceRulesV1&&a.balanceRulesV1!==true)||(state.agreedRetirementV1&&a.agreedRetirementV1!==true)||
      (state.allBidMissV1&&a.allBidMissV1!==true)||(state.bidErrorPenaltyV1&&a.bidErrorPenaltyV1!==true)||
-     (state.bidRewardV1&&a.bidRewardV1!==true)||(state.fullBidRewardV1&&a.fullBidRewardV1!==true))throw Error('새 카드 규칙이 적용된 방입니다. 새로고침한 뒤 다시 들어오세요.');
+     (state.bidRewardV1&&a.bidRewardV1!==true)||(state.fullBidRewardV1&&a.fullBidRewardV1!==true)||
+     (state.deepGraceV1&&a.deepGraceV1!==true))throw Error('새 카드 규칙이 적용된 방입니다. 새로고침한 뒤 다시 들어오세요.');
   const me=state.players.find(p=>p.uid===uid);
   if(roomRelease!==undefined&&open(state)&&state.roomRelease!==roomRelease){
    if(me||state.spectators?.[uid])return {code:a.code,version,roomAccessExpired:true,roomReset:true};
