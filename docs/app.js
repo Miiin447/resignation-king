@@ -150,7 +150,7 @@ function showCatalogGroup(){
   const title=isEvent?events[i][0]:isSpecial?special[i]:playedLabel(card);
   const effect=isEvent?((s?.event?.id===i?s.event.text:null)||(showingRace()&&(raceEventText.get(usesPressure())??(usesPressure()?raceEvents:legacyRaceEvents))[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
   const item=el('article'),img=el('img');img.alt='';img.loading='lazy';
-  img.src=isEvent?'./events/'+i+'.webp?v=leave-laptop1':cardArt[isSpecial?52+i:card];
+  img.src=isEvent?'./events/'+i+'.webp?v='+(i===32?'leave-empty-seats1':'leave-laptop1'):cardArt[isSpecial?52+i:card];
   item.append(img,isEvent?eventTitle('h3',i,title):el('h3',title),el('p',stressText(effect)));grid.append(item);
  }
 }
@@ -866,7 +866,7 @@ function eventTitle(tag,id,title){
 }
 async function loadEventArt(id,image){
  if(directorEventFlavor[id]){
-  image.src='./events/'+id+'.webp';
+  image.src='./events/'+id+'.webp'+(id===32?'?v=leave-empty-seats1':'');
   image.hidden=false;
   return;
  }
