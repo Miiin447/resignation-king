@@ -49,34 +49,34 @@ test('background music starts with the theme and shuffles the unified playlist w
  assert.equal(titles.at(-1).canSkip,true);
  assert.equal(begun.at(-1).loop,false);
  const visited=new Set([actual()]);
- for(const [random,file,title] of [
-  [0,'lobby-jazz.mp3','Checking the Time'],
-  [.15,'lobby-alt.mp3','One More Glance at the Clock'],
-  [.3,'match.mp3','Cheeky Four-Note Hook'],
-  [.4,'confidential-file.mp3','The Confidential File'],
-  [.55,'confidential-file-alt.mp3','The Sealed Dossier'],
-  [.65,'pretending-not-to-know.mp3','모르는 척'],
-  [.8,'see-you-tomorrow-maybe.mp3','내일 봐요 아마도'],
-  [.99,'final-for-real.mp3','최중, 진짜 최종']
+ for(const [file,title] of [
+  ['lobby-jazz.mp3','Checking the Time'],
+  ['lobby-alt.mp3','One More Glance at the Clock'],
+  ['match.mp3','Cheeky Four-Note Hook'],
+  ['confidential-file.mp3','The Confidential File'],
+  ['confidential-file-alt.mp3','The Sealed Dossier'],
+  ['pretending-not-to-know.mp3','모르는 척'],
+  ['see-you-tomorrow-maybe.mp3','내일 봐요 아마도'],
+  ['final-for-real.mp3','최중, 진짜 최종']
  ]){
-  t.mock.method(Math,'random',()=>random);
-  audio.nextMusic();await settle();
+  assert.equal(await audio.selectMusic(file),true);
   assert.equal(actual(),file);
   assert.equal(titles.at(-1).title,title);
   assert.ok(!visited.has(actual()));visited.add(actual());
  }
  begun[0].onended();await settle();
  assert.equal(actual(),'final-for-real.mp3');
- t.mock.method(Math,'random',()=>0);
+ t.mock.method(Math,'random',()=>.8);
  begun.at(-1).onended();await settle();
- assert.equal(actual(),'resignation-king.mp3');
+ assert.equal(actual(),'confidential-file-alt.mp3');
+ const beforeMute=actual();
  audio.setMusicVolume(0);
  assert.equal(titles.at(-1).muted,true);
  const count=begun.length;
  begun.at(-1).onended();await settle();
  assert.equal(begun.length,count);
  audio.setMusicVolume(36);await settle();
- assert.notEqual(actual(),'resignation-king.mp3');
+ assert.notEqual(actual(),beforeMute);
  const previous=begun.at(-1);
  let finish;
  delayed.set('final-for-real.mp3',new Promise(resolve=>{finish=resolve}));

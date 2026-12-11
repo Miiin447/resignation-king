@@ -7,7 +7,7 @@ import {raceBreakdown,preventedRetirement,settlementRanks,executiveSeats} from '
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,selectMusic,playTurnCall} from './sound.js?v=selectable-bgm1';
+import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,selectMusic,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=employee-recording1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -37,7 +37,7 @@ const musicChoices=musicTracks.map(track=>{
   const request=++musicSelection;
   musicListStatus.hidden=true;
   if(!await selectMusic(track.file)&&request===musicSelection){
-   musicListStatus.textContent=musicVolume()?'이 곡을 재생할 수 없어요. 다시 시도해 주세요.':'배경음악 음량을 올리면 곡을 선택할 수 있어요.';
+   musicListStatus.textContent=employeeRecordingPlaying()?'녹음을 정지한 뒤 곡을 선택해 주세요.':musicVolume()?'이 곡을 재생할 수 없어요. 다시 시도해 주세요.':'배경음악 음량을 올리면 곡을 선택할 수 있어요.';
    musicListStatus.hidden=false;
   }
  };
@@ -93,11 +93,20 @@ soundButton.onclick=()=>{
  setSound(enabled);
  showSoundSetting();
 };
-function unlockInteractionAudio(){
+function unlockInteractionAudio(event){
+ if(event.target.closest?.('#employee-recording'))return;
  unlockSound().then(()=>{announceLobbyReady();announceTurn()});
 }
 document.addEventListener('pointerdown',unlockInteractionAudio);
 document.addEventListener('keydown',unlockInteractionAudio);
+const recordingButton=$('employee-recording');
+recordingButton.onclick=()=>toggleEmployeeRecording((playing,failed)=>{
+ recordingButton.setAttribute('aria-pressed',String(playing));
+ recordingButton.textContent=playing?'직원 녹음 정지':'결국 정신이 나가버린 직원';
+ const status=$('employee-recording-status');
+ status.hidden=!failed;
+ if(failed)status.textContent='직원 녹음을 재생하지 못했어요.';
+});
 document.addEventListener('click',event=>{
  const control=event.target.closest('button,summary');
  if(!control||control.disabled)return;

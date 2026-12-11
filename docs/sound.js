@@ -11,6 +11,8 @@ let musicLevel=storedMusic!==null&&Number.isFinite(Number(storedMusic))
  ? Math.min(100,Math.max(0,Number(storedMusic))) : 36;
 let musicGain, musicDuck, playingMusic, duckUntil=0;
 let loadingMusic=false, musicListener, lastTrack, musicRequest=0;
+let recording, pausedMusic;
+const playCounts=new Map(), recentTracks=[];
 export const musicTracks=[
   {file:'resignation-king.mp3',title:'퇴사킹'},
   {file:'lobby-jazz.mp3',title:'Checking the Time'},
@@ -85,7 +87,7 @@ export function nextMusic(){
 }
 export async function selectMusic(file){
  const track=musicTracks.find(item=>item.file===file);
- if(!track||!musicLevel||!await prepareAudio())return false;
+ if(!track||!musicLevel||recording||!await prepareAudio())return false;
  return syncMusic(true,track);
 }
 export function setMusicVolume(value){
@@ -118,10 +120,19 @@ function loadAudio(file){
  }
  return audioBuffers.get(file);
 }
-async function loadNextTrack(){
+function shuffledIndex(tracks){
+ const weights=tracks.map(track=>(recentTracks.includes(track)?.35:1)/(1+(playCounts.get(track)??0)));
+ let pick=Math.random()*weights.reduce((sum,weight)=>sum+weight,0);
+ for(const [index,weight] of weights.entries()){
+  pick-=weight;
+  if(pick<0)return index;
+ }
+ return tracks.length-1;
+}
+async function loadNextTrack(request){
  const options=musicTracks.filter(track=>track!==lastTrack);
- while(options.length){
-  const index=lastTrack||options.length!==musicTracks.length?Math.floor(Math.random()*options.length):0;
+ while(request===musicRequest&&options.length){
+  const index=lastTrack||options.length!==musicTracks.length?shuffledIndex(options):0;
   const [track]=options.splice(index,1);
   try{
    return {track,buffer:await fetchAudio(track.file,'office-bgm3')};
@@ -132,33 +143,18 @@ async function loadNextTrack(){
  return null;
 }
 async function syncMusic(advance=false,selected){
- if(!musicGain||!musicLevel||(!selected&&loadingMusic)||(!advance&&playingMusic))return false;
+ if(recording||!musicGain||!musicLevel||(!selected&&loadingMusic)||(!advance&&playingMusic))return false;
  const request=++musicRequest;
- if(selected)stopMusic();
+ if(selected){pausedMusic=undefined;stopMusic()}
  loadingMusic=true;
  publishMusic();
  try{
-  const next=selected?{track:selected,buffer:await fetchAudio(selected.file,'office-bgm3')}:await loadNextTrack();
+  if(pausedMusic){
+   const saved=pausedMusic;pausedMusic=undefined;startMusic(saved,saved.offset,false);return true;
+  }
+  const next=selected?{track:selected,buffer:await fetchAudio(selected.file,'office-bgm3')}:await loadNextTrack(request);
   if(request!==musicRequest||!musicLevel||!next)return false;
-  const at=context.currentTime, fade=.16;
-  stopMusic();
-  const source=context.createBufferSource(), gain=context.createGain();
-  source.buffer=next.buffer;
-  gain.gain.setValueAtTime(0,at);
-  gain.gain.linearRampToValueAtTime(1,at+fade);
-  source.connect(gain).connect(musicGain);
-  source.onended=()=>{
-   source.disconnect();
-   gain.disconnect();
-   if(playingMusic?.source!==source)return;
-   playingMusic=null;
-   publishMusic();
-   syncMusic();
-  };
-  source.start(at);
-  lastTrack=next.track;
-  playingMusic={source,gain,track:next.track};
-  return true;
+  startMusic(next);return true;
  }catch{
   return false;
  }finally{
@@ -168,11 +164,66 @@ async function syncMusic(advance=false,selected){
   }
  }
 }
+function startMusic(next,offset=0,count=true){
+ const at=context.currentTime, fade=.16;
+ stopMusic();
+ const source=context.createBufferSource(), gain=context.createGain();
+ source.buffer=next.buffer;
+ gain.gain.setValueAtTime(0,at);
+ gain.gain.linearRampToValueAtTime(1,at+fade);
+ source.connect(gain).connect(musicGain);
+ source.onended=()=>{
+  source.disconnect();
+  gain.disconnect();
+  if(playingMusic?.source!==source)return;
+  playingMusic=null;
+  publishMusic();
+  syncMusic();
+ };
+ source.start(at,offset);
+ lastTrack=next.track;
+ if(count){
+  playCounts.set(next.track,(playCounts.get(next.track)??0)+1);
+  recentTracks.push(next.track);
+  if(recentTracks.length>3)recentTracks.shift();
+ }
+ playingMusic={source,gain,track:next.track,startedAt:at,offset};
+}
 function stopMusic(){
  const current=playingMusic;
  playingMusic=null;
  current?.source.stop();
 }
+export function toggleEmployeeRecording(onChange){
+ if(recording){recording.stop();return}
+ const clip=new Audio(new URL('./audio/employee-recording.mp3',import.meta.url));
+ clip.volume=.65;
+ recording={stop:()=>finish()};
+ const active=recording;
+ if(playingMusic&&musicLevel){
+  const {track,source,startedAt,offset}=playingMusic;
+  const position=offset+Math.max(0,context.currentTime-startedAt);
+  if(position<source.buffer.duration)pausedMusic={track,buffer:source.buffer,offset:position};
+ }
+ ++musicRequest;
+ loadingMusic=false;
+ stopMusic();
+ publishMusic();
+ function finish(error=false){
+  if(recording!==active)return;
+  recording=undefined;
+  clip.pause();
+  clip.removeAttribute('src');
+  clip.load();
+  onChange(false,error);
+  if(pausedMusic&&musicLevel)syncMusic();
+ }
+ clip.onended=()=>finish();
+ clip.onerror=()=>finish(true);
+ onChange(true,false);
+ clip.play().catch(()=>finish(true));
+}
+export const employeeRecordingPlaying=()=>!!recording;
 function duckMusic(at,length){
  if(!musicDuck)return;
  duckUntil=Math.max(at+length,duckUntil);

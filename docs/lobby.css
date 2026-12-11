@@ -1288,3 +1288,14 @@ html[data-game-motion=off] #game .hand-card-slot > .playing-card { transition:no
 @media(max-width:670px) {
  header .music-player #music-list-open { min-height:20px; padding-block:1px; }
 }
+
+.employee-recording-control {
+ position:fixed; inset-inline-start:max(8px,env(safe-area-inset-left));
+ bottom:max(8px,env(safe-area-inset-bottom)); z-index:5; display:grid; justify-items:start;
+ gap:3px; max-width:calc(100vw - 82px);
+}
+.employee-recording-control button,.employee-recording-control span {
+ border:1px solid #aabdaf; border-radius:6px; padding:5px 8px;
+ background:#f3f6ee; color:#315447; font-size:11px;
+}
+.employee-recording-control button[aria-pressed=true] { background:#235847; color:white; }
