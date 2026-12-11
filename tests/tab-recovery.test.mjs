@@ -17,22 +17,22 @@ const storage=values=>({
 const snapshot=(code,version=1)=>({code,version,serverNow:version,phase:'play',round:1,players:[],spectating:true,history:[]});
 
 function browser(shared,invite,tab=new Map()){
- const sent=[],navigations=[];
+ const sent=[],navigations=[],arrivalSources=[];
  const context={
-  invite,roomKey,ready:Promise.resolve(),previewOnly:false,localStorage:storage(shared),sessionStorage:storage(tab),
+  url:'https://test.invalid',invite,roomKey,ready:Promise.resolve(),previewOnly:false,localStorage:storage(shared),sessionStorage:storage(tab),
   s:null,roomPeers:undefined,peerTag:undefined,synchronizedAt:0,skipRoomMotion:false,trickRevealUntil:0,readyCuePending:false,heartbeat:null,client:null,
   roomInAnotherTab:false,updatePresence:undefined,peerRefreshTimer:undefined,clearTimeout,
   location:{pathname:'/resignation-king/',replace:path=>navigations.push(path)},
   document:{hidden:false},performance:{now:()=>1},entrance:{hidden:false},roomPlayerCount:()=>1,
   setMusicScene:noop,soundForUpdate:noop,announceLobbyReady:noop,soundEnabled:()=>false,
-  publishPresence:noop,updateRoomGuide:noop,renderChat:noop,cardArrivals:()=>({live:[]}),render:noop,
+  publishPresence:noop,updateRoomGuide:noop,renderChat:noop,cardArrivals:previous=>{arrivalSources.push(previous);return {live:[]}},render:noop,
   updateCountdown:noop,updateSettlementProgress:noop,updateBidRevisionProgress:noop,startHeartbeat:noop,
   run:fn=>fn(),request:async ({type,code})=>{sent.push([type,code]);return snapshot(code,9)}
  };
- const game=runInNewContext(section('function accept(','function pollRoom()')+
+ const game=runInNewContext(section('const roomPollMs=','let skipRoomMotion=')+section('function accept(','function pollRoom()')+
   section('function returnToEntrance(','async function leaveRoom()')+'\n({accept,returnToEntrance})',context);
  const restore=()=>runInNewContext(section('const sharedRoom=','startPresence(restored);')+'\nrestored',context);
- return {...game,context,restore,sent,navigations,tab};
+ return {...game,context,restore,sent,navigations,tab,arrivalSources};
 }
 
 test('an invited spectator reloads the right room while another tab receives heartbeats',async()=>{
@@ -68,6 +68,22 @@ test('an older snapshot of the same room version cannot hide a newer disconnect 
  tab.accept({...snapshot('AAA234'),serverNow:100,waiting:[]});
  assert.equal(tab.context.s.serverNow,200);
  assert.deepEqual(tab.context.s.waiting,[{seat:1,until:900}]);
+});
+
+test('a new card still animates during the realtime polling window, with stale and reconnect snapshots remaining quiet',()=>{
+ const tab=browser(new Map(),null);
+ tab.accept(snapshot('AAA234'));
+ assert.equal(tab.arrivalSources.at(-1),null);
+ tab.context.performance.now=()=>19_001;
+ tab.accept({...snapshot('AAA234',2),table:[{seat:0,card:10}]});
+ assert.ok(tab.arrivalSources.at(-1));
+ tab.context.performance.now=()=>50_001;
+ tab.accept({...snapshot('AAA234',3),table:[{seat:0,card:10},{seat:1,card:11}]});
+ assert.equal(tab.arrivalSources.at(-1),null);
+ tab.context.skipRoomMotion=true;
+ tab.context.performance.now=()=>50_100;
+ tab.accept({...snapshot('AAA234',4),table:[{seat:2,card:12}]});
+ assert.equal(tab.arrivalSources.at(-1),null);
 });
 
 function worker(fetch){

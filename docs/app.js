@@ -400,6 +400,7 @@ function updateRoomGuide(state){
  hand.hidden=!state.round||!state.trickCount;
  if(!hand.hidden)hand.textContent='이번 라운드 손패 '+state.trickCount+'장';
 }
+const roomPollMs=url?5_000:800, realtimeQuietMs=20_000;
 let skipRoomMotion=false;
 let heartbeat, synchronizedAt=0, roomRealtime=false, roomUpdatePending=false;
 function updateCountdown(){
@@ -737,7 +738,7 @@ function accept(next,sentChat=false){
  const sameRound=s?.code===next.code && s.round===next.round;
  const historyAdded=(next.history?.length??0)-(s?.history?.length??0);
  const freshStep=sameRound && version>s.version && historyAdded>=0 && historyAdded<=1 &&
-  !skipRoomMotion && !document.hidden && performance.now()-synchronizedAt<15000;
+  !skipRoomMotion && !document.hidden && performance.now()-synchronizedAt<realtimeQuietMs+roomPollMs;
  skipRoomMotion=document.hidden;
  const previous=s&&Object.fromEntries(Object.entries(s).filter(([field])=>!['version','serverNow','waiting','signalTopic','chat'].includes(field)));
 
@@ -794,7 +795,7 @@ function accept(next,sentChat=false){
  }
 }
 function pollRoom(){
- if(roomRealtime&&performance.now()-synchronizedAt<20000)return;
+ if(roomRealtime&&performance.now()-synchronizedAt<realtimeQuietMs)return;
  refresh();
 }
 async function refresh(){
@@ -1946,7 +1947,7 @@ document.addEventListener('visibilitychange',()=>{
  announceLobbyReady();
  announceTurn();
 });
-setInterval(pollRoom,url?5000:800);
+setInterval(pollRoom,roomPollMs);
 window.addEventListener('focus',()=>{
  if(s)refresh();
  else if(!resumeLobbyPolling())listRooms();
