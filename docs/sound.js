@@ -14,12 +14,14 @@ let loadingMusic=false, musicListener;
 const musicTracks={
  lobby:[
   {file:'lobby-jazz.mp3',title:'Checking the Time'},
-  {file:'lobby-alt.mp3',title:'Checking the Time (1)'}
+  {file:'lobby-alt.mp3',title:'One More Glance at the Clock'},
+  {file:'resignation-king.mp3',title:'퇴사킹'}
  ],
  match:[
   {file:'match.mp3',title:'Cheeky Four-Note Hook'},
   {file:'confidential-file.mp3',title:'The Confidential File'},
-  {file:'confidential-file-alt.mp3',title:'The Confidential File (1)'}
+  {file:'confidential-file-alt.mp3',title:'The Sealed Dossier'},
+  {file:'pretending-not-to-know.mp3',title:'모르는 척'}
  ]
 };
 const lastTrack=new Map();
