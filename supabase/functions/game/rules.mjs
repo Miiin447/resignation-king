@@ -4,6 +4,7 @@ export const KWON_BLESSING_CARD=65;
 export const BID_FEEDBACK_EVENT=28, AI_INDEPENDENCE_EVENT=29, SAME_OPENER_EVENT=30;
 export const AFTER_HOURS_EVENT=31, LEAVE_PRESSURE_EVENT=32, EXTRA_WORK_EVENT=33;
 const BID_REVISION_MS=20_000;
+const MISSED_INSTRUCTIONS_CARD=60;
 export const events = [
  ['AI 절대주의','AI가 으뜸패'],
  ['인간의 사고력','수작업이 으뜸패'],
@@ -59,6 +60,10 @@ export const raceEvents={
 export const rebalancedRaceEvents={
  5:'0보다 큰 비딩을 맞히면 정산 때 스트레스 −1을 보정해요.',
  26:'비딩 오차가 가장 큰 직원 모두 스트레스 −1 예약. 바로 다음 라운드에 비딩을 맞히면 반영해요. 전원 적중하면 효과가 없어요.'
+};
+export const lastRoundPressureEvents={
+ 21:'비딩보다 많이 이긴 재직자는 이번 정산에서 스트레스 −1. 최저 0칸이에요.',
+ 26:'비딩 오차가 가장 큰 재직자 모두 이번 정산에서 스트레스 −1. 전원 적중하면 적용하지 않아요. 최저 0칸이에요.'
 };
 export const legacyRaceEvents={
  ...raceEvents,
@@ -210,17 +215,37 @@ function rankRemaining(s,players){
  }
  finishRace(s);
 }
+function countActualWins(s){
+ const counts=new Map();
+ for(const trick of s.history??[]){
+  if(!trick.voided&&Number.isInteger(trick.winner))counts.set(trick.winner,(counts.get(trick.winner)??0)+1);
+ }
+ return counts;
+}
 function settleRace(s,players){
  const accuracyBonus=s.event===4&&s.carryPressure&&s.immediateAccuracyBonus;
- const highestError=s.event===26?Math.max(0,...players.map(p=>Math.abs(p.bid-p.points))):0;
+ const excusedSeats=new Set();
+ if(s.cardRulesV2){
+  for(const trick of s.history??[]){
+   if(trick.voided||!Number.isInteger(trick.winner))continue;
+   const entry=trick.table?.find(play=>play.card===MISSED_INSTRUCTIONS_CARD&&play.seat!==trick.winner);
+   if(entry)excusedSeats.add(entry.seat);
+  }
+ }
+ const excused=p=>excusedSeats.has(p.seat)&&p.bid>0&&p.points===p.bid+1;
+ const errorFor=p=>excused(p)?0:Math.abs(p.bid-p.points);
+ const highestError=s.event===26?Math.max(0,...players.map(errorFor)):0;
  const lowestStress=s.event===LEAVE_PRESSURE_EVENT?Math.min(...players.map(p=>p.stress)):null;
- const mostAccurateWins=s.event===EXTRA_WORK_EVENT?Math.max(0,...players.filter(p=>p.bid===p.points).map(p=>p.points)):0;
+ const actualWins=s.cardRulesV2&&s.event===EXTRA_WORK_EVENT?countActualWins(s):null;
+ const winsFor=p=>actualWins?(actualWins.get(p.seat)??0):p.points;
+ const mostAccurateWins=s.event===EXTRA_WORK_EVENT?Math.max(0,...players.filter(p=>errorFor(p)===0).map(winsFor)):0;
+ const lastRoundPressure=s.cardRulesV2&&s.round>=roundLimit(s)?lastRoundPressureEvents[s.event]:undefined;
  for(const p of players){
-  const error=Math.abs(p.bid-p.points);
+  const error=errorFor(p);
   const base=p.bid===0?(error?-1:2):error?0:1;
   const missedEvent=(s.event===4&&!accuracyBonus)||(s.event===21&&p.points>p.bid)||(highestError>0&&error===highestError);
   const carried=s.carryPressure&&p.pendingPressure?(p.pendingPressure===-1?-1:1):0;
-  const eventBonus=!error&&(accuracyBonus||p.stress===lowestStress||(mostAccurateWins>0&&p.points===mostAccurateWins));
+  const eventBonus=!error&&(accuracyBonus||p.stress===lowestStress||(mostAccurateWins>0&&winsFor(p)===mostAccurateWins));
   const appeasement=s.event===5?(s.rebalancedEvents?(p.bid>0?-1:0):1):0;
   const correction=Math.sign(p.delta+carried+appeasement+Number(eventBonus));
   const legacyMissPenalty=!s.carryPressure&&missedEvent;
@@ -231,10 +256,13 @@ function settleRace(s,players){
    p.pendingPressure=reserve&&(negativeReserve?-1:true);
   }
   const before=p.stress;
-  const beforeRecovery=Math.max(0,before+combined);
-  const recovery=Math.min(beforeRecovery,blessingRecovery(s,p.seat));
-  p.stress=beforeRecovery-recovery;
-  p.raceScore={base,modifier:combined-base,change:p.stress-before,...(recovery?{blessingRecovery:recovery}:{}),...(carried?{carried:carried===1?true:carried}:{}),...(eventBonus?{eventBonus:1}:{})};
+  const finalPressure=lastRoundPressure&&error>0&&missedEvent?-1:0;
+  const beforeRecovery=Math.max(finalPressure?Math.min(0,before):0,before+combined);
+  const finalPressureApplied=finalPressure&&beforeRecovery>0?-1:0;
+  const afterPressure=beforeRecovery+finalPressureApplied;
+  const recovery=Math.min(Math.max(0,afterPressure),blessingRecovery(s,p.seat));
+  p.stress=afterPressure-recovery;
+  p.raceScore={base,modifier:combined-base,change:p.stress-before,...(excused(p)?{excused:true}:{}),...(finalPressure?{finalPressure,finalPressureApplied}:{}),...(recovery?{blessingRecovery:recovery}:{}),...(carried?{carried:carried===1?true:carried}:{}),...(eventBonus?{eventBonus:1}:{})};
   p.out=p.stress>=stressLimit(s);
  }
  const resigned=players.filter(p=>p.out);
@@ -295,6 +323,7 @@ function play(s,p,c,now){
  const entry={seat:p.seat,card:c};
  if(s.event===AI_INDEPENDENCE_EVENT && leadSuit(s.table)===0 && c<52 && suit(c)!==0 && p.hand.some(card=>suit(card)===0)){
   p.aiIndependenceUsed=true;
+  if(s.cardRulesV2)(s.trickAiWaivers??=[]).push(p.seat);
  }
  if(c===61 && s.table.at(-1)?.card<52)entry.copiedCard=s.table.at(-1).card;
  if(c===62){
@@ -309,6 +338,17 @@ function play(s,p,c,now){
  const order=s.order;
  s.turn=order[(order.indexOf(p.seat)+1)%order.length];
  if(s.table.length!==order.length)return;
+ if(s.cardRulesV2&&s.table.some(play=>play.card===59)){
+  const table=s.table;
+  const candidates=rankTrick(table.filter(play=>play.card!==59),s.event,s.trick,handSize(s));
+  const wouldWin=candidates.find(({entry})=>entry.card!==KWON_BLESSING_CARD)?.entry.seat;
+  const nextLead=availableFrom(s,wouldWin??table[0].seat);
+  for(const seat of s.trickAiWaivers??[])delete s.players[seat].aiIndependenceUsed;
+  delete s.trickAiWaivers;
+  completeTrick(s,{winner:null,voided:true,table,stressEffects:[],...(nextLead!==undefined?{nextLead}:{})},nextLead??s.turn,now);
+  return;
+ }
+ delete s.trickAiWaivers;
  const [first,second]=rankTrick(s.table,s.event,s.trick,handSize(s));
  const win=first.entry, w=s.players[win.seat], e=s.event, family=effectiveSuit(win,leadSuit(s.table));
  const stressEffects=[];
@@ -340,7 +380,7 @@ function play(s,p,c,now){
   if(!s.history.some(result=>result.stressEffects?.some(effect=>effect.seat===seat&&effect.card===undefined)))applyStress(seat,1);
  }
  for(const t of s.table){
-  if((kind(t.card)===3&&!s.noEscapePenalty) || (kind(t.card)===4 && t.seat!==win.seat))applyStress(t.seat,-1,t.card);
+  if((kind(t.card)===3&&!s.noEscapePenalty) || (kind(t.card)===4 && !s.cardRulesV2 && t.seat!==win.seat))applyStress(t.seat,-1,t.card);
   if(t.card===64){
    if(s.exitRace && s.teamsLossBonus){
     if(t.seat!==win.seat)applyStress(t.seat,1,t.card);
@@ -359,13 +399,21 @@ function play(s,p,c,now){
   const nextLead=clockwise.find(seat=>seat!==w.seat&&!s.players[seat].left);
   if(nextLead!==undefined)result.nextLead=nextLead;
  }
+ completeTrick(s,result,result.nextLead??w.seat,now);
+}
+function availableFrom(s,seat){
+ const pivot=Math.max(0,s.order.indexOf(seat));
+ return s.order.slice(pivot).concat(s.order.slice(0,pivot)).find(id=>!s.players[id].left&&!s.players[id].out);
+}
+function completeTrick(s,result,nextLead,now){
+ const lastTrick=s.trick===handSize(s);
  s.history.push(result);
  s.table=[];
- s.turn=result.nextLead??w.seat;
- if(e===SAME_OPENER_EVENT && !lastTrick && s.trick<3)s.turn=firstAvailableOpener(s)??s.turn;
+ s.turn=nextLead;
+ if(!result.voided&&s.event===SAME_OPENER_EVENT&&!lastTrick&&s.trick<3)s.turn=firstAvailableOpener(s)??s.turn;
  if(lastTrick)settle(s);else{
   s.trick++;
-  if(e===BID_FEEDBACK_EVENT && s.trick===2){
+  if(s.event===BID_FEEDBACK_EVENT && s.trick===2){
    s.phase='bid-revision';
    s.bidRevisionUntil=now+BID_REVISION_MS;
    advanceBidRevision(s,now);
@@ -429,6 +477,10 @@ function advanceVacantSeats(s,now){
    player=active(s).find(p=>p.left && p.bid===null);
    if(player)command={type:'bid',value:0};
   }else if(s.phase==='play' && s.players[s.turn].left){
+   if(s.history.at(-1)?.voided&&!s.table.length){
+    const replacement=availableFrom(s,s.turn);
+    if(replacement!==undefined){s.turn=replacement;return;}
+   }
    if(s.event===SAME_OPENER_EVENT && s.trick<=3 && !s.table.length){
     const replacement=firstAvailableOpener(s);
     if(replacement!==undefined){s.turn=replacement;return;}
@@ -503,7 +555,11 @@ export function view(s,uid,spectating=false){
  let eventText=(s.rebalancedEvents?rebalancedRaceEvents[event]:null)??roundRaceEvents[event];
  if(s.carryPressure&&event===4&&!s.immediateAccuracyBonus)eventText='비딩에 실패한 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 스트레스에 반영해요.';
  if(s.carryPressure&&event===21&&!s.redistributionPenalty)eventText='비딩보다 많이 이긴 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 스트레스에 반영해요.';
- if((phase==='end'||round>=roundLimit(s))&&eventText?.includes('예약'))eventText=phase==='end'?'경기가 끝나 다음 라운드 예약 효과가 없어요.':'마지막 라운드라 다음 라운드 효과가 없어요.';
+ const finalPressureText=s.cardRulesV2&&!s.forfeitEnd&&round>=roundLimit(s)?lastRoundPressureEvents[event]:undefined;
+ if(finalPressureText)eventText=finalPressureText;
+ else if((phase==='end'||round>=roundLimit(s))&&eventText?.includes('예약'))eventText=phase==='end'?'경기가 끝나 다음 라운드 예약 효과가 없어요.':'마지막 라운드라 다음 라운드 효과가 없어요.';
+ const actualWins=s.cardRulesV2?countActualWins(s):null;
+ const tableVoiding=!!(s.cardRulesV2&&phase==='play'&&table.some(entry=>entry.card===59));
  const transfer=event===11&&s.bidBeforeTransfer;
  const visible=['play','bid-revision','score','end'].includes(phase)||(transfer&&phase==='choose');
  return {phase,round,...(s.exitRace?{exitRace:true,...(s.teamsLossBonus?{teamsLossBonus:true}:{}),...(s.carryPressure?{carryPressure:true}:{})}:{}),stressLimit:stressLimit(s),zeroBidRisk:!!s.zeroBidRisk,mode:s.mode??'standard',maxRounds:roundLimit(s),event:event===undefined?null:{id:event,title:events[event][0],text:event===11&&!transfer?'비딩 전 오른쪽 직원에게 한 장 전달':event===9&&!boundedBids(s)?'회의로 이기면 비딩 정산에서 2트릭으로 계산':(s.exitRace&&eventText)||events[event][1]},trick,turn,history,table,winners,
@@ -514,14 +570,15 @@ export function view(s,uid,spectating=false){
   ...(s.noEscapePenalty?{noEscapePenalty:true}:{}),
   ...(s.rebalancedBlessing?{rebalancedBlessing:true}:{}),
   ...(s.rebalancedEvents?{rebalancedEvents:true}:{}),
+  ...(s.cardRulesV2?{cardRulesV2:true,tableVoiding}:{}),
   ...(s.rankGroups?{rankGroups:s.rankGroups}:{}),
   me:me?.seat??null,hand:me?.hand??[],legal:me&&phase==='play'&&turn===me.seat?legal(s,me):[],myBid:me?.bid??null,
   firstTrickLead:['choose','bid'].includes(phase)
    ?(event===SAME_OPENER_EVENT&&s.players[turn]?.left?firstAvailableOpener(s)??turn:turn):null,
   trickLead:phase==='play'?(table[0]?.seat??turn):null,
-  tableLeader:phase==='play'&&table.some(entry=>entry.card!==KWON_BLESSING_CARD)?winning(table,event,trick,handSize(s)):null,
+  tableLeader:phase==='play'&&!tableVoiding&&table.some(entry=>entry.card!==KWON_BLESSING_CARD)?winning(table,event,trick,handSize(s)):null,
   bidRevision:phase==='bid-revision'?{until:s.bidRevisionUntil}:null,
   settlement:phase==='score'?{until:s.scoreUntil,confirmed:(s.scoreConfirmed??[]).filter(seat=>!s.players[seat].out&&!s.players[seat].left),total:active(s).filter(p=>!p.left).length}:null,
-  forfeitEnd:!!s.forfeitEnd,players:s.players.map(p=>({seat:p.seat,name:p.name,avatar:p.avatar??null,out:p.out,left:!!p.left,timedOut:!!p.timedOut,stress:p.stress,points:p.points,delta:p.delta,penalty:p.penalty,...(p.raceScore?{raceScore:p.raceScore}:{}),...(phase!=='end'&&p.pendingPressure?{pendingPressure:p.pendingPressure}:{}),
+  forfeitEnd:!!s.forfeitEnd,players:s.players.map(p=>({seat:p.seat,name:p.name,avatar:p.avatar??null,out:p.out,left:!!p.left,timedOut:!!p.timedOut,stress:p.stress,points:p.points,...(actualWins?{actualWins:actualWins.get(p.seat)??0}:{}),delta:p.delta,penalty:p.penalty,...(p.raceScore?{raceScore:p.raceScore}:{}),...(phase!=='end'&&p.pendingPressure?{pendingPressure:p.pendingPressure}:{}),
    bid:visible?p.bid:null,submitted:phase==='choose'?p.choice!==null:phase==='bid-revision'?p.left||!!p.bot||p.bidRevision!==undefined:p.bid!==null}))};
 }

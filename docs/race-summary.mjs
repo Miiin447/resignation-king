@@ -6,9 +6,10 @@ export function revisionReason(state,bid){
 }
 
 export function raceBreakdown(state,p){
- const {base,modifier,change,carried,blessingRecovery,eventBonus=0}=p.raceScore;
- const hit=p.bid===p.points;
+ const {base,modifier,change,carried,blessingRecovery,eventBonus=0,excused,finalPressure,finalPressureApplied}=p.raceScore;
+ const hit=p.bid===p.points||excused;
  const parts=['비딩 기본 '+signed(base)];
+ if(excused)parts.push('〈저한테 말씀 안 하셨는데요?〉로 초과 1승 인정');
  const effects=(state.history??[]).flatMap(t=>t.stressEffects??[]).filter(e=>e.seat===p.seat&&e.card!==65).map(e=>e.amount);
  const amounts=effects.length?effects:p.delta?[p.delta]:[];
  const inputs=amounts.map(n=>'트릭 '+signed(n));
@@ -32,13 +33,14 @@ export function raceBreakdown(state,p){
    if(eventAwarded&&capped&&sum===1&&modifier===0)parts.push('이벤트 +1 조건 충족 · 라운드 상한으로 추가 없음');
   }else parts.push(inputs.join(', ')+' → 비딩 실패로 미반영');
  }else if(modifier)parts.push('이벤트 보정 '+signed(modifier));
+ if(finalPressure)parts.push('마지막 라운드 이벤트 −1 · 실제 '+(finalPressureApplied?'−1':'0 (최저 0칸)'));
  const printedBlessing=(state.history??[]).flatMap(t=>t.stressEffects??[])
   .filter(e=>e.seat===p.seat&&e.card===65).reduce((sum,e)=>sum-e.amount,0);
  if(printedBlessing||blessingRecovery){
   const amount=printedBlessing||blessingRecovery;
   parts.push('은총 효과 −'+amount+' ('+amount+'칸 감소) · 실제 '+(blessingRecovery?'−'+blessingRecovery:'0'));
  }
- if(typeof p.stress==='number'&&p.stress-change+base+modifier<0)parts.push('최저 0칸 적용');
+ if(typeof p.stress==='number'&&p.stress-change>=0&&p.stress-change+base+modifier<0)parts.push('최저 0칸 적용');
  parts.push('실제 스트레스 변화 '+explained(change));
  return parts.join(' · ');
 }
