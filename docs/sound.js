@@ -368,7 +368,7 @@ export async function playTurnCall(isCurrent){
  if(!enabled||!volume||!await prepareAudio())return false;
  try{
   // Two tones exported from ChipTone (CC0): https://sfbgames.itch.io/chiptone
-  const buffer=await loadAudio('turn-call-chiptone.wav');
+  const buffer=await loadAudio('turn-call-chiptone-v2.wav');
   if(!enabled||!volume||!isCurrent())return false;
   const at=context.currentTime+.012;
   const source=context.createBufferSource();
