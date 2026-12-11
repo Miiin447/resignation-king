@@ -190,13 +190,26 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 @media(min-width:761px) and (max-width:999px), (min-width:761px) and (max-height:719px){
  #room-layout:has(#chat-stack:not([hidden])) .game-guide { grid-column:1/-1; }
 }
-.last-trick .trick-entry { animation:sweep-trick .72s cubic-bezier(.36,0,.72,1) var(--sweep-delay) both; }
-.last-trick .winning-card .playing-card { outline:3px solid #3b8768; animation:winning-pop .68s ease-out var(--pop-delay) both; }
+.last-trick .winning-card .playing-card { outline:3px solid #3b8768; }
+.trick-victory-player { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.trick-victory-stamp { display:inline-block; padding:1px 2px; border-radius:2px; box-shadow:inset 0 0 0 1px #9c4938; color:#803524; background:#fff9ed; font-size:.9em; font-weight:800; line-height:1; white-space:nowrap; }
+@media (max-width:520px), (max-height:530px) {
+ .trick-victory-prefix { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+}
+@media (prefers-reduced-motion:no-preference) {
+ html[data-game-motion=on] .last-trick .trick-entry { animation:sweep-trick .72s cubic-bezier(.36,0,.72,1) var(--sweep-delay) both; }
+ html[data-game-motion=on] .last-trick .trick-victory-fresh .playing-card { animation:winning-pop .48s ease-out; }
+ html[data-game-motion=on] .last-trick .trick-victory-fresh .trick-victory-stamp { animation:trick-stamp-hit .26s ease-out; }
+}
+@keyframes trick-stamp-hit {
+ from { opacity:.35; transform:translateY(-2px); }
+ to { opacity:1; transform:translateY(0); }
+}
 .last-trick { overflow:hidden; }
 #game .trick-result { border-left:3px solid #527f6b; background:#eef4ee; border-radius:4px; }
 @keyframes winning-pop {
  0% { transform:translateY(0) scale(1); }
- 45% { transform:translateY(-5px) scale(1.07); box-shadow:0 0 14px #64a784; }
+ 45% { transform:translateY(-3px) scale(1.03); box-shadow:0 0 8px #64a784; }
  100% { transform:translateY(0) scale(1); }
 }
 @keyframes sweep-trick {
@@ -204,7 +217,6 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
  55% { opacity:.85; transform:translate(14px,-12px) rotate(5deg); }
  100% { opacity:0; transform:translate(54px,-24px) rotate(12deg); }
 }
-html[data-game-motion=off] :is(.last-trick .trick-entry,.last-trick .winning-card .playing-card) {animation:none;}
 #settlement { width:min(520px,calc(100vw - 24px)); max-height:86dvh; padding:0; border:1px solid #8fa99b; border-radius:16px; background:#fffdf7; color:#263b32; box-shadow:0 18px 72px #17272155; }
 #settlement::backdrop { background:#18251fb0; }
 .settlement-header { padding:16px 20px; background:#234d40; color:#fff8e5; }

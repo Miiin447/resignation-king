@@ -861,7 +861,7 @@ function accept(next,sentChat=false){
    previous?.players[player.seat]?.out===false).map(player=>player.seat));
   const phaseChanged=previous?.phase!==next.phase;
   const bidSubmitted=previous?.phase==='bid' && next.myBid!=null && previous.myBid==null;
-  render({freshSettlement:freshStep&&previous?.phase==='play',newRound,newPlay,placed,arrivals,newTurn,departures,phaseChanged,bidSubmitted});
+  render({freshSettlement:freshStep&&previous?.phase==='play',trickResolved:freshStep&&historyAdded===1,newRound,newPlay,placed,arrivals,newTurn,departures,phaseChanged,bidSubmitted});
  }
  updateCountdown();
  updateSettlementProgress();
@@ -1645,7 +1645,7 @@ function announceTurn(delay=0){
 }
 let activeCardFlights=new Map();
 function render(motion={}){
- const animateCards=!document.hidden&&motionSetting.checked;
+ const animateCards=!document.hidden&&motionSetting.checked&&matchMedia('(prefers-reduced-motion:no-preference)').matches;
  const ownArrival=animateCards&&(motion.arrivals?.live.includes(s.me)?s.table:
   motion.arrivals?.completed.includes(s.me)?s.history.at(-1)?.table:undefined)?.find(entry=>entry.seat===s.me);
  const ownOrigin=ownArrival&&game.querySelector('.hand-cards [data-card="'+ownArrival.card+'"]')?.getBoundingClientRect();
@@ -1910,6 +1910,7 @@ function render(motion={}){
   if(s.forfeitEnd)box.append(el('p','남은 재직자가 한 명 이하라 경기가 종료됐습니다.'));
  }
  const results=(s.history||[]).map((h,i)=>{
+  if(!s.players[h.winner]||!h.table.some(entry=>entry.seat===h.winner))return (i+1)+'트릭 · 승자 확인 중';
   const reason=(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1,s.trickCount);
   return h.nextLead===undefined?reason:reason+' 스테이플러 수집가 효과로 '+s.players[h.nextLead].name+'님이 다음 트릭을 시작해요.';
  });
@@ -1923,11 +1924,17 @@ function render(motion={}){
     const winner=entry.seat===last.winner;
     const item=el('div',undefined,'trick-entry'+(winner?' winning-card':''));
     item.style.setProperty('--sweep-delay',(1450+index*100-(trickRevealMs-revealRemaining))+'ms');
-    item.style.setProperty('--pop-delay',(revealRemaining-trickRevealMs)+'ms');
+    if(winner&&motion.trickResolved)item.classList.add('trick-victory-fresh');
     const card=el('span');card.setAttribute('role','img');cardFace(card,entry.card);
     if(last.table.some(play=>play.holds===entry.seat))item.append(el('strong','보류','hold-stamp'));
-    const caption=el('small',s.players[entry.seat].name+playedEffect(entry,last.table)+(winner?' · 승리':''),'played-by');
-    caption.title=caption.textContent;
+    const playedBy=s.players[entry.seat].name+playedEffect(entry,last.table);
+    const caption=el('small',winner?undefined:playedBy,'played-by');
+    caption.title=winner?playedBy+' · 트릭 승리':playedBy;
+    if(winner){
+     const stamp=el('span',undefined,'trick-victory-stamp');
+     stamp.append(el('span','트릭 ','trick-victory-prefix'),'승리');
+     caption.append(el('span',playedBy+' · ','trick-victory-player'),stamp);
+    }
     item.append(card,caption);
     cards.append(item);
     trackFlight(entry,card,s.history.length,motion.arrivals?.completed.includes(entry.seat));
