@@ -1330,3 +1330,6 @@ body header .music-player :is(#music-pause,#music-next) {
 }
 
 .team-lead-badge { background:#dcebe2; color:#255342; }
+
+.pm-badge { background:#e7ebe3; color:#44554a; }
+.retired-badge { background:#f5e3b2; color:#684910; }
