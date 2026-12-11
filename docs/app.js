@@ -3,7 +3,7 @@ import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=hair-mask1';
 import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents,cardRulesV2Catalog,balanceRulesCatalog} from './catalog-events.js?v=balance1';
-import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels,stressValue,negativeStressStamp} from './race-summary.mjs?v=balance1';
+import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels,stressValue,negativeStressStamp} from './race-summary.mjs?v=ink-stamp1';
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
@@ -1196,7 +1196,6 @@ function eventPanel(id, title, rule, round){
  const label=([20,28,30].includes(id)?'팀장':id<16||id===25||id===26||id===29||id>=31?'대표':'부대표')+' 이벤트';
  text.append(el('small',round?round+'라운드 · '+label:label),
   eventTitle(round?'h2':'strong',id,title));
- text.append(el('p',eventFlavor[id],'event-flavor'));
  text.append(el('p',stressText(rule)));
  card.append(img,text);return card;
 }
@@ -1246,7 +1245,7 @@ function updateEventPreview(event,round,code){
  title.type='button';title.dataset.sound='none';
  title.setAttribute('aria-controls',eventDetails.id);
  title.setAttribute('aria-expanded','false');
- caption.append(title,el('p',stressText(roundEventSummary(event))));
+ caption.append(title,el('p',eventFlavor[event.id],'card-flavor'),el('p',stressText(roundEventSummary(event))));
  eventPreview.append(image,caption);
 }
 function trumpSuit(event,trick,trickCount=5){
@@ -1398,17 +1397,23 @@ function closeNote(){
 }
 document.addEventListener('pointerdown',e=>{if(openNote&&!openNote.wrap.contains(e.target))closeNote()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeNote()});
-function withCardNote(card,node){
- if(card<52)return node;
- const index=faceIndexFor(card)-52;
- const flavor=specialFlavor[index], effect=specialEffect(index,s.exitRace), event=s.event.id;
-
- const wrap=el('span',undefined,'special-card');
- const tip=el('span',undefined,'card-note');tip.hidden=true;
+function specialCardEffect(card){
+ const index=faceIndexFor(card)-52, effect=specialEffect(index,s.exitRace), event=s.event.id;
  const activeEffect=event===15&&s.balanceRulesV1&&[1,2].includes(index)?effect+' '+balanceRulesCatalog[15]:
   event===15&&index===2?'오늘은 호출 방어가 무효예요. 호출과 일반 카드에 모두 집니다.':
   event===15&&index===1?'오늘은 모든 일반 카드와 업무 지시 캡처를 이깁니다.':effect;
- tip.append(el('strong',face(card)),el('em','“'+flavor+'”'),el('span',stressText(activeEffect+(event===20&&index===0?' 오늘은 연차로 지면 스트레스 +1.':''))),el('small',card===61?'바로 앞에 일반 카드가 있어야 내고 복사할 수 있어요. 손패가 이 카드 한 장뿐이면 복사 효과 없이 낼 수 있어요.':'선도 수트와 관계없이 낼 수 있어요.'));
+ return stressText(activeEffect+(event===20&&index===0?' 오늘은 연차로 지면 스트레스 +1.':''));
+}
+function specialCardInfo(card){
+ const info=el('div',undefined,'special-card-info');
+ info.append(el('strong',face(card)),el('p',specialFlavor[faceIndexFor(card)-52],'card-flavor'),el('p',specialCardEffect(card)));
+ return info;
+}
+function withCardNote(card,node){
+ if(card<52)return node;
+ const wrap=el('span',undefined,'special-card');
+ const tip=el('span',undefined,'card-note');tip.hidden=true;
+ tip.append(el('strong',face(card)),el('em','“'+specialFlavor[faceIndexFor(card)-52]+'”'),el('span',specialCardEffect(card)),el('small',card===61?'바로 앞에 일반 카드가 있어야 내고 복사할 수 있어요. 손패가 이 카드 한 장뿐이면 복사 효과 없이 낼 수 있어요.':'선도 수트와 관계없이 낼 수 있어요.'));
  tip.id='card-note-'+(++noteId);
  tip.setAttribute('role','tooltip');
  node.setAttribute('aria-describedby',tip.id);
@@ -1748,7 +1753,9 @@ function render(motion={}){
   const cards=openCards.map(({seat,card})=>{
    const figure=el('figure');
    const face=el('span');face.setAttribute('role','img');cardFace(face,card);
-   figure.append(face,el('figcaption',s.players[seat].name+' · '+(seat+1)+'번'));
+   const caption=el('figcaption',s.players[seat].name+' · '+(seat+1)+'번');
+   if(card>=52){figure.classList.add('revealed-special');caption.append(specialCardInfo(card))}
+   figure.append(face,caption);
    return figure;
   });
   revealedList.replaceChildren(...cards);
@@ -1848,7 +1855,7 @@ function render(motion={}){
  }
  profile.append(nameLine);
  const stressStamp=negativeStressStamp(s,p);
- if(stressStamp)profile.append(el('span',stressStamp,'negative-stress-stamp'));
+ if(stressStamp)profile.append(el('span',stressStamp,'negative-stress-stamp'+(stressStamp==='임원 후보'?' executive-candidate-stamp':'')));
  if(rankTitle){
   const badge=resultBadge(rankTitle);
   badge.classList.add('profile-result-badge');
@@ -2116,15 +2123,22 @@ function render(motion={}){
   box.append(el('p','최종_진짜최종 · '+reason,'rule-hint'));
  }
  const historyDialog=$('trick-history');
- if(results.length){
+ const tableSpecials=s.table.filter(({card})=>card>=52);
+ if(results.length||tableSpecials.length){
   const renderHistory=()=>{
    const log=$('trick-history-body');
    log.replaceChildren(...s.history.map((h,i)=>{
     const entry=el('article');
     entry.append(el('p',results[i]),el('small',h.table.map(t=>name(t.seat)+' '+playedLabel(t.card)+(h.voided||t.copiedCard===undefined?'':' ('+label(t.copiedCard)+' 복사)')).join(' / '),'trick-cards'));
     appendTrickStress(entry,s,h);
+    for(const {card} of h.table)if(card>=52)entry.append(specialCardInfo(card));
     return entry;
    }));
+   if(tableSpecials.length){
+    const current=el('article');
+    current.append(el('h3','이번 트릭의 특수 카드'),...tableSpecials.map(({card})=>specialCardInfo(card)));
+    log.prepend(current);
+   }
   };
   if(historyDialog.open)renderHistory();
   controls.prepend(btn('트릭 기록',()=>{renderHistory();historyDialog.showModal()},false,'open'));
