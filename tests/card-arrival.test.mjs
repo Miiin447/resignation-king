@@ -17,4 +17,4 @@ assert.deepEqual(cardArrivals(b,withNext),{live:[3],completed:[3]});
 const rect={left:400,top:400,width:50,height:80};
 assert.equal(cardFlight({...rect,left:0,top:0},rect,false).frames[0].translate,'-150px -92px');
 assert.equal(cardFlight(undefined,rect,true).frames[0].translate,'0px 48px');
-assert.deepEqual(cardFlight(rect,rect,false,5).options,{duration:230,delay:84,easing:'cubic-bezier(.18,.76,.32,1)',fill:'backwards'});
+assert.deepEqual(cardFlight(rect,rect,false,5).options,{duration:320,delay:84,easing:'cubic-bezier(.18,.76,.32,1)',fill:'backwards'});
