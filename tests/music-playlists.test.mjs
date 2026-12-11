@@ -119,6 +119,6 @@ test('background music starts with the theme and shuffles the unified playlist w
  begun.at(-1).onended();await settle();
  assert.equal(begun.length,only);
  assert.ok(JSON.parse(settings.get('resignation-king-music-exclusions')).includes('resignation-king.mp3'));
- assert.ok(fetched.some(([file,search])=>file==='office-effects.wav'&&!search));
+ assert.ok(fetched.some(([file,search])=>file==='office-effects.wav'&&search==='?v=door-call1'));
  assert.ok(fetched.filter(([file])=>file.endsWith('.mp3')).every(([,search])=>search==='?v=office-bgm3'));
 });

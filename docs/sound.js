@@ -46,6 +46,10 @@ const sampleRanges = {
  stamp:[4.25,0.13],
  stampAlt:[4.39,0.15],
  select:[4.55,0.1],
+ // Intense Door Knocking 02 by Universfield, edited for this game (Pixabay Content License).
+ // https://pixabay.com/tr/sound-effects/film-ve-%C3%B6zel-efektler-intense-door-knocking-02-637241/
+ // https://pixabay.com/service/license-summary/
+ doorKnock:[4.72,1.12],
 };
 // Each entry selects a recorded take, playback speed, and level.
 const effects = {
@@ -327,7 +331,7 @@ async function prepareAudio(){
 }
 async function ensureEffects(){
  if(!effectsBuffer){
-  try{effectsBuffer=await loadAudio('office-effects.wav')}catch{return false}
+  try{effectsBuffer=await loadAudio('office-effects.wav?v=door-call1')}catch{return false}
  }
  return true;
 }
@@ -367,16 +371,15 @@ export async function playInteractionSound(cue){
 export async function playTurnCall(isCurrent){
  if(!enabled||!volume||!await prepareAudio())return false;
  try{
-  // Two FM bell strikes exported from ChipTone (CC0): https://sfbgames.itch.io/chiptone
-  const buffer=await loadAudio('turn-call-desk-bell.wav');
-  if(!enabled||!volume||!isCurrent())return false;
+  if(!await ensureEffects()||!enabled||!volume||!isCurrent())return false;
   const at=context.currentTime+.012;
+  const [start,duration]=sampleRanges.doorKnock;
   const source=context.createBufferSource();
-  source.buffer=buffer;
+  source.buffer=effectsBuffer;
   source.connect(master);
   source.onended=()=>source.disconnect();
-  source.start(at);
-  duckMusic(at,buffer.duration);
+  source.start(at,start,duration);
+  duckMusic(at,duration);
   return true;
  }catch{return false}
 }
