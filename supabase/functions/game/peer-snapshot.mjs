@@ -21,11 +21,13 @@ export function peerSnapshots(sign){
    const {hand,legal,myBid,me,spectating,...shared}=result;
    const selfTag=me===null?null:await tag(result.code,me,result);
    let peerKey,peerProof;
-   if(options.peerKey===true||options.peerPublish===true){
+   // Reveal cards only in the authenticated room response for each active player.
+   const share=options.peerPublish===true&&result.event?.id!==13;
+   if(options.peerKey===true||share){
     keys??=loadKeys();
     const {privateKey,publicKey}=await keys;
     if(options.peerKey===true)peerKey=publicKey;
-    if(options.peerPublish===true){
+    if(share){
      const tags={};
      for(const player of state.players){
       if(!player.left)tags[player.seat]=await tag(result.code,player.seat,view(state,player.uid));

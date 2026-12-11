@@ -51,3 +51,8 @@ export function settlementRanks(state){
  for(const player of remaining.filter(player=>player.out))rows.push({player,rank:null,tied:false,winner:false});
  return rows;
 }
+
+export function executiveSeats(state){
+ if(state.phase!=='end'||!state.exitRace||state.forfeitEnd||(state.rankGroups?.length??0)<2)return [];
+ return state.rankGroups.at(-1);
+}

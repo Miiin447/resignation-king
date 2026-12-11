@@ -475,9 +475,10 @@ function move(s,p,a,now){
 }
 export function view(s,uid,spectating=false){
  const me=s.players.find(p=>p.uid===uid && !p.left);requireRule(me||spectating,'참가자만 접근할 수 있습니다.');
- const {phase,round,event,trick,turn,table,history,winners,revealed}=s;
+ const {phase,round,event,trick,turn,table,history,winners}=s;
  const visible=['play','bid-revision','score','end'].includes(phase);
- return {phase,round,...(s.exitRace?{exitRace:true,...(s.teamsLossBonus?{teamsLossBonus:true}:{}),...(s.carryPressure?{carryPressure:true}:{})}:{}),stressLimit:stressLimit(s),zeroBidRisk:!!s.zeroBidRisk,mode:s.mode??'standard',maxRounds:roundLimit(s),event:event===undefined?null:{id:event,title:events[event][0],text:event===9&&!boundedBids(s)?'회의로 이기면 비딩 정산에서 2트릭으로 계산':(s.exitRace && (s.carryPressure?raceEvents:legacyRaceEvents)[event])||events[event][1]},trick,turn,history,table,winners,revealed,
+ return {phase,round,...(s.exitRace?{exitRace:true,...(s.teamsLossBonus?{teamsLossBonus:true}:{}),...(s.carryPressure?{carryPressure:true}:{})}:{}),stressLimit:stressLimit(s),zeroBidRisk:!!s.zeroBidRisk,mode:s.mode??'standard',maxRounds:roundLimit(s),event:event===undefined?null:{id:event,title:events[event][0],text:event===9&&!boundedBids(s)?'회의로 이기면 비딩 정산에서 2트릭으로 계산':(s.exitRace && (s.carryPressure?raceEvents:legacyRaceEvents)[event])||events[event][1]},trick,turn,history,table,winners,
+  ...(event===13&&me&&!spectating&&!me.out&&['bid','play'].includes(phase)&&s.revealed?.length?{revealed:s.revealed}:{}),
   trickCount:round?handSize(s):null,bidMax:round?bidMaximum(s):null,
   ...(s.quoteEvents?{quoteEvents:true}:{}),
   ...(s.rankGroups?{rankGroups:s.rankGroups}:{}),

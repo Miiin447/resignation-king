@@ -2,7 +2,7 @@ import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=room-order1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
 import {events,raceEvents,legacyRaceEvents} from './catalog-events.js?v=director-events1';
-import {raceBreakdown,preventedRetirement,settlementRanks} from './race-summary.mjs?v=director-events1';
+import {raceBreakdown,preventedRetirement,settlementRanks,executiveSeats} from './race-summary.mjs?v=executives1';
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement2';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
@@ -388,6 +388,7 @@ function updateRoomGuide(state){
  hand.hidden=!state.round||!state.trickCount;
  if(!hand.hidden)hand.textContent='이번 라운드 손패 '+state.trickCount+'장';
 }
+let skipRoomMotion=false;
 let heartbeat, synchronizedAt=0, roomRealtime=false, roomUpdatePending=false;
 function updateCountdown(){
  for(const label of game.querySelectorAll('[data-reconnect-seat]')){
@@ -568,7 +569,7 @@ mobileChat.onclose=()=>{
  mobileChatToggle.setAttribute('aria-expanded','false');
 };
 mobileChatViewport.addEventListener('change',event=>{
- if(!event.matches&&mobileChat.open)mobileChat.close();
+ if(!event.matches&&mobileChat.open&&(!s||s.phase==='lobby'))mobileChat.close();
  if(event.matches&&entrance.dataset.lobbyView==='chat')lobbyTabButtons[0].click();
 });
 const chatCursors=new Map();
@@ -721,11 +722,15 @@ function accept(next,sentChat=false){
  peerTag=nextTag;
  next=state;
  const first=!s, {version,serverNow,waiting,signalTopic,chat,...screen}=next;
- const freshStep=s?.code===next.code && s.round===next.round && version===s.version+1 && !document.hidden && performance.now()-synchronizedAt<15000;
+ const sameRound=s?.code===next.code && s.round===next.round;
+ const historyAdded=(next.history?.length??0)-(s?.history?.length??0);
+ const freshStep=sameRound && version>s.version && historyAdded>=0 && historyAdded<=1 &&
+  !skipRoomMotion && !document.hidden && performance.now()-synchronizedAt<15000;
+ skipRoomMotion=document.hidden;
  const previous=s&&Object.fromEntries(Object.entries(s).filter(([field])=>!['version','serverNow','waiting','signalTopic','chat'].includes(field)));
 
  if(s?.code!==next.code || s.round!==next.round || (!freshStep && version!==s?.version))trickRevealUntil=0;
- else if((next.history?.length??0)>(s.history?.length??0))trickRevealUntil=performance.now()+trickRevealMs;
+ else if(freshStep&&historyAdded===1)trickRevealUntil=performance.now()+trickRevealMs;
  const readyLobby=next.phase==='lobby'&&roomPlayerCount(next)>=3;
  if(!readyLobby)readyCuePending=false;
  else if(!s||s.code!==next.code||roomPlayerCount(s)<3)readyCuePending=soundEnabled()&&soundVolume()>0;
@@ -784,7 +789,7 @@ async function refresh(){
  if(!s||polling||document.hidden)return;polling=true;
  const code=s.code;
  try{const next=await request({type:'read',code});if(s?.code!==code)return;accept(next);if($('error').dataset.offline){error('');delete $('error').dataset.offline}}
- catch(e){error(e.message);$('error').dataset.offline='1'}
+ catch(e){skipRoomMotion=true;error(e.message);$('error').dataset.offline='1'}
  finally{
   polling=false;
   if(roomUpdatePending){
@@ -1117,20 +1122,22 @@ function winnerReason(state,player){
 }
 function renderRanking(state){
  const ranking=$('settlement-ranking');
- const rows=settlementRanks(state);
+ const rows=settlementRanks(state), executives=new Set(executiveSeats(state));
  const list=el('ol',undefined,'ranking-list');
  for(const {player,rank,tied,winner} of rows){
   const row=el('li',undefined,player.seat===state.me?'ranking-mine':'');
   const name=el('span',player.name,'ranking-name');
   if(winner)row.classList.add('ranking-winner');
   if(player.seat===state.me)name.append(el('small',' (나)'));
+  if(executives.has(player.seat))name.append(el('span','임원진','executive-badge'));
   const place=rank===null?'퇴사':(tied?'공동 ':'')+rank+'위';
   row.append(el('strong',place,'ranking-place'),name,el('span','스트레스 '+player.stress,'ranking-stress'));
   list.append(row);
  }
  ranking.replaceChildren(el('h3',state.phase==='end'?'최종 순위':'현재 순위'),
   ...rows.filter(row=>row.winner).map(({player})=>el('p',winnerReason(state,player),'ranking-reason')),
-  list.childElementCount?list:el('p','순위를 표시할 참가자가 없어요.'));
+  list.childElementCount?list:el('p','순위를 표시할 참가자가 없어요.'),
+  ...(executives.size?[el('p','마지막 순위는 퇴사에 실패해 임원진이 됐습니다.','ranking-reason')]:[]));
 }
 function renderSettlement(state,title,players,freshSettlement){
  const dialog=$('settlement');
@@ -1265,13 +1272,34 @@ function render(motion={}){
  if(!revealing)announceTurn(motion.newPlay?(motion.bidSubmitted ? .73 : .29):(motion.placed ? .13 : 0));
  if(!['score','end'].includes(s.phase) && $('settlement').open)$('settlement').close();
  if(!['score','end'].includes(s.phase))settlementKey=undefined;
+ const revealed=$('revealed-cards'), revealedList=$('revealed-card-list');
+ const openCards=s.event?.id===13&&s.me!==null&&!s.spectating&&!s.players[s.me]?.out&&['bid','play'].includes(s.phase)?s.revealed:[];
+ if(!openCards?.length){
+  if(revealed.open)revealed.close();
+  revealedList.replaceChildren();
+ }else if(revealed.open)renderRevealedCards();
  game.dataset.stage=s.phase==='lobby'?'lobby':'match';
  game.dataset.phase=s.phase;
  const eventKey=s.event?s.code+':'+s.round+':'+s.event.id:null;
- const previousEvent=game.querySelector('.panel.event');
+ const eventDialog=$('round-event'), eventBody=$('round-event-body');
+ if(eventDialog.dataset.eventKey!==eventKey){
+  if(eventDialog.open)eventDialog.close();
+  if(eventKey)eventDialog.dataset.eventKey=eventKey;
+  else delete eventDialog.dataset.eventKey;
+  eventBody.replaceChildren();
+ }
  const arriving=[], seatSources=new Map();
  game.replaceChildren();const panel=(cls='')=>{const box=el('section',undefined,'panel '+cls);game.append(box);return box};
  const name=i=>s.players[i].name+' · '+(i+1)+'번';
+ function renderRevealedCards(){
+  const cards=openCards.map(({seat,card})=>{
+   const figure=el('figure');
+   const face=el('span');face.setAttribute('role','img');cardFace(face,card);
+   figure.append(face,el('figcaption',s.players[seat].name+' · '+(seat+1)+'번'));
+   return figure;
+  });
+  revealedList.replaceChildren(...cards);
+ }
  const owner=s.players.find(p=>!p.left)??s.players[0];
  const me=s.players[s.me]??{out:true};
  const retiredWatching=s.me!==null&&me.out&&!['lobby','end'].includes(s.phase);
@@ -1299,14 +1327,48 @@ function render(motion={}){
  const controls=el('div',undefined,'room-controls');
  controls.append(bar.lastChild,btn('방 나가기',leaveRoom,false,'none'));bar.append(controls);
  if(eventKey){
-  if(previousEvent?.dataset.eventKey===eventKey)game.append(previousEvent);
-  else{
-   const event=panel(motion.newRound?'event motion-event':'event');
-   event.dataset.eventKey=eventKey;
-   event.append(eventPanel(s.event.id,s.event.title,s.event.text,s.round));
-  }
+  const inviteControl=controls.firstChild;
+  const leaveControl=controls.lastChild;
+  controls.replaceChildren();
+  const dialogButton=(text,dialog,open=()=>dialog.showModal())=>{
+   const button=btn(text,open,false,'open');
+   button.setAttribute('aria-haspopup','dialog');
+   button.setAttribute('aria-controls',dialog.id);
+   return button;
+  };
+  controls.append(dialogButton('이벤트',eventDialog,()=>{
+   if(!eventBody.firstChild){
+    eventBody.classList.add('motion-event');
+    eventBody.append(eventPanel(s.event.id,s.event.title,s.event.text,s.round));
+    eventBody.firstChild.addEventListener('animationend',()=>eventBody.classList.remove('motion-event'),{once:true});
+   }else eventBody.classList.remove('motion-event');
+   eventDialog.showModal();
+  }));
+  if(openCards?.length)controls.append(dialogButton('공개 카드 보기',revealed,()=>{
+   renderRevealedCards();revealed.showModal();
+  }));
+  controls.append(dialogButton('채팅',mobileChat,()=>{mobileChatToggle.click()}));
+  const settings=$('match-settings');
+  controls.append(dialogButton('메뉴',settings,()=>{
+   const contents=$('match-settings-body');
+   contents.replaceChildren(inviteControl,btn('게임 방법',()=>{
+    settings.close();$('open-lobby-guide').click();
+   },false,'open'),leaveControl);
+   const hint=roundHint(s);
+   if(hint)contents.append(el('p',hint,'match-hint'));
+   contents.append(el('p',roomTitle.lastChild.textContent,'match-hint'));
+   if(s.spectators?.length)contents.append(el('p','관전자 · '+s.spectators.join(', '),'match-hint'));
+   settings.showModal();
+  }));
  }
- const board=panel('player-board'), people=el('div',undefined,'people');board.append(people);
+ const board=panel('player-board'), people=el('div',undefined,'people');
+ if(motion.newPlay){
+  const label=el('p',s.event?.id===28&&s.trick===2?'최종 비딩 공개':'비딩 공개','bid-reveal-label');
+  label.setAttribute('role','status');
+  board.append(label);
+  people.classList.add('motion-bids');
+ }
+ board.append(people);
  const portraits=roomAvatars(s.code);
  const stressLimit=s.stressLimit??10;
  for(const p of s.players){const item=el('div',undefined,'person'+(p.seat===s.me?' mine':'')), profile=el('div',undefined,'person-copy');
@@ -1356,7 +1418,6 @@ function render(motion={}){
   box.append(s.me===0?btn('게임 시작',()=>action('start',s.quoteEvents?'round-hand-ai-events-v5':'round-hand-ai-events-v4'),!canStart,'none'):el('p','방장이 시작하면 손패를 받아요.'));
   return;
  }
- if(s.revealed?.length)box.append(el('p','공개한 카드 · '+s.revealed.map(t=>name(t.seat)+' '+playedLabel(t.card)).join(' / ')));
  if(s.phase==='bid-revision'){
   heading('피드백 반영 · 비딩 조정');
   box.append(el('p',undefined,'bid-revision-progress'));
@@ -1394,18 +1455,9 @@ function render(motion={}){
    if(trump>=0)status.append(el('span','으뜸패 · '+symbols[trump]));
    const standing=leader?'현재 선두 · '+label(leader.copiedCard??leader.card)+' ('+s.players[leader.seat].name+')':
     s.table.length?'승리 후보 대기 · 은총은 이 트릭에서 져요.':'첫 카드 대기';
-   status.append(el('span',standing));
+   const leaderStatus=el('span',standing);leaderStatus.title=standing;
+   status.append(leaderStatus);
    box.append(status);
-  }
-  const showRevisedBids=s.event.id===28&&s.trick===2&&!s.table.length;
-  if((s.trick===1 && !s.table.length)||showRevisedBids){
-   const reveal=el('div',undefined,motion.newPlay?'bid-reveal motion-bids':'bid-reveal');
-   reveal.append(el('strong',showRevisedBids?'최종 비딩 공개':'비딩 공개'));
-   for(const player of s.players.filter(p=>!p.left && !p.out && Number.isInteger(p.bid))){
-    const value=player.bid===0 && s.zeroBidRisk?'0번 도전':player.bid+'번';
-    reveal.append(el('span',player.name+' · '+value,player.bid===0 && s.zeroBidRisk?'zero-bid':''));
-   }
-   box.append(reveal);
   }
   tableArea.append(el('h3','테이블','table-heading'));
   arena.append(tableArea);
@@ -1484,7 +1536,6 @@ function render(motion={}){
   const gap=me.bid-me.points;
   const status=gap>0?gap+'번 더 필요':gap===0?'남은 트릭을 모두 지면 적중':(-gap)+'번 초과';
   progress.append(el('strong','내 예측 '+me.bid+'번 · 현재 획득 '+me.points+'번'),el('span',status));
-  if(s.event.id===9)progress.append(el('small',s.event.text));
   handArea.append(progress);
  }
  const handClass=s.phase==='bid'?'cards hand-cards bid-hand':'cards hand-cards';
@@ -1522,10 +1573,10 @@ function render(motion={}){
   handObserver.observe(row);
  }
  }
- if(hint && s.phase!=='bid')box.append(el('p',hint,'rule-hint'));
+ if(hint && ['choose','bid-revision'].includes(s.phase))box.append(el('p',hint,'rule-hint'));
  if(s.phase==='bid'){
   board.before(actionPanel);
-  box.prepend(el('h2',retiredWatching?'다른 참가자가 비딩하는 중':'이번에 몇 번 이길까요?'),el('p',hint,'rule-hint'));
+  box.prepend(el('h2',retiredWatching?'다른 참가자가 비딩하는 중':'이번에 몇 번 이길까요?'));
   if(!me.out){
    if(me.submitted)box.append(el('p','내 예측 '+s.myBid+'번 · 다른 참가자의 비딩을 기다리고 있어요.',motion.bidSubmitted?'bid-wait motion-bid-saved':'bid-wait'));
    else{
@@ -1544,7 +1595,12 @@ function render(motion={}){
      choices.append(btn(String(i),()=>{bidDraft.value=i;updateChoice()},false,'select'));
     }
     updateChoice();
-    box.append(bidOutcomes(s),choices,confirm);
+    const advice=el('details',undefined,'bid-advice');
+    advice.append(el('summary','비딩 정산 도움말'),bidOutcomes(s));
+    const settings=$('match-settings-body');
+    const menu=controls.querySelector('[aria-controls=match-settings]');
+    menu.addEventListener('click',()=>settings.prepend(advice));
+    box.append(choices,confirm);
    }
   }
  }
@@ -1741,9 +1797,10 @@ refreshVisibleLobby();
 setInterval(pollWhileActive,8000,listRooms);
 setInterval(pollWhileActive,4000,refreshLobbyChat);
 setInterval(()=>{updateCountdown();updateSettlementProgress();updateBidRevisionProgress()},500);
+window.addEventListener('offline',()=>{skipRoomMotion=true});
 window.addEventListener('online',()=>heartbeat?.postMessage('pulse'));
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden)return;
+ if(document.hidden){skipRoomMotion=true;return}
  heartbeat?.postMessage('pulse');
  refresh();
  if(!resumeLobbyPolling())refreshVisibleLobby();
