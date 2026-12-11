@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {dispatch} from '../supabase/functions/game/service.mjs';
 import {room,act} from '../supabase/functions/game/rules.mjs';
 
-function fixture(){
+function fixture(bidding=false){
  const state=room('standard',true,true);
  for(let i=0;i<3;i++)act(state,'p'+i,{type:'join',name:'직원'+i});
  state.remaining=[23];
  act(state,'p0',{type:'start'});
  Object.assign(state,{turn:1,leader:1,order:[1,2,0],spectators:{watcher:{name:'관전자'}}});
- for(let i=0;i<3;i++)act(state,'p'+i,{type:'bid',value:0});
+ if(!bidding)for(let i=0;i<3;i++)act(state,'p'+i,{type:'bid',value:0});
  let version=1,now=100_000;
  const store={
   async get(){return {state:structuredClone(state),version}},
@@ -45,4 +45,29 @@ test('calls are cleared from views on turn change or expiry and active players c
  await send('p1','play',state.players[1].hand[0]);
  assert.equal((await send('p1','read')).turnCall,undefined);
  assert.equal((await send('p0','call-turn',2)).turnCall.seat,2);
+});
+
+test('unsubmitted bidders have independent call cooldowns and submitting zero clears the call',async()=>{
+ const {send,advance}=fixture(true);
+ await send('p0','bid',0);
+ await assert.rejects(send('watcher','call-turn',1));
+ await assert.rejects(send('p1','call-turn',1));
+ await assert.rejects(send('p1','call-turn',0));
+ await assert.rejects(send('p0','call-turn',1,{phase:'play'}));
+ const results=await Promise.allSettled([send('p0','call-turn',1),send('p2','call-turn',1),send('p0','call-turn',2)]);
+ assert.equal(results.filter(result=>result.status==='fulfilled').length,2);
+ const calls=(await send('p1','read')).bidCalls;
+ assert.deepEqual(Object.keys(calls),['1','2']);
+ assert.equal(calls[1].seat,1);
+ assert.equal(calls[2].seat,2);
+ const afterBid=await send('p1','bid',0);
+ assert.deepEqual(Object.keys(afterBid.bidCalls),['2']);
+ await assert.rejects(send('p0','call-turn',1));
+ advance(15_000);
+ assert.equal((await send('p2','read')).bidCalls,undefined);
+ assert.equal((await send('p0','call-turn',2)).bidCalls[2].seat,2);
+ const afterLastBid=await send('p2','bid',0);
+ assert.equal(afterLastBid.phase,'play');
+ assert.equal(afterLastBid.bidCalls,undefined);
+ assert.equal((await send('p0','call-turn',1)).turnCall.seat,1);
 });
