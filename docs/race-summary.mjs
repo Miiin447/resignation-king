@@ -45,7 +45,9 @@ export function raceBreakdown(state,p){
   .filter(e=>e.seat===p.seat&&e.card===65).reduce((sum,e)=>sum-e.amount,0);
  if(printedBlessing||blessingRecovery){
   const amount=printedBlessing||blessingRecovery;
-  parts.push('은총 효과 −'+amount+' ('+amount+'칸 감소) · 실제 '+(blessingRecovery?'−'+blessingRecovery:'0'));
+  const limited=state.deepGraceV1&&p.stress===-6&&(blessingRecovery??0)<amount;
+  parts.push('은총 효과 −'+amount+' ('+amount+'칸 감소) · 실제 '+(blessingRecovery?'−'+blessingRecovery:'0')+
+   (limited?' (최저 −6칸)':''));
  }
  if(p.raceScore.stressFloorApplied!==undefined)parts.push('최저 '+stressValue(p.raceScore.stressFloorApplied)+'칸 적용');
  else if(!state.balanceRulesV1&&typeof p.stress==='number'&&p.stress-change>=0&&p.stress-change+base+modifier<0)parts.push('최저 0칸 적용');
