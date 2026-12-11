@@ -5,6 +5,8 @@ export const BID_FEEDBACK_EVENT=28, AI_INDEPENDENCE_EVENT=29, SAME_OPENER_EVENT=
 export const AFTER_HOURS_EVENT=31, LEAVE_PRESSURE_EVENT=32, EXTRA_WORK_EVENT=33;
 const BID_REVISION_MS=20_000;
 const MISSED_INSTRUCTIONS_CARD=60;
+const ZERO_BID_STRESS_FLOOR=-5;
+const MEETING_EVENT=9, SILENCE_CALL_EVENT=15;
 export const events = [
  ['AI 절대주의','AI가 으뜸패'],
  ['인간의 사고력','수작업이 으뜸패'],
@@ -61,6 +63,11 @@ export const rebalancedRaceEvents={
  5:'0보다 큰 비딩을 맞히면 정산 때 스트레스 −1을 보정해요.',
  26:'비딩 오차가 가장 큰 직원 모두 스트레스 −1 예약. 바로 다음 라운드에 비딩을 맞히면 반영해요. 전원 적중하면 효과가 없어요.'
 };
+export const balanceRaceEvents={
+ 5:'1 이상 비딩을 맞힌 재직자 중 정산 전 스트레스가 가장 높은 사람은 스트레스 −1 보정. 동률이면 모두 적용해요.',
+ 9:'2라운드부터 등장해요. 회의로 이기면 비딩 정산에서 두 번으로 계산하며, 이번 라운드 전체 트릭 수까지만 인정해요.',
+ 15:'유효한 트릭에 처음 낸 대표 직통 호출 한 장은 우선권을 잃어요. 이후 호출은 정상이고 업무 지시 캡처로 막을 수 있어요.'
+};
 export const lastRoundPressureEvents={
  21:'비딩보다 많이 이긴 재직자는 이번 정산에서 스트레스 −1. 최저 0칸이에요.',
  26:'비딩 오차가 가장 큰 재직자 모두 이번 정산에서 스트레스 −1. 전원 적중하면 적용하지 않아요. 최저 0칸이에요.'
@@ -114,7 +121,8 @@ function join(s,uid,name,avatar){
 }
 const followupEvents=new Set([8,24,27,BID_FEEDBACK_EVENT,SAME_OPENER_EVENT]);
 function drawEvent(s){
- const index=s.remaining.findLastIndex(id=>handSize(s)>1||!followupEvents.has(id));
+ const index=s.remaining.findLastIndex(id=>handSize(s)>1||
+  (!followupEvents.has(id)&&!(s.balanceRulesV1&&id===MEETING_EVENT)));
  return index<0&&!s.remaining.length?undefined:index<0?23:s.remaining.splice(index,1)[0];
 }
 function deal(s){
@@ -163,15 +171,23 @@ function regularStrength(family,number,lead,trump,event){
 function trumpSuit(event,trick,trickCount=5){
  return event<4?event:event===22?2:event===8?(trick<=Math.ceil(trickCount/2)?0:1):-1;
 }
-function rankTrick(table,event,trick,trickCount){
+function callPolicy(s){
+ if(s.event!==SILENCE_CALL_EVENT||!s.balanceRulesV1)return;
+ return s.history.some(result=>result.silencedCall!==undefined)?'normal':'silence-first';
+}
+function silencedCall(table,policy){
+ return policy==='silence-first'?table.find(entry=>kind(entry.card)===1):undefined;
+}
+function rankTrick(table,event,trick,trickCount,policy){
  const lead=leadSuit(table);
  const trump=trumpSuit(event,trick,trickCount);
- const call=table.some(t=>kind(t.card)===1);
+ const silenced=silencedCall(table,policy);
+ const call=table.some(t=>t!==silenced&&kind(t.card)===1);
  function rank(entry){
   const c=entry.copiedCard??entry.card;
   if(c===KWON_BLESSING_CARD)return -1; // Even a trick with only losing specials goes to someone else.
-  if(kind(c)===2 && call && event!==15)return 100;
-  if(kind(c)===1)return 90;
+  if(kind(c)===2&&call&&(event!==SILENCE_CALL_EVENT||policy!==undefined))return 100;
+  if(kind(c)===1)return entry===silenced?0:90;
   const family=effectiveSuit(entry,lead);
   if(family<0)return 0;
   return regularStrength(family,entry.card===63?14:c%13+1,lead,trump,event);
@@ -181,8 +197,8 @@ function rankTrick(table,event,trick,trickCount){
   .map((entry,index)=>({entry,index,strength:rank(entry),copied:entry.copiedCard!==undefined}))
   .sort((a,b)=>b.strength-a.strength||Number(b.copied)-Number(a.copied)||(a.copied?b.index-a.index:a.index-b.index));
 }
-export function winning(table,event,trick,trickCount){
- return rankTrick(table,event,trick,trickCount)[0].entry;
+export function winning(table,event,trick,trickCount,policy){
+ return rankTrick(table,event,trick,trickCount,policy)[0].entry;
 }
 export function advanceSettlement(s,now){
  if(s.phase!=='score'||s.awaitingSurvivor!==undefined)return false;
@@ -234,6 +250,8 @@ function settleRace(s,players){
  }
  const excused=p=>excusedSeats.has(p.seat)&&p.bid>0&&p.points===p.bid+1;
  const errorFor=p=>excused(p)?0:Math.abs(p.bid-p.points);
+ const appeasedStress=s.balanceRulesV1&&s.event===5?
+  Math.max(-Infinity,...players.filter(p=>p.bid>0&&errorFor(p)===0).map(p=>p.stress)):null;
  const highestError=s.event===26?Math.max(0,...players.map(errorFor)):0;
  const lowestStress=s.event===LEAVE_PRESSURE_EVENT?Math.min(...players.map(p=>p.stress)):null;
  const actualWins=s.cardRulesV2&&s.event===EXTRA_WORK_EVENT?countActualWins(s):null;
@@ -246,7 +264,8 @@ function settleRace(s,players){
   const missedEvent=(s.event===4&&!accuracyBonus)||(s.event===21&&p.points>p.bid)||(highestError>0&&error===highestError);
   const carried=s.carryPressure&&p.pendingPressure?(p.pendingPressure===-1?-1:1):0;
   const eventBonus=!error&&(accuracyBonus||p.stress===lowestStress||(mostAccurateWins>0&&winsFor(p)===mostAccurateWins));
-  const appeasement=s.event===5?(s.rebalancedEvents?(p.bid>0?-1:0):1):0;
+  const appeasement=s.event!==5?0:s.balanceRulesV1?
+   (p.bid>0&&!error&&p.stress===appeasedStress?-1:0):s.rebalancedEvents?(p.bid>0?-1:0):1;
   const correction=Math.sign(p.delta+carried+appeasement+Number(eventBonus));
   const legacyMissPenalty=!s.carryPressure&&missedEvent;
   const combined=error?Math.min(base,legacyMissPenalty?-1:0):Math.min(2,base+correction);
@@ -257,12 +276,14 @@ function settleRace(s,players){
   }
   const before=p.stress;
   const finalPressure=lastRoundPressure&&error>0&&missedEvent?-1:0;
-  const beforeRecovery=Math.max(finalPressure?Math.min(0,before):0,before+combined);
+  const floor=s.balanceRulesV1?
+   (p.bid===0&&error>0?ZERO_BID_STRESS_FLOOR:Math.min(0,before)):finalPressure?Math.min(0,before):0;
+  const beforeRecovery=Math.max(floor,before+combined);
   const finalPressureApplied=finalPressure&&beforeRecovery>0?-1:0;
   const afterPressure=beforeRecovery+finalPressureApplied;
   const recovery=Math.min(Math.max(0,afterPressure),blessingRecovery(s,p.seat));
   p.stress=afterPressure-recovery;
-  p.raceScore={base,modifier:combined-base,change:p.stress-before,...(excused(p)?{excused:true}:{}),...(finalPressure?{finalPressure,finalPressureApplied}:{}),...(recovery?{blessingRecovery:recovery}:{}),...(carried?{carried:carried===1?true:carried}:{}),...(eventBonus?{eventBonus:1}:{})};
+  p.raceScore={base,modifier:combined-base,change:p.stress-before,...(excused(p)?{excused:true}:{}),...(s.balanceRulesV1&&appeasement?{appeasement}:{}),...(s.balanceRulesV1&&beforeRecovery>before+combined?{stressFloorApplied:floor}:{}),...(finalPressure?{finalPressure,finalPressureApplied}:{}),...(recovery?{blessingRecovery:recovery}:{}),...(carried?{carried:carried===1?true:carried}:{}),...(eventBonus?{eventBonus:1}:{})};
   p.out=p.stress>=stressLimit(s);
  }
  const resigned=players.filter(p=>p.out);
@@ -338,9 +359,10 @@ function play(s,p,c,now){
  const order=s.order;
  s.turn=order[(order.indexOf(p.seat)+1)%order.length];
  if(s.table.length!==order.length)return;
+ const policy=callPolicy(s);
  if(s.cardRulesV2&&s.table.some(play=>play.card===59)){
   const table=s.table;
-  const candidates=rankTrick(table.filter(play=>play.card!==59),s.event,s.trick,handSize(s));
+  const candidates=rankTrick(table.filter(play=>play.card!==59),s.event,s.trick,handSize(s),policy);
   const wouldWin=candidates.find(({entry})=>entry.card!==KWON_BLESSING_CARD)?.entry.seat;
   const nextLead=availableFrom(s,wouldWin??table[0].seat);
   for(const seat of s.trickAiWaivers??[])delete s.players[seat].aiIndependenceUsed;
@@ -349,7 +371,8 @@ function play(s,p,c,now){
   return;
  }
  delete s.trickAiWaivers;
- const [first,second]=rankTrick(s.table,s.event,s.trick,handSize(s));
+ const silenced=silencedCall(s.table,policy);
+ const [first,second]=rankTrick(s.table,s.event,s.trick,handSize(s),policy);
  const win=first.entry, w=s.players[win.seat], e=s.event, family=effectiveSuit(win,leadSuit(s.table));
  const stressEffects=[];
  function applyStress(seat,amount,card){
@@ -392,7 +415,7 @@ function play(s,p,c,now){
    for(const other of active(s))if(other.seat!==t.seat&&!other.left)stressEffects.push({seat:other.seat,amount,card:t.card});
   }
  }
- const result={winner:w.seat,table:s.table,stressEffects};
+ const result={winner:w.seat,table:s.table,stressEffects,...(silenced?{silencedCall:silenced.seat}:{})};
  if(e===27&&family===1&&!lastTrick&&!w.left){
   const afterWinner=order.indexOf(w.seat)+1;
   const clockwise=order.slice(afterWinner).concat(order.slice(0,afterWinner));
@@ -552,7 +575,7 @@ export function view(s,uid,spectating=false){
  const me=s.players.find(p=>p.uid===uid && !p.left);requireRule(me||spectating,'참가자만 접근할 수 있습니다.');
  const {phase,round,event,trick,turn,table,history,winners}=s;
  const roundRaceEvents=s.carryPressure?raceEvents:legacyRaceEvents;
- let eventText=(s.rebalancedEvents?rebalancedRaceEvents[event]:null)??roundRaceEvents[event];
+ let eventText=(s.balanceRulesV1?balanceRaceEvents[event]:null)??(s.rebalancedEvents?rebalancedRaceEvents[event]:null)??roundRaceEvents[event];
  if(s.carryPressure&&event===4&&!s.immediateAccuracyBonus)eventText='비딩에 실패한 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 스트레스에 반영해요.';
  if(s.carryPressure&&event===21&&!s.redistributionPenalty)eventText='비딩보다 많이 이긴 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 스트레스에 반영해요.';
  const finalPressureText=s.cardRulesV2&&!s.forfeitEnd&&round>=roundLimit(s)?lastRoundPressureEvents[event]:undefined;
@@ -560,6 +583,8 @@ export function view(s,uid,spectating=false){
  else if((phase==='end'||round>=roundLimit(s))&&eventText?.includes('예약'))eventText=phase==='end'?'경기가 끝나 다음 라운드 예약 효과가 없어요.':'마지막 라운드라 다음 라운드 효과가 없어요.';
  const actualWins=s.cardRulesV2?countActualWins(s):null;
  const tableVoiding=!!(s.cardRulesV2&&phase==='play'&&table.some(entry=>entry.card===59));
+ const policy=callPolicy(s);
+ const pendingSilence=phase==='play'&&!tableVoiding?silencedCall(table,policy):undefined;
  const transfer=event===11&&s.bidBeforeTransfer;
  const visible=['play','bid-revision','score','end'].includes(phase)||(transfer&&phase==='choose');
  return {phase,round,...(s.exitRace?{exitRace:true,...(s.teamsLossBonus?{teamsLossBonus:true}:{}),...(s.carryPressure?{carryPressure:true}:{})}:{}),stressLimit:stressLimit(s),zeroBidRisk:!!s.zeroBidRisk,mode:s.mode??'standard',maxRounds:roundLimit(s),event:event===undefined?null:{id:event,title:events[event][0],text:event===11&&!transfer?'비딩 전 오른쪽 직원에게 한 장 전달':event===9&&!boundedBids(s)?'회의로 이기면 비딩 정산에서 2트릭으로 계산':(s.exitRace&&eventText)||events[event][1]},trick,turn,history,table,winners,
@@ -571,12 +596,13 @@ export function view(s,uid,spectating=false){
   ...(s.rebalancedBlessing?{rebalancedBlessing:true}:{}),
   ...(s.rebalancedEvents?{rebalancedEvents:true}:{}),
   ...(s.cardRulesV2?{cardRulesV2:true,tableVoiding}:{}),
+  ...(s.balanceRulesV1?{balanceRulesV1:true,...(pendingSilence?{tableSilencedCall:pendingSilence.seat}:{})}:{}),
   ...(s.rankGroups?{rankGroups:s.rankGroups}:{}),
   me:me?.seat??null,hand:me?.hand??[],legal:me&&phase==='play'&&turn===me.seat?legal(s,me):[],myBid:me?.bid??null,
   firstTrickLead:['choose','bid'].includes(phase)
    ?(event===SAME_OPENER_EVENT&&s.players[turn]?.left?firstAvailableOpener(s)??turn:turn):null,
   trickLead:phase==='play'?(table[0]?.seat??turn):null,
-  tableLeader:phase==='play'&&!tableVoiding&&table.some(entry=>entry.card!==KWON_BLESSING_CARD)?winning(table,event,trick,handSize(s)):null,
+  tableLeader:phase==='play'&&!tableVoiding&&table.some(entry=>entry.card!==KWON_BLESSING_CARD)?winning(table,event,trick,handSize(s),policy):null,
   bidRevision:phase==='bid-revision'?{until:s.bidRevisionUntil}:null,
   settlement:phase==='score'?{until:s.scoreUntil,confirmed:(s.scoreConfirmed??[]).filter(seat=>!s.players[seat].out&&!s.players[seat].left),total:active(s).filter(p=>!p.left).length}:null,
   forfeitEnd:!!s.forfeitEnd,players:s.players.map(p=>({seat:p.seat,name:p.name,avatar:p.avatar??null,out:p.out,left:!!p.left,timedOut:!!p.timedOut,stress:p.stress,points:p.points,...(actualWins?{actualWins:actualWins.get(p.seat)??0}:{}),delta:p.delta,penalty:p.penalty,...(p.raceScore?{raceScore:p.raceScore}:{}),...(phase!=='end'&&p.pendingPressure?{pendingPressure:p.pendingPressure}:{}),
