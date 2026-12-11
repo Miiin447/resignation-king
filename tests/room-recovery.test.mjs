@@ -148,7 +148,7 @@ test('compact lobby and guide provide scroll containers for oversized content',(
 test('the card catalog opens with bundled rule text during a failed request',async()=>{
  let shown=0;
  const opener={},dialog={showModal(){this.open=true}};
- runInNewContext(section("$('open-collection').onclick=async()=>{",'const invite='),{
+ runInNewContext(section("$('open-collection').onclick=async()=>{",'let invite='),{
   $:id=>id==='collection'?dialog:opener,
   usesPressure:()=>true,showingRace:()=>true,raceEventText:new Map(),previewOnly:false,
   ready:Promise.resolve(),request:async()=>{throw Error('offline')},showCatalogGroup(){shown++}

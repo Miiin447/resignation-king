@@ -21,7 +21,7 @@ function browser(shared,invite,tab=new Map()){
  const context={
   url:'https://test.invalid',invite,roomKey,ready:Promise.resolve(),previewOnly:false,localStorage:storage(shared),sessionStorage:storage(tab),
   s:null,roomPeers:undefined,peerTag:undefined,synchronizedAt:0,skipRoomMotion:false,trickRevealUntil:0,readyCuePending:false,heartbeat:null,client:null,
-  roomInAnotherTab:false,updatePresence:undefined,peerRefreshTimer:undefined,clearTimeout,
+  restoreLobbyView:()=>navigations.push('/resignation-king/'),roomInAnotherTab:false,updatePresence:undefined,peerRefreshTimer:undefined,clearTimeout,
   location:{pathname:'/resignation-king/',replace:path=>navigations.push(path)},
   document:{hidden:false},performance:{now:()=>1},entrance:{hidden:false},roomPlayerCount:()=>1,
   setMusicScene:noop,soundForUpdate:noop,receiveTurnCall:noop,announceLobbyReady:noop,soundEnabled:()=>false,
@@ -30,7 +30,7 @@ function browser(shared,invite,tab=new Map()){
   run:fn=>fn(),request:async ({type,code})=>{sent.push([type,code]);return snapshot(code,9)}
  };
  const game=runInNewContext(section('const roomPollMs=','let skipRoomMotion=')+section('function accept(','function pollRoom()')+
-  section('function returnToEntrance(','async function leaveRoom()')+'\n({accept,returnToEntrance})',context);
+  section('function returnToEntrance(','function restoreLobbyView()')+'\n({accept,returnToEntrance})',context);
  const restore=()=>runInNewContext(section('const sharedRoom=','startPresence(restored);')+'\nrestored',context);
  return {...game,context,restore,sent,navigations,tab,arrivalSources};
 }
