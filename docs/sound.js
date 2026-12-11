@@ -3,12 +3,12 @@ let enabled=localStorage.getItem(preference)!=='off';
 let context, master;
 let soundChange=0;
 const volumePreference='resignation-king-volume';
-const defaultVolume=90;
+const defaultVolume=100;
 const outputGain=()=>.80*(volume/100)**1.15;
 const musicPreference='resignation-king-music-volume';
 const storedMusic=localStorage.getItem(musicPreference);
 let musicLevel=storedMusic!==null&&Number.isFinite(Number(storedMusic))
- ? Math.min(100,Math.max(0,Number(storedMusic))) : 36;
+ ? Math.min(100,Math.max(0,Number(storedMusic))) : 50;
 let musicGain, musicDuck, playingMusic, duckUntil=0;
 let loadingMusic=false, musicListener, lastTrack, musicRequest=0;
 let recording, pausedMusic, manuallyPaused=false;
