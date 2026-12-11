@@ -1768,7 +1768,12 @@ function playerAvatar(player,portrait,newDeparture,stressLimit,hasFinalTitle,str
  avatar.append(el('span',undefined,'eye-shadow'));
  const retired=!hasFinalTitle&&player.out&&stress>=stressLimit;
  const stamp=retired?'퇴사 판정':stressStamp;
- if(stamp)avatar.append(el('strong',stamp,retired&&newDeparture?'resignation-stamp motion-stamp':'resignation-stamp'));
+ if(stamp){
+  const badge=el('strong',stamp,'resignation-stamp');
+  if(retired&&newDeparture)badge.classList.add('motion-stamp');
+  if(!retired)badge.classList.add(stressStamp==='임원 후보'?'candidate-avatar-stamp':'employee-avatar-stamp');
+  avatar.append(badge);
+ }
  return avatar;
 }
 let announcedTurn;
