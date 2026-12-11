@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {settle,view} from '../supabase/functions/game/rules.mjs';
+import {act,settle,view} from '../supabase/functions/game/rules.mjs';
 import {dispatch} from '../supabase/functions/game/service.mjs';
 import {raceBreakdown} from '../docs/race-summary.mjs';
 
@@ -75,6 +75,10 @@ test('the rule and 6/4 retirement thresholds are fixed at room creation',async()
  const latest=await send('latest',{type:'create',name:'Latest',allBidMissV1:true,bidErrorPenaltyV1:true});
  const rewards=await send('rewards',{type:'create',name:'Rewards',allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true});
  const uncapped=await send('uncapped',{type:'create',name:'Uncapped',allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true});
+ const deep=await send('deep',{type:'create',name:'Deep',allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true,deepGraceV1:true});
+ assert.equal(deep.deepGraceV1,true);
+ assert.equal(uncapped.deepGraceV1,undefined);
+ await assert.rejects(send('uncapped',{type:'join',name:'Uncapped',code:deep.code,allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true}),/새로고침/);
  assert.equal(uncapped.fullBidRewardV1,true);
  assert.equal(rewards.fullBidRewardV1,undefined);
  assert.equal((await send('rewards',{type:'pulse',code:rewards.code,allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true})).fullBidRewardV1,undefined);
@@ -222,4 +226,50 @@ test('rooms with the previous reward version still pay +3 on a four-bid hit',()=
  settle(s);
  assert.equal(s.players[0].stress,3);
  assert.match(view(s,'p0').event.text,/최대 \+3칸/);
+});
+
+test('the played blessing loses and applies −2 after the round to every other employee',()=>{
+ for(const modern of [true,false]){
+  const s=fixture(23,[0,0,1],[0,0,0],[0,-1,0],{round:1,trick:1,rebalancedBlessing:true,
+   bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true,deepGraceV1:modern});
+  for(const [i,c] of [65,0,12].entries())s.players[i].hand=[c];
+  for(const [i,c] of [65,0,12].entries())act(s,'p'+i,{type:'play',value:c},1);
+  assert.equal(s.history[0].winner,2);
+  assert.deepEqual(s.history[0].stressEffects,[{seat:1,amount:modern?-2:-1,card:65},{seat:2,amount:modern?-2:-1,card:65}]);
+  assert.deepEqual(s.players.map(p=>p.stress),modern?[1,-2,-1]:[1,0,0]);
+  assert.equal(s.players[0].raceScore.blessingRecovery,undefined);
+ }
+});
+
+test('a seven-round zero miss and grace share −6, and grace reports the actual one- or two-point reduction',()=>{
+ const s=fixture(23,[0,1,1],[1,1,1],[0,-5,-6],{round:7,trick:7,maxRounds:7,stressLimit:6,mode:'standard',
+  bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true,deepGraceV1:true});
+ s.history=[{stressEffects:s.order.map(seat=>({seat,amount:-2,card:65}))}];
+ settle(s);
+ assert.deepEqual(s.players.map(p=>p.stress),[-6,-6,-6]);
+ assert.equal(s.players[0].raceScore.base,-7);
+ assert.equal(s.players[0].raceScore.stressFloorApplied,-6);
+ assert.deepEqual(s.players.map(p=>p.raceScore.blessingRecovery??0),[0,2,1]);
+ const v=view(s,'p0');
+ assert.equal(v.deepGraceV1,true);
+ assert.match(raceBreakdown(v,v.players[0]),/은총 효과 −2.+실제 0 \(최저 −6칸\)/);
+ assert.match(raceBreakdown(v,v.players[2]),/은총 효과 −2.+실제 −1 \(최저 −6칸\)/);
+});
+
+test('ordinary final-round pressure still stops at zero even in a room with deeper grace',()=>{
+ const s=fixture(26,[2,2,1],[0,0,1],[3,-2,0],{round:4,trick:4,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true,deepGraceV1:true});
+ settle(s);
+ assert.deepEqual(s.players.map(p=>p.stress),[0,-4,1]);
+ assert.equal(s.players[0].raceScore.finalPressureApplied,-1);
+ assert.equal(s.players[1].raceScore.finalPressureApplied,0);
+});
+
+test('an invalidated trick suppresses the blessing even with the lower floor',()=>{
+ const s=fixture(23,[0,0,0],[0,0,0],[0,-1,-4],{round:1,trick:1,rebalancedBlessing:true,
+  bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true,deepGraceV1:true});
+ for(const [i,c] of [59,65,12].entries())s.players[i].hand=[c];
+ for(const [i,c] of [59,65,12].entries())act(s,'p'+i,{type:'play',value:c},1);
+ assert.equal(s.history[0].voided,true);
+ assert.deepEqual(s.history[0].stressEffects,[]);
+ assert.deepEqual(s.players.map(p=>p.stress),[1,0,-3]);
 });
