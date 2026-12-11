@@ -76,6 +76,7 @@ document.addEventListener('visibilitychange',()=>{
 function loadAudio(file){
  if(!audioBuffers.has(file)){
   const url=new URL('./audio/'+file,import.meta.url);
+  if(file==='lobby-jazz.mp3'||file==='match.mp3')url.searchParams.set('v','office-bgm2');
   const loading=fetch(url).then(response=>{
    if(!response.ok)throw new Error('Audio unavailable');
    return response.arrayBuffer();
