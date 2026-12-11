@@ -5,7 +5,8 @@ export const BID_FEEDBACK_EVENT=28, AI_INDEPENDENCE_EVENT=29, SAME_OPENER_EVENT=
 export const AFTER_HOURS_EVENT=31, LEAVE_PRESSURE_EVENT=32, EXTRA_WORK_EVENT=33;
 const BID_REVISION_MS=20_000;
 const MISSED_INSTRUCTIONS_CARD=60;
-const ZERO_BID_STRESS_FLOOR=-5;
+const BID_MISS_FLOOR=-5;
+const DEEP_GRACE_FLOOR=-6;
 const MEETING_EVENT=9, SILENCE_CALL_EVENT=15;
 export const events = [
  ['AI 절대주의','AI가 으뜸패'],
@@ -266,6 +267,7 @@ function settleRace(s,players){
  const winsFor=p=>actualWins?(actualWins.get(p.seat)??0):p.points;
  const mostAccurateWins=s.event===EXTRA_WORK_EVENT?Math.max(0,...players.filter(p=>errorFor(p)===0).map(winsFor)):0;
  const lastRoundPressure=s.cardRulesV2&&s.round>=roundLimit(s)?lastRoundPressureEvents[s.event]:undefined;
+ const negativeFloor=s.deepGraceV1?DEEP_GRACE_FLOOR:BID_MISS_FLOOR;
  for(const p of players){
   const error=errorFor(p);
   const miss=s.bidErrorPenaltyV1?(p.bid===0?-s.round:-error):(s.allBidMissV1||p.bid===0?-1:0);
@@ -288,11 +290,12 @@ function settleRace(s,players){
   const before=p.stress;
   const finalPressure=lastRoundPressure&&error>0&&missedEvent?-1:0;
   const floor=s.balanceRulesV1?
-   (error>0&&(s.allBidMissV1||p.bid===0)?ZERO_BID_STRESS_FLOOR:Math.min(0,before)):finalPressure?Math.min(0,before):0;
+   (error>0&&(s.allBidMissV1||p.bid===0)?negativeFloor:Math.min(0,before)):finalPressure?Math.min(0,before):0;
   const beforeRecovery=Math.max(floor,before+combined);
   const finalPressureApplied=finalPressure&&beforeRecovery>0?-1:0;
   const afterPressure=beforeRecovery+finalPressureApplied;
-  const recovery=Math.min(Math.max(0,afterPressure),blessingRecovery(s,p.seat));
+  const graceFloor=s.deepGraceV1?negativeFloor:0;
+  const recovery=Math.min(Math.max(0,afterPressure-graceFloor),blessingRecovery(s,p.seat));
   p.stress=afterPressure-recovery;
   p.raceScore={base,modifier:combined-base,change:p.stress-before,...(excused(p)?{excused:true}:{}),...(s.balanceRulesV1&&appeasement?{appeasement}:{}),...(s.balanceRulesV1&&beforeRecovery>before+combined?{stressFloorApplied:floor}:{}),...(finalPressure?{finalPressure,finalPressureApplied}:{}),...(recovery?{blessingRecovery:recovery}:{}),...(carried?{carried:carried===1?true:carried}:{}),...(eventBonus?{eventBonus:1}:{})};
   p.out=p.stress>=stressLimit(s);
@@ -422,7 +425,7 @@ function play(s,p,c,now){
   }
   if(e===20 && kind(t.card)===0 && t.seat!==win.seat)applyStress(t.seat,1);
   if(t.card===KWON_BLESSING_CARD){
-   const amount=s.rebalancedBlessing?-1:-2;
+   const amount=!s.deepGraceV1&&s.rebalancedBlessing?-1:-2;
    for(const other of active(s))if(other.seat!==t.seat&&!other.left)stressEffects.push({seat:other.seat,amount,card:t.card});
   }
  }
@@ -612,6 +615,7 @@ export function view(s,uid,spectating=false){
   ...(s.bidErrorPenaltyV1?{bidErrorPenaltyV1:true}:{}),
   ...(s.bidRewardV1?{bidRewardV1:true}:{}),
   ...(s.fullBidRewardV1?{fullBidRewardV1:true}:{}),
+  ...(s.deepGraceV1?{deepGraceV1:true}:{}),
   ...(s.rankGroups?{rankGroups:s.rankGroups}:{}),
   me:me?.seat??null,hand:me?.hand??[],legal:me&&phase==='play'&&turn===me.seat?legal(s,me):[],myBid:me?.bid??null,
   firstTrickLead:['choose','bid'].includes(phase)
