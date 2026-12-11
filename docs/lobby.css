@@ -1269,3 +1269,22 @@ html[data-game-motion=off] #game .hand-card-slot > .playing-card { transition:no
 }
 
 .directory-actions { display:flex; gap:4px; flex:none; }
+
+.music-player #music-list-open { flex:none; min-height:24px; padding:2px 7px; font-size:11px; }
+#music-list-dialog {
+ width:min(390px,calc(100% - 24px)); max-height:calc(100dvh - 24px);
+ padding:14px; border:1px solid var(--line); border-radius:12px;
+ background:#fffdf7; color:#263b32;
+}
+#music-list-dialog[open] { display:flex; flex-direction:column; }
+#music-list-dialog::backdrop { background:#18251f80; }
+.music-list-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.music-list-heading h2 { margin:0; font-size:18px; }
+#music-list { min-height:0; overflow:auto; overscroll-behavior:contain; list-style:none; padding:3px; margin:8px 0 0; }
+#music-list li + li { margin-top:4px; }
+#music-list button { display:block; width:100%; min-height:36px; text-align:start; font-size:14px; }
+#music-list button[aria-current=true] { background:#235847; color:#fff; }
+#music-list-status { margin:6px 0 0; font-size:13px; }
+@media(max-width:670px) {
+ header .music-player #music-list-open { min-height:20px; padding-block:1px; }
+}

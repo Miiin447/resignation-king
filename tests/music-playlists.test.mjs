@@ -51,12 +51,13 @@ test('background music starts with the theme and shuffles the unified playlist w
  const visited=new Set([actual()]);
  for(const [random,file,title] of [
   [0,'lobby-jazz.mp3','Checking the Time'],
-  [.2,'lobby-alt.mp3','One More Glance at the Clock'],
-  [.35,'match.mp3','Cheeky Four-Note Hook'],
-  [.5,'confidential-file.mp3','The Confidential File'],
-  [.6,'confidential-file-alt.mp3','The Sealed Dossier'],
-  [.75,'pretending-not-to-know.mp3','모르는 척'],
-  [.99,'see-you-tomorrow-maybe.mp3','내일 봐요 아마도']
+  [.15,'lobby-alt.mp3','One More Glance at the Clock'],
+  [.3,'match.mp3','Cheeky Four-Note Hook'],
+  [.4,'confidential-file.mp3','The Confidential File'],
+  [.55,'confidential-file-alt.mp3','The Sealed Dossier'],
+  [.65,'pretending-not-to-know.mp3','모르는 척'],
+  [.8,'see-you-tomorrow-maybe.mp3','내일 봐요 아마도'],
+  [.99,'final-for-real.mp3','최중, 진짜 최종']
  ]){
   t.mock.method(Math,'random',()=>random);
   audio.nextMusic();await settle();
@@ -65,7 +66,7 @@ test('background music starts with the theme and shuffles the unified playlist w
   assert.ok(!visited.has(actual()));visited.add(actual());
  }
  begun[0].onended();await settle();
- assert.equal(actual(),'see-you-tomorrow-maybe.mp3');
+ assert.equal(actual(),'final-for-real.mp3');
  t.mock.method(Math,'random',()=>0);
  begun.at(-1).onended();await settle();
  assert.equal(actual(),'resignation-king.mp3');
@@ -76,6 +77,19 @@ test('background music starts with the theme and shuffles the unified playlist w
  assert.equal(begun.length,count);
  audio.setMusicVolume(36);await settle();
  assert.notEqual(actual(),'resignation-king.mp3');
+ const previous=begun.at(-1);
+ let finish;
+ delayed.set('final-for-real.mp3',new Promise(resolve=>{finish=resolve}));
+ const slow=audio.selectMusic('final-for-real.mp3');
+ await settle();
+ assert.equal(previous.stopped,true);
+ assert.equal(await audio.selectMusic('pretending-not-to-know.mp3'),true);
+ const selected=begun.at(-1);
+ finish();assert.equal(await slow,false);
+ assert.equal(begun.at(-1),selected);
+ assert.equal(titles.at(-1).currentFile,'pretending-not-to-know.mp3');
+ selected.onended();await settle();
+ assert.notEqual(actual(),'pretending-not-to-know.mp3');
  assert.ok(fetched.some(([file,search])=>file==='office-effects.wav'&&!search));
  assert.ok(fetched.filter(([file])=>file.endsWith('.mp3')).every(([,search])=>search==='?v=office-bgm3'));
 });
