@@ -214,6 +214,7 @@ function specialEffect(index,race){
  if(index===8 && race && (!s||s.teamsLossBonus))return '패배형 카드예요. 이 트릭에서 지면 나에게 스트레스 +1. 비딩 적중 시 정산에 반영해요. 이기면 추가 효과가 없어요.';
  return (race&&raceSpecialEffects[index])||specialRules[index];
 }
+const meetingEventArt='./events/meeting-attendees.webp';
 function showCatalogGroup(){
  const group=$('catalog-group').value;
  const grid=$('collected-cards');
@@ -230,7 +231,7 @@ function showCatalogGroup(){
   const revisedText=((!s||s.fullBidRewardV1)?fullBidRewardCatalog[i]:null)??((!s||s.bidRewardV1)?bidRewardCatalog[i]:null)??((!s||s.balanceRulesV1)?balanceRulesCatalog[i]:null)??((!s||s.cardRulesV2)?cardRulesV2Catalog[i]:null)??((!s||s.rebalancedEvents)?rebalancedRaceEvents[i]:null);
   const effect=isEvent?((s?.event?.id===i?s.event.text:null)||revisedText||(showingRace()&&(raceEventText.get(usesPressure())??(usesPressure()?raceEvents:legacyRaceEvents))[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
   const item=el('article'),img=el('img');img.alt='';img.loading='lazy';
-  img.src=isEvent?'./events/'+i+'.webp?v='+(i===32?'leave-empty-seats1':'leave-laptop1'):cardArt[isSpecial?52+i:card];
+  img.src=isEvent?i===9?meetingEventArt:'./events/'+i+'.webp?v='+(i===32?'leave-empty-seats1':'leave-laptop1'):cardArt[isSpecial?52+i:card];
   item.append(img,isEvent?eventTitle('h3',i,title):el('h3',title));
   if(isEvent||isSpecial)item.append(el('p',isEvent?eventFlavor[i]:specialFlavor[i],'card-flavor'));
   item.append(el('p',stressText(effect)));grid.append(item);
@@ -1246,8 +1247,8 @@ function eventTitle(tag,id,title){
  return heading;
 }
 async function loadEventArt(id,image){
- if(id>=31){
-  image.src='./events/'+id+'.webp'+(id===32?'?v=leave-empty-seats1':'');
+ if(id===9||id>=31){
+  image.src=id===9?meetingEventArt:'./events/'+id+'.webp'+(id===32?'?v=leave-empty-seats1':'');
   image.hidden=false;
   return;
  }
