@@ -13,6 +13,52 @@ function todayMessages(messages,now){
 }
 const open=state=>state.phase!=='end'&&state.phase!=='closed';
 const tracked=p=>!p.out&&!p.left;
+const retirementVoteMs=20_000, retirementVoteCooldownMs=60_000;
+const retirementPhases=new Set(['choose','bid','bid-revision','play','score']);
+const retirementVoters=state=>state.players.filter(tracked).map(player=>player.seat);
+function closeRetirementVote(state,reason,at){
+ delete state.retirementVote;
+ if(reason==='finished')delete state.retirementVoteResult;
+ else state.retirementVoteResult={reason,retryAt:at+retirementVoteCooldownMs};
+}
+function advanceRetirementVote(state,now){
+ const vote=state.retirementVote;
+ if(!vote)return false;
+ if(!retirementPhases.has(state.phase)){closeRetirementVote(state,'finished',now);return true}
+ const eligible=retirementVoters(state);
+ if(eligible.length<2||eligible.length!==vote.voters.length||eligible.some((seat,index)=>seat!==vote.voters[index])){
+  closeRetirementVote(state,'changed',now);
+  return true;
+ }
+ if(now>=vote.until){closeRetirementVote(state,'expired',vote.until);return true}
+ return false;
+}
+function castRetirementVote(state,player,action,now,id){
+ if(!state.agreedRetirementV1)throw Error('이 방에서는 합의 퇴근을 할 수 없어요.');
+ if(!player||!tracked(player))throw Error('아직 재직 중인 참가자만 투표할 수 있어요.');
+ const vote=state.retirementVote;
+ if(action.type==='retirement-open'){
+  if(vote||!retirementPhases.has(state.phase))return false;
+  if(now<(state.retirementVoteResult?.retryAt??0))throw Error('이전 투표가 끝난 뒤 60초 후 다시 열 수 있어요.');
+  const voters=retirementVoters(state);
+  if(voters.length<2)throw Error('재직자가 두 명 이상일 때 투표할 수 있어요.');
+  delete state.retirementVoteResult;
+  state.retirementVote={id,openedBy:player.seat,until:now+retirementVoteMs,voters,yes:[player.seat]};
+  return true;
+ }
+ const {id:voteId,agree}=action.value??{};
+ if(typeof agree!=='boolean'||!Number.isSafeInteger(voteId))throw Error('찬성 또는 반대를 선택해 주세요.');
+ if(!vote||vote.id!==voteId||vote.yes.includes(player.seat))return false;
+ if(!agree){closeRetirementVote(state,'opposed',now);return true}
+ vote.yes.push(player.seat);
+ if(vote.yes.length===vote.voters.length){
+  closeRetirementVote(state,'finished',now);
+  state.agreedRetirement=true;
+  state.phase='end';
+  state.winners=[];
+ }
+ return true;
+}
 function updatePublicRoomAlias(host,value){
  if(value===undefined)return false;
  const alias=value===host.name?host.name:undefined;
@@ -63,7 +109,11 @@ function snapshot(code,version,state,uid,now){
   return tracked(p)&&last!==undefined&&last+silenceMs<=now?[{seat:p.seat,until:playerDeadline(state,p.uid,last)}]:[];
  }):[];
  const turnCall=activeTurnCall(state,now), bidCalls=activeBidCalls(state,now);
- return {code,version,...result,...(turnCall?{turnCall}:{}),...(Object.keys(bidCalls).length?{bidCalls}:{}),spectators:Object.values(state.spectators??{}).map(entry=>entry.name),spectating:!!spectator,chat:todayMessages(state.chat??[],now).map(({sentAt,...message})=>message),serverNow:now,waiting};
+ const retirement=state.agreedRetirementV1?{agreedRetirementV1:true,
+  ...(state.agreedRetirement?{agreedRetirement:true}:{}),
+  ...(state.retirementVote?{retirementVote:state.retirementVote}:{}),
+  ...(open(state)&&state.retirementVoteResult?.retryAt>now?{retirementVoteResult:state.retirementVoteResult}:{})}:{};
+ return {code,version,...result,...retirement,...(turnCall?{turnCall}:{}),...(Object.keys(bidCalls).length?{bidCalls}:{}),spectators:Object.values(state.spectators??{}).map(entry=>entry.name),spectating:!!spectator,chat:todayMessages(state.chat??[],now).map(({sentAt,...message})=>message),serverNow:now,waiting};
 }
 export async function sweep(store, now=Date.now,roomRelease){
  const rooms=await store.list(roomRelease);
@@ -75,7 +125,9 @@ export async function sweep(store, now=Date.now,roomRelease){
    const time=now();
    const expired=expire(record.state,time);
    const revised=advanceRevisionDeadline(record.state,time);
-   if(!advanceSettlement(record.state,time)&&!expired&&!revised)return;
+   const settled=advanceSettlement(record.state,time);
+   const voteChanged=advanceRetirementVote(record.state,time);
+   if(!settled&&!expired&&!revised&&!voteChanged)return;
    if(await store.save(code,record.version,record.state))return;
   }
   throw Error('방의 연결 상태를 정리하지 못했습니다.');
@@ -149,6 +201,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
    state.balanceRulesV1=true;
    if(state.mode!=='short')state.stressLimit=6;
   }
+  if(state.balanceRulesV1&&a.agreedRetirementV1===true)state.agreedRetirementV1=true;
   if(roomRelease!==undefined)state.roomRelease=roomRelease;
   state.teamsLossBonus=true;
   if(a.quoteEvents===true)state.quoteEvents=true;
@@ -179,7 +232,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   if(!record)throw Error('방을 찾을 수 없습니다.');
   const {state,version}=record;
   const now=clock();
-  if((state.cardRulesV2&&a.cardRulesV2!==true)||(state.balanceRulesV1&&a.balanceRulesV1!==true))throw Error('새 카드 규칙이 적용된 방입니다. 새로고침한 뒤 다시 들어오세요.');
+  if((state.cardRulesV2&&a.cardRulesV2!==true)||(state.balanceRulesV1&&a.balanceRulesV1!==true)||(state.agreedRetirementV1&&a.agreedRetirementV1!==true))throw Error('새 카드 규칙이 적용된 방입니다. 새로고침한 뒤 다시 들어오세요.');
   const me=state.players.find(p=>p.uid===uid);
   if(roomRelease!==undefined&&open(state)&&state.roomRelease!==roomRelease){
    if(me||state.spectators?.[uid])return {code:a.code,version,roomAccessExpired:true,roomReset:true};
@@ -200,7 +253,9 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   }
   const expired=expire(state,now);
   const revised=advanceRevisionDeadline(state,now);
-  if(advanceSettlement(state,now)||expired||revised){
+  const settled=advanceSettlement(state,now);
+  const voteChanged=advanceRetirementVote(state,now);
+  if(settled||expired||revised||voteChanged){
    if(!await store.save(a.code,version,state))continue;
    if(me&&!state.players.includes(me))return {code:a.code,version:version+1,timedOut:true,...(lobbyIdleExpired?{lobbyIdleExpired:true}:{})};
    continue;
@@ -253,6 +308,13 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
    if(!await store.save(a.code,version,state))continue;
    return {left:true};
   }
+  if(a.type==='retirement-open'||a.type==='retirement-vote'){
+   if(!castRetirementVote(state,member?me:null,a,now,version+1))return respond(a.code,version,state,uid,now);
+   state.presence??={};
+   state.presence[uid]=now;
+   if(!await store.save(a.code,version,state))continue;
+   return respond(a.code,version+1,state,uid,now);
+  }
   if(a.type==='call-turn'){
    const target=Number.isInteger(a.value)?state.players[a.value]:null;
    const waitingForBid=state.phase==='bid';
@@ -290,6 +352,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   if(me?.timedOut||(a.type!=='join'&&state.expiredLobby?.includes(uid)))return {code:a.code,version,timedOut:true,...(a.lobbyIdleAge>=lobbyIdleMs?{lobbyIdleExpired:true}:{})};
   if(member&&state.awaitingSurvivor===me.seat&&['pulse','play','choose','bid','next'].includes(a.type)){
    finishSurvivor(state,me.seat);
+   advanceRetirementVote(state,now);
    if(!await store.save(a.code,version,state))continue;
    return respond(a.code,version+1,state,uid,now);
   }
@@ -319,6 +382,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   if(a.type!=='join' && (a.round!==state.round || a.phase!==state.phase || a.trick!==(state.trick??0)))throw Error('게임이 이미 진행되었습니다. 현재 화면을 확인하세요.');
   act(state,uid,a,now);
   advanceSettlement(state,now);
+  advanceRetirementVote(state,now);
   if(a.type==='join'&&state.expiredLobby)state.expiredLobby=state.expiredLobby.filter(id=>id!==uid);
   state.presence??=Object.fromEntries(state.players.filter(tracked).map(p=>[p.uid,now]));
   if(a.type==='leave'){delete state.presence[uid];delete state.lastChat?.[uid];delete state.lobbyActivity?.[uid];}
