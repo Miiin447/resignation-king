@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {KWON_BLESSING_CARD as blessing,act,deck,label,room,view,winning} from '../supabase/functions/game/rules.mjs';
+import {KWON_BLESSING_CARD as blessing,act,advanceSettlement,deck,label,room,view,winning} from '../supabase/functions/game/rules.mjs';
 
-function fixture({race=true,mode='short',stress=[0,0,0],event=23,hands=stress.map(()=>[]),order=stress.map((_,i)=>i),round=1}={}){
+function fixture({rebalanced=false,race=true,mode='short',stress=[0,0,0],event=23,hands=stress.map(()=>[]),order=stress.map((_,i)=>i),round=1}={}){
  const state=room(mode,race,race);
  for(let i=0;i<stress.length;i++)act(state,String(i),{type:'join',name:'P'+i});
  state.remaining=[event];
  act(state,'0',{type:'start',value:'round-hand-ai-events-v4'},0);
+ if(!rebalanced)delete state.rebalancedBlessing;
  Object.assign(state,{round,event,order,leader:order[0],turn:order[0],phase:'bid'});
  for(const p of state.players)Object.assign(p,{stress:stress[p.seat],hand:hands[p.seat].slice()});
  return state;
@@ -23,12 +24,13 @@ test('one copy, stable ID, no old card indices removed, honest label',()=>{
  assert.equal(deck.length,64);assert(!deck.includes(53));assert(!deck.includes(54));
 });
 
-test('legacy/new host capability keeps old deals unchanged',()=>{
+test('hosts without card support skip the blessing and supported new games use the rebalance',()=>{
  for(const protocol of ['round-hand-ai-events-v3','round-hand-ai-events-v4']){
   const state=room('short',true,true);
   for(let i=0;i<3;i++)act(state,String(i),{type:'join',name:'P'+i});
   act(state,'0',{type:'start',value:protocol},0);
   assert.equal(Boolean(state.blessingCard),protocol.endsWith('v4'));
+  assert.equal(Boolean(state.rebalancedBlessing),protocol.endsWith('v4'));
  }
 });
 
@@ -95,4 +97,41 @@ test('two results preserve ordinary zero-bid or retirement gains for the card ow
  assert.deepEqual(gauges(state),[3,1,0]);
  assert.deepEqual(state.rankGroups,[[0]]);
  assert.equal(state.phase,'score');
+});
+
+test('the new deal includes the blessing on exactly half of coin values in either mode',t=>{
+ let coin=0, shuffleCalls=0;
+ t.mock.method(crypto,'getRandomValues',buffer=>{
+  buffer[0]=buffer instanceof Uint8Array?coin:(shuffleCalls++===0?0:1);
+  return buffer;
+ });
+ for(const mode of ['short','standard'])for(const size of [3,6]){
+  for(coin=0;coin<256;coin++){
+   const state=room(mode,true,true);
+   for(let i=0;i<size;i++)act(state,String(i),{type:'join',name:'P'+i});
+   shuffleCalls=0;
+   act(state,'0',{type:'start',value:'round-hand-ai-events-v5'},0);
+   const hand=state.players.flatMap(player=>player.hand);
+   assert.equal(hand.includes(blessing),coin<128);
+   assert.equal(new Set(hand).size,hand.length);
+   if(coin===255){
+    delete state.rebalancedBlessing;
+    Object.assign(state,{phase:'score',scoreUntil:0});
+    shuffleCalls=0;
+    assert.equal(advanceSettlement(state,0),true);
+    assert.equal(state.players.flatMap(player=>player.hand).includes(blessing),true);
+   }
+  }
+ }
+});
+
+test('new short and standard matches apply −1 at settlement even on a missed bid',()=>{
+ for(const mode of ['short','standard']){
+  const state=fixture({mode,rebalanced:true,stress:[1,4,4,0],hands:[[blessing],[0],[13],[26]]});
+  bids(state,[1,1,1,1]);play(state,[blessing,0,13,26]);
+  assert.equal(view(state,'1').rebalancedBlessing,true);
+  assert.deepEqual(effects(state),[1,2,3].map(seat=>({seat,amount:-1,card:blessing})));
+  assert.deepEqual(gauges(state),[1,4,3,0]);
+  assert.equal(state.players[2].raceScore.blessingRecovery,1);
+ }
 });
