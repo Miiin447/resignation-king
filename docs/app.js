@@ -2,8 +2,8 @@ import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=flavor2';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=room-order1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
-import {events,raceEvents,legacyRaceEvents} from './catalog-events.js?v=round-rules2';
-import {raceBreakdown,preventedRetirement,settlementRanks,executiveSeats} from './race-summary.mjs?v=stress-clarity1';
+import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents} from './catalog-events.js?v=eight-rounds1';
+import {raceBreakdown,preventedRetirement,settlementRanks,executiveSeats} from './race-summary.mjs?v=eight-rounds1';
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
@@ -177,7 +177,8 @@ function showCatalogGroup(){
  for(let i=0;i<count;i++){
   const card=Number(group)*13+i;
   const title=isEvent?events[i][0]:isSpecial?special[i]:playedLabel(card);
-  const effect=isEvent?((s?.event?.id===i?s.event.text:null)||(showingRace()&&(raceEventText.get(usesPressure())??(usesPressure()?raceEvents:legacyRaceEvents))[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
+  const revisedText=(!s||s.rebalancedEvents)?rebalancedRaceEvents[i]:null;
+  const effect=isEvent?((s?.event?.id===i?s.event.text:null)||revisedText||(showingRace()&&(raceEventText.get(usesPressure())??(usesPressure()?raceEvents:legacyRaceEvents))[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
   const item=el('article'),img=el('img');img.alt='';img.loading='lazy';
   img.src=isEvent?'./events/'+i+'.webp?v='+(i===32?'leave-empty-seats1':'leave-laptop1'):cardArt[isSpecial?52+i:card];
   item.append(img,isEvent?eventTitle('h3',i,title):el('h3',title));
@@ -1092,10 +1093,10 @@ function roundEventSummary(event){
   case 9:return event.text.includes('까지만')?'회의 승리는 2번, 라운드 트릭 수까지만.':event.text;
   case 11:return event.text.startsWith('모두')?'비딩 확정 후 오른쪽에 한 장 전달.':'비딩 전 오른쪽에 한 장 전달.';
   case 18:return '상대 간식을 간식 이외로 이기면 한 번 스트레스 '+sign+'.';
-  case 21:return event.text.includes('예약')?'초과 승리 시 다음 적중에 스트레스 '+sign+' 예약.':event.text;
+  case 21:return sign&&event.text.includes('예약')?'초과 승리 시 다음 적중에 스트레스 '+sign+' 예약.':event.text;
   case 24:return '2연승 시 한 번 스트레스 +1.';
   case 25:return '트릭 2위일 때 한 번 스트레스 +1.';
-  case 26:return event.text.includes('예약')?'최대 비딩 오차는 다음 적중에 스트레스 +1.':event.text;
+  case 26:return sign&&event.text.includes('예약')?'최대 비딩 오차는 다음 적중에 스트레스 '+sign+'.':event.text;
   case 27:return '수작업 승리 시 다음 선을 오른쪽에 넘겨요.';
   case 28:return '첫 트릭 후 20초 안에 비딩을 한 번 ±1 수정.';
   case 29:return 'AI가 선도일 때 한 번 다른 일반 수트 가능.';
@@ -1178,7 +1179,9 @@ function trickHint(state){
  const low=lowWins(event,suit);
  const follows=state.hand.some(c=>c<52 && Math.floor(c/13)===suit);
  const rule='같은 '+name+'끼리는 '+(low?'낮은':'높은')+' 숫자가 이겨요.';
- const exception=trump>=0 && trump!==suit?' 다른 일반 카드 중에는 으뜸패('+symbols[trump]+')만 '+name+' 카드를 이겨요.':' 다른 종류의 일반 카드는 '+name+' 카드를 이길 수 없어요.';
+ const held=state.table.find(entry=>entry.holds!==undefined);
+ const heldCard=held&&state.table.find(entry=>entry.seat===held.holds)?.card;
+ const exception=heldCard!==undefined?' '+label(heldCard)+'은 승리 후보에서 제외됐어요. 선도 수트는 '+name+' 그대로예요.':trump>=0 && trump!==suit?' 다른 일반 카드 중에는 으뜸패('+symbols[trump]+')만 '+name+' 카드를 이겨요.':' 다른 종류의 일반 카드는 '+name+' 카드를 이길 수 없어요.';
  if(event===10)return '이번에는 선도 수트를 따르지 않아도 돼요. '+rule+exception;
  if(event===29 && suit===0 && state.turn!==state.me)return 'AI가 선도 수트예요. 이 이벤트에서는 AI가 있어도 라운드에 한 번 다른 일반 수트를 낼 수 있어요. '+rule+exception;
  if(state.spectating||state.players[state.me]?.out)return name+' 카드가 있으면 '+name+'나 사용 가능한 특수 카드를 낼 수 있어요. '+rule+exception;

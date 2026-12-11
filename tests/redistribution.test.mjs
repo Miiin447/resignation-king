@@ -48,3 +48,38 @@ test('prior positive reservations and other events retain their signs; a miss co
  settle(other);
  assert.equal(other.players[0].pendingPressure,true);
 });
+
+test('rebalanced appeasement softens positive-bid hits and preserves zero bids and old rooms',()=>{
+ for(const revised of [false,true]){
+  const s={...fixture('standard',true,5,2),rebalancedEvents:revised};
+  Object.assign(s.players[0],{bid:0,points:0});
+  settle(s);
+  const snap=view(s,'p0');
+  assert.deepEqual(s.players.map(p=>p.raceScore.change),[2,0,revised?0:2]);
+  assert.match(raceBreakdown(snap,snap.players[2]),revised?/유화 정책 −1.*실제 보정 -1/:/유화 정책 \+1.*실제 보정 \+1/);
+  assert.equal(snap.event.text.includes('스트레스 −1'),revised);
+ }
+});
+test('maximum errors tie for the new negative reservation and the final round never offers another',()=>{
+ const s={...fixture('standard',true,26,2),rebalancedEvents:true,maxRounds:8};
+ settle(s);
+ assert.deepEqual(s.players.map(p=>p.pendingPressure),[-1,-1,false]);
+ assert.match(view(s,'p0').event.text,/−1 예약/);
+ s.event=23;s.round=2;
+ Object.assign(s.players[0],{bid:1,points:1});
+ settle(s);
+ assert.equal(s.players[0].raceScore.change,0);
+ assert.equal(s.players[0].pendingPressure,false);
+ assert.equal(s.players[1].raceScore.change,0);
+ assert.equal(s.players[1].pendingPressure,false);
+ for(const event of [21,26]){
+  const last={...fixture('standard',true,event,2),rebalancedEvents:true,maxRounds:8,round:8};
+  assert.match(view(last,'p0').event.text,/마지막 라운드/);
+  last.players[2].pendingPressure=-1;
+  settle(last);
+  assert.equal(last.phase,'end');
+  assert.equal(last.players[2].raceScore.carried,-1);
+  assert(last.players.every(p=>!p.pendingPressure));
+  assert.deepEqual(last.rankGroups.flat().sort(),[0,1,2]);
+ }
+});

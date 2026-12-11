@@ -71,7 +71,7 @@ const store={
     const codes=details.map((room:{code:string})=>encodeURIComponent(room.code)).join(',');
     const rows=await database('?select=code,maxRounds:state->>maxRounds,phase:state->>phase,publicHostName:state->players->0->>publicRoomAlias,roomRelease:state->>roomRelease&code=in.('+codes+')');
     for(const row of rows){
-     limits.set(row.code,Number(row.maxRounds)||3);
+     if(Number(row.maxRounds)>0)limits.set(row.code,Number(row.maxRounds));
      if(row.phase==='lobby'&&row.publicHostName)names.set(row.code,row.publicHostName);
      if(Number(row.roomRelease)===currentRelease)currentRooms.add(row.code);
     }
@@ -79,7 +79,7 @@ const store={
    for(const room of batch){
     if(currentRelease!==undefined&&!currentRooms.has(room.code))continue;
     const name=room.waiting?names.get(room.code):undefined;
-    rooms.push({...room,maxRounds:room.mode==='short'?(room.waiting?5:limits.get(room.code)??3):10,...(name?{publicHostName:name}:{})});
+    rooms.push({...room,maxRounds:limits.get(room.code)??(room.mode==='short'?(room.waiting?5:3):10),...(name?{publicHostName:name}:{})});
    }
    if(batch.length<100)return rooms;
    cursor='&code=gt.'+encodeURIComponent(batch[batch.length-1].code);
