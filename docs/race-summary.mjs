@@ -5,7 +5,7 @@ export function revisionReason(state,bid){
 }
 
 export function raceBreakdown(state,p){
- const {base,modifier,change,carried,blessingRecovery}=p.raceScore;
+ const {base,modifier,change,carried,blessingRecovery,eventBonus=0}=p.raceScore;
  const hit=p.bid===p.points;
  const parts=['비딩 기본 '+signed(base)];
  const effects=(state.history??[]).flatMap(t=>t.stressEffects??[]).filter(e=>e.seat===p.seat&&e.card!==65).map(e=>e.amount);
@@ -13,9 +13,10 @@ export function raceBreakdown(state,p){
  const inputs=amounts.map(n=>'트릭 '+signed(n));
  if(carried)inputs.push('지난 예약 +1');
  if(hit&&state.event.id===5)inputs.push('유화 정책 +1');
+ if(eventBonus)inputs.push('정산 이벤트 '+signed(eventBonus));
  if(inputs.length){
   if(hit){
-   const sum=amounts.reduce((a,b)=>a+b,0)+Number(!!carried)+Number(state.event.id===5);
+   const sum=amounts.reduce((a,b)=>a+b,0)+Number(!!carried)+Number(state.event.id===5)+eventBonus;
    parts.push(inputs.join(', ')+' → 합계 '+signed(sum)+' → 실제 보정 '+signed(modifier)+(base+Math.sign(sum)>2?' (상한 +2)':''));
   }else parts.push(inputs.join(', ')+' → 비딩 실패로 미반영');
  }else if(modifier)parts.push('이벤트 보정 '+signed(modifier));

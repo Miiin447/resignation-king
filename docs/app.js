@@ -1,8 +1,8 @@
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=room-order1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
-import {events,raceEvents,legacyRaceEvents} from './catalog-events.js?v=race-teams1';
-import {raceBreakdown,preventedRetirement,settlementRanks} from './race-summary.mjs?v=full-rank1';
+import {events,raceEvents,legacyRaceEvents} from './catalog-events.js?v=director-events1';
+import {raceBreakdown,preventedRetirement,settlementRanks} from './race-summary.mjs?v=director-events1';
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement2';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
@@ -151,7 +151,7 @@ function showCatalogGroup(){
   const effect=isEvent?((showingRace()&&(raceEventText.get(usesPressure())??(usesPressure()?raceEvents:legacyRaceEvents))[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
   const item=el('article'),img=el('img');img.alt='';img.loading='lazy';
   img.src=isEvent?'./events/'+i+'.webp?v=leave-laptop1':cardArt[isSpecial?52+i:card];
-  item.append(img,el('h3',title),el('p',effect));grid.append(item);
+  item.append(img,isEvent?eventTitle('h3',i,title):el('h3',title),el('p',effect));grid.append(item);
  }
 }
 $('catalog-group').querySelector('option[value="event"]').textContent='회사 이벤트 · '+events.length+'종';
@@ -220,6 +220,7 @@ function setAlias(value){
  }
  showAliasNotice();
  publishPresence();
+ if(s?.phase==='lobby'&&s.me===0)startHeartbeat();
 }
 nickInput.addEventListener('input',event=>{
  if(!event.isComposing&&event.inputType&&event.inputType!=='insertReplacementText'){
@@ -240,6 +241,7 @@ window.addEventListener('storage',event=>{
   if(sharedAlias)nickInput.value=sharedAlias;
   showAliasNotice();
   publishPresence();
+  if(s?.phase==='lobby'&&s.me===0)startHeartbeat();
   return;
  }
  if(event.key!==roomKey)return;
@@ -344,7 +346,7 @@ function measureSkippedRead(version){
 }
 const roomChanges=new Set(['start','bid','revise-bid','choose','play','next','chat']);
 async function request(a){
- if(a.type==='pulse'||a.type==='spectate')a={...a,presenceV2:true};
+ if(a.type==='pulse'||a.type==='spectate')a={...a,presenceV2:true,...(a.type==='pulse'?{publicRoomAlias:sharedAlias}:{})};
  if(client){
   if(peerSyncAvailable&&(a.code||a.type==='create')){
    a={...a,peerSync:true,peerKey:!s,peerPublish:roomPeers?.connected===true&&roomChanges.has(a.type)};
@@ -395,11 +397,11 @@ function updateCountdown(){
  }
 }
 function startHeartbeat(){
- heartbeat??=new Worker(new URL('./heartbeat.js?v=resume-pulse1',import.meta.url));
+ heartbeat??=new Worker(new URL('./heartbeat.js?v=public-room-title1',import.meta.url));
  heartbeat.onmessage=({data})=>{if(s?.code===data.code)accept(data)};
  const endpoint=client?url+'/functions/v1/game':new URL('./api/game',location.href).href;
  const headers={'Content-Type':'application/json',...(client?{apikey:publishableKey,'x-office-session':token}:{Authorization:'Bearer '+token})};
- heartbeat.postMessage({code:s.code,endpoint,headers,spectating:s.spectating,peerSync:!!client&&peerSyncAvailable});
+ heartbeat.postMessage({code:s.code,endpoint,headers,spectating:s.spectating,publicRoomAlias:sharedAlias,peerSync:!!client&&peerSyncAvailable});
 }
 function lobbyPages(list,{newestLast=false}={}){
  const nav=el('nav',undefined,'lobby-pager lobby-pager-empty');
@@ -841,7 +843,25 @@ const specialNotes = [
  ['선생님, 그것만은 제발…','이 트릭에서는 반드시 집니다. 라운드 정산 때 나를 제외한 재직자 모두의 스트레스를 2 회복해요. 최저 0이에요.']
 ];
 const eventImages=new Map();
+const directorEventFlavor={
+ 31:'노트북은 닫혔지만 고객 연락은 아직 퇴근하지 않았어요.',
+ 32:'휴가 달력에서 빈칸을 찾는 일이 오늘의 업무가 됐어요.',
+ 33:'서류 더미 사이에서 선풍기만 한가하게 돌아가요.'
+};
+function eventTitle(tag,id,title){
+ const heading=el(tag);
+ if(id===31){
+  const [first,second]=title.split(' 주인의식을 ');
+  heading.append(el('span',first,'event-title-line'),' ',el('span','주인의식을 '+second,'event-title-line'));
+ }else heading.textContent=title;
+ return heading;
+}
 async function loadEventArt(id,image){
+ if(directorEventFlavor[id]){
+  image.src='./events/'+id+'.webp';
+  image.hidden=false;
+  return;
+ }
  const code=s.code, key=code+'-'+id;
  if(!eventImages.has(key)){
   eventImages.set(key,request({type:'art',code,event:id}).then(result=>result.image).catch(()=>{
@@ -859,16 +879,16 @@ function eventPanel(id, title, rule, round){
  const img=el('img');img.alt='';img.decoding='async';img.hidden=true;
  loadEventArt(id,img);
  const text=el('div',undefined,'comic-caption');
- const label=([20,28,30].includes(id)?'팀장':id<16||id===25||id===26||id===29?'대표':'부대표')+' 이벤트';
+ const label=([20,28,30].includes(id)?'팀장':id<16||id===25||id===26||id===29||directorEventFlavor[id]?'대표':'부대표')+' 이벤트';
  text.append(el('small',round?round+'라운드 · '+label:label),
-  el(round?'h2':'strong',title));
- const flavor=id===2?'대표가 쿠팡 간식 구매를 흔쾌히 승인합니다.':
+  eventTitle(round?'h2':'strong',id,title));
+ const flavor=directorEventFlavor[id]||(id===2?'대표가 쿠팡 간식 구매를 흔쾌히 승인합니다.':
   id===5?'대표가 신세계 상품권 10만 원을 건넵니다.':
   id===24?'“저는 들어갔을 때부터 그랬는데요.”':id===25?'설명을 끝내기도 전에 대표가 ‘대충’이라는 한마디를 문제 삼아요.':
   id===20?'팀장은 노트북 화면만 보고, 연차 신청서는 책상에 쌓여요.':
   id===26?'대표가 정산표에서 가장 큰 비딩 오차를 지적해요.':
   id===18?'간식은 남이 먹었는데, 일 잘한 사람이 치워요.':
-  id===27?'공용 스테이플러를 썼으면 오른쪽 자리로 넘겨주세요.':'';
+  id===27?'공용 스테이플러를 썼으면 오른쪽 자리로 넘겨주세요.':'');
  if(flavor)text.append(el('p',flavor,'event-flavor'));
  text.append(el('p',rule));
  card.append(img,text);return card;
@@ -1330,7 +1350,7 @@ function render(motion={}){
   const status=el('p',canStart?'게임 시작 가능 · '+count+'명 참가':'3명이 모이면 시작할 수 있어요.',canStart?'lobby-status lobby-ready':'lobby-status');
   status.setAttribute('role','status');
   box.append(status);
-  box.append(s.me===0?btn('게임 시작',()=>action('start','round-hand-ai-events-v4'),!canStart,'none'):el('p','방장이 시작하면 손패를 받아요.'));
+  box.append(s.me===0?btn('게임 시작',()=>action('start',s.quoteEvents?'round-hand-ai-events-v5':'round-hand-ai-events-v4'),!canStart,'none'):el('p','방장이 시작하면 손패를 받아요.'));
   return;
  }
  if(s.revealed?.length)box.append(el('p','공개한 카드 · '+s.revealed.map(t=>name(t.seat)+' '+playedLabel(t.card)).join(' / ')));
@@ -1579,7 +1599,7 @@ async function listRooms(){
   if(s)return;
   const joinable=r=>r.waiting&&r.count<6;
   rooms.sort((a,b)=>Number(joinable(b))-Number(joinable(a))||(b.createdAt??0)-(a.createdAt??0)||a.code.localeCompare(b.code));
-  const signature=JSON.stringify(rooms.map(({code,waiting,count,mode,maxRounds})=>[code,waiting,count,mode,maxRounds]));
+  const signature=JSON.stringify(rooms.map(({code,waiting,count,mode,maxRounds,title,publicHostName})=>[code,waiting,count,mode,maxRounds,title,publicHostName]));
   if(signature===directoryState)return;
   const newRoom=rooms.some(r=>joinable(r)&&!knownRooms.has(r.code));
   knownRooms=new Set(rooms.map(r=>r.code));
@@ -1587,7 +1607,8 @@ async function listRooms(){
   if(!rooms.length){roomsPager.update([el('p','열려 있는 방이 없어요. 첫 방을 만들어 보세요.','meta')]);return}
   roomsPager.update(rooms.map((room,index)=>{
    const row=el('div',undefined,'room-row'),copy=el('div');
-   copy.append(el('strong','회의실 '+(index+1)),el('small',room.count+' / 6명 · '+modeName(room.mode)+' · 최대 '+(room.maxRounds??(room.mode==='short'?5:10))+'라운드'));
+   const title=room.title||(room.publicHostName?room.publicHostName+'의 회의실':'회의실 '+(index+1));
+   copy.append(el('strong',title),el('small',room.count+' / 6명 · '+modeName(room.mode)+' · 최대 '+(room.maxRounds??(room.mode==='short'?5:10))+'라운드'));
    const caption=!room.waiting?'관전':room.count===6?'만석':'입장';
    row.dataset.entry=room.code;
    row.append(copy,btn(caption,()=>enter(room.waiting?'join':'spectate',room.code),room.waiting&&!joinable(room),'none'));return row;
@@ -1615,7 +1636,7 @@ async function enter(type,code){
   sessionStorage.setItem(createKey,JSON.stringify({options,id:createRequestId}));
  }
  try{
-  const result=await request({type,name,code,avatar,mode,createRequestId});
+  const result=await request({type,name,code,avatar,mode,createRequestId,...(type==='create'?{quoteEvents:true,publicRoomAlias:sharedAlias}:{})});
   if(type==='create')sessionStorage.removeItem(createKey);
   if(result.createExpired)throw Error('이전에 만든 방이 만료됐어요. 다시 만들어 주세요.');
   accept(result);

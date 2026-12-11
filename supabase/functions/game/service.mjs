@@ -1,4 +1,4 @@
-import {room,act,view,expireSeats,finishSurvivor,advanceSettlement,advanceRevisionDeadline,raceEvents,legacyRaceEvents} from './rules.mjs';
+import {room,act,view,expireSeats,finishSurvivor,advanceSettlement,advanceRevisionDeadline,raceEvents,legacyRaceEvents,isQuoteEvent} from './rules.mjs';
 
 
 const silenceMs=30_000;
@@ -12,6 +12,14 @@ function todayMessages(messages,now){
 }
 const open=state=>state.phase!=='end'&&state.phase!=='closed';
 const tracked=p=>!p.out&&!p.left;
+function updatePublicRoomAlias(host,value){
+ if(value===undefined)return false;
+ const alias=value===host.name?host.name:undefined;
+ if(host.publicRoomAlias===alias)return false;
+ if(alias)host.publicRoomAlias=alias;
+ else delete host.publicRoomAlias;
+ return true;
+}
 function deadline(lastSeen){return lastSeen+silenceMs+graceMs}
 function expire(state,now){
  if(!open(state))return false;
@@ -103,8 +111,10 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot){
   const candidates=seed&&new Uint8Array(await crypto.subtle.digest('SHA-384',seed));
   const state=room(a.mode,true,true);
   state.teamsLossBonus=true;
+  if(a.quoteEvents===true)state.quoteEvents=true;
   if(requestId)state.createRequest={uid,id:requestId};
   act(state,uid,{type:'join',name:a.name,avatar:a.avatar});
+  updatePublicRoomAlias(state.players[0],a.publicRoomAlias);
   state.createdAt=clock();
   state.presence={[uid]:state.createdAt};
   for(let i=0;i<8;i++){
@@ -166,6 +176,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot){
   }
   if(a.type==='art'){
    if((!member&&!spectator)||state.event===undefined||a.event!==state.event)throw Error('공개된 이벤트만 볼 수 있습니다.');
+   if(isQuoteEvent(state.event))return {image:'./events/'+state.event+'.webp'};
    return {image:await store.art(state.event)};
   }
   if(a.type==='leave'&&!member)return {left:true};
@@ -176,6 +187,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot){
    return respond(a.code,version+1,state,uid,now);
   }
   if(a.type==='read'||a.type==='pulse'||(a.type==='join'&&member)){
+   const titleChanged=a.type==='pulse'&&member&&me.seat===0&&state.phase==='lobby'&&updatePublicRoomAlias(me,a.publicRoomAlias);
    if(a.type==='pulse'&&a.presenceV2===true){
     if(!member&&!spectator)return {code:a.code,version,roomAccessExpired:true};
     if(spectator&&open(state)&&now-(spectator.lastSeen??-Infinity)>=pulseIntervalMs){
@@ -187,6 +199,10 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot){
    if(a.type==='pulse'&&member&&tracked(me)&&open(state)&&now-(state.presence?.[uid]??-Infinity)>=pulseIntervalMs){
     state.presence??=Object.fromEntries(state.players.filter(tracked).map(p=>[p.uid,now]));
     state.presence[uid]=now;
+    if(!await store.save(a.code,version,state))continue;
+    return respond(a.code,version+1,state,uid,now);
+   }
+   if(titleChanged){
     if(!await store.save(a.code,version,state))continue;
     return respond(a.code,version+1,state,uid,now);
    }

@@ -96,8 +96,8 @@ test('same-opener is deferred to round two only on clients that support it',()=>
   assert.equal(s.event,N);
  }
 });
-test('catalog still matches the server and includes only the appended event',async()=>{
+test('the same-opener event keeps its catalog position and the catalog matches the server',async()=>{
  const {events:catalog}=await import('../../../docs/catalog-events.js');
  assert.deepEqual(catalog,events);
- assert.equal(events.length,31);assert.equal(events[N][0],'넵. 넵. 넵.');
+ assert.equal(N,30);assert.equal(events[N][0],'넵. 넵. 넵.');
 });

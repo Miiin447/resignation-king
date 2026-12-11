@@ -2,6 +2,7 @@ export const suits = ['AI','수작업','간식','회의'];
 export const specials = ['연차','대표 직통 호출','업무 지시 캡처','기적의 칼퇴근','저한테 말씀 안 하셨는데요?','최종_진짜최종','그 건은 보류할게요','저희 회사가 하겠습니다','팀즈 좀 봐주세요','권영찬 선생님의 은총'];
 export const KWON_BLESSING_CARD=65;
 export const BID_FEEDBACK_EVENT=28, AI_INDEPENDENCE_EVENT=29, SAME_OPENER_EVENT=30;
+export const AFTER_HOURS_EVENT=31, LEAVE_PRESSURE_EVENT=32, EXTRA_WORK_EVENT=33;
 const BID_REVISION_MS=20_000;
 export const events = [
  ['AI 절대주의','AI가 으뜸패'],
@@ -34,7 +35,10 @@ export const events = [
  ['스테이플러 수집가','수작업으로 트릭을 이길 때마다 다음 선을 오른쪽 재직자에게 넘겨요. 마지막 트릭은 제외.'],
  ['피드백은 AI로','첫 트릭 후 각자 비딩을 한 번 유지하거나 ±1 수정합니다. 동시에 처리하고, 20초 안에 고르지 않으면 유지합니다.'],
  ['AI에게 끌려다니지 마세요','AI가 선도 수트일 때 AI 카드가 있어도, 라운드에 한 번 다른 일반 수트를 낼 수 있습니다.'],
- ['넵. 넵. 넵.','첫 3트릭은 라운드의 첫 선 플레이어가 시작합니다. 4번째 트릭부터는 직전 트릭 승자가 시작합니다.']
+ ['넵. 넵. 넵.','첫 3트릭은 라운드의 첫 선 플레이어가 시작합니다. 4번째 트릭부터는 직전 트릭 승자가 시작합니다.'],
+ ['여러분은 PM입니다. 주인의식을 가지세요.','마지막 트릭을 시작한 사람이 비딩을 맞히면 스트레스 +1.'],
+ ['연차가 너무 많아요','정산 직전 스트레스가 가장 낮은 재직자 중 비딩을 맞힌 사람은 스트레스 +1. 최저치 동률이면 조건을 만족한 모두에게 적용해요.'],
+ ['숨 쉴 틈이 있으면 일을 안 했다는 겁니다','비딩을 맞힌 재직자 중 트릭을 가장 많이 이긴 사람은 스트레스 +1. 0승은 제외하며, 공동 최다승이면 모두에게 적용해요.']
 ];
 export const raceEvents={
  4:'비딩에 실패한 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 스트레스에 반영해요.',
@@ -78,7 +82,9 @@ const stressLimit = state => state.stressLimit??(state.round>0?10:state.mode==='
 export const roundLimit = state => state.mode==='short'?(state.maxRounds??(state.round>0?3:5)):10;
 const handSize = state => state.handGrowth ? state.round : 5;
 const bidMaximum = state => handSize(state)*(state.event===9?2:1);
-export function room(mode='standard',exitRace=false,carryPressure=false){return {mode,...(exitRace?{exitRace:true,...(carryPressure?{carryPressure:true}:{})}:{}),phase:'lobby',round:0,players:[],order:[],table:[],history:[],winners:[],remaining:shuffle(events.map((_,i)=>i))}}
+const quoteEventIds=[AFTER_HOURS_EVENT,LEAVE_PRESSURE_EVENT,EXTRA_WORK_EVENT];
+export const isQuoteEvent=id=>quoteEventIds.includes(id);
+export function room(mode='standard',exitRace=false,carryPressure=false){return {mode,...(exitRace?{exitRace:true,...(carryPressure?{carryPressure:true}:{})}:{}),phase:'lobby',round:0,players:[],order:[],table:[],history:[],winners:[],remaining:shuffle(Array.from({length:AFTER_HOURS_EVENT},(_,i)=>i))}}
 const active = s => s.players.filter(p=>!p.out);
 const avatarLimits={gender:2,hair:5,face:4,glasses:2,hairColor:4,outfit:4};
 function normalizeAvatar(value){
@@ -192,12 +198,15 @@ function rankRemaining(s,players){
 }
 function settleRace(s,players){
  const highestError=s.event===26?Math.max(0,...players.map(p=>Math.abs(p.bid-p.points))):0;
+ const lowestStress=s.event===LEAVE_PRESSURE_EVENT?Math.min(...players.map(p=>p.stress)):null;
+ const mostAccurateWins=s.event===EXTRA_WORK_EVENT?Math.max(0,...players.filter(p=>p.bid===p.points).map(p=>p.points)):0;
  for(const p of players){
   const error=Math.abs(p.bid-p.points);
   const base=p.bid===0?(error?-1:2):error?0:1;
   const missedEvent=s.event===4||(s.event===21&&p.points>p.bid)||(highestError>0&&error===highestError);
   const carried=Boolean(s.carryPressure&&p.pendingPressure);
-  const correction=Math.sign(p.delta+Number(carried)+(s.event===5?1:0));
+  const eventBonus=!error&&(p.stress===lowestStress||(mostAccurateWins>0&&p.points===mostAccurateWins));
+  const correction=Math.sign(p.delta+Number(carried)+Number(s.event===5)+Number(eventBonus));
   const legacyMissPenalty=!s.carryPressure&&missedEvent;
   const combined=error?Math.min(base,legacyMissPenalty?-1:0):Math.min(2,base+correction);
   if(s.carryPressure)p.pendingPressure=error>0&&missedEvent&&s.round<roundLimit(s);
@@ -205,7 +214,7 @@ function settleRace(s,players){
   const beforeRecovery=Math.max(0,before+combined);
   const recovery=Math.min(beforeRecovery,blessingRecovery(s,p.seat));
   p.stress=beforeRecovery-recovery;
-  p.raceScore={base,modifier:combined-base,change:p.stress-before,...(recovery?{blessingRecovery:recovery}:{}),...(carried?{carried:true}:{})};
+  p.raceScore={base,modifier:combined-base,change:p.stress-before,...(recovery?{blessingRecovery:recovery}:{}),...(carried?{carried:true}:{}),...(eventBonus?{eventBonus:1}:{})};
   p.out=p.stress>=stressLimit(s);
  }
  const resigned=players.filter(p=>p.out);
@@ -298,6 +307,10 @@ function play(s,p,c,now){
  if((e===7&&family===0)||([16,22].includes(e)&&family===2))winnerStress++;
  if(s.trick===1&&[12,19].includes(e))winnerStress++;
  const lastTrick=s.trick===handSize(s);
+ if(lastTrick&&s.exitRace&&e===AFTER_HOURS_EVENT){
+  const opener=s.table[0].seat;
+  if(!s.players[opener].left)applyStress(opener,1);
+ }
  if(lastTrick)winnerStress+=(e===14?2:e===19?1:0);
  if(e===18&&family!==2&&s.table.some(t=>t.seat!==w.seat&&suit(t.card)===2)&&!s.history.some(trick=>trick.winner===w.seat&&trick.stressEffects?.some(effect=>effect.seat===w.seat&&effect.card===undefined)))winnerStress+=2;
  if(winnerStress)applyStress(w.seat,winnerStress);
@@ -414,12 +427,14 @@ export function act(s,uid,a,now=Date.now()){
 }
 function move(s,p,a,now){
  if(a.type==='start' && s.phase==='lobby' && p.seat===0 && s.players.length>=3){
-  const supportsBlessingCard=a.value==='round-hand-ai-events-v4';
+  const supportsQuoteEvents=a.value==='round-hand-ai-events-v5';
+  const supportsBlessingCard=supportsQuoteEvents||a.value==='round-hand-ai-events-v4';
   const supportsSameOpener=supportsBlessingCard||a.value==='round-hand-ai-events-v3';
   if(supportsBlessingCard)s.blessingCard=true;
   const supportsAiEvents=supportsSameOpener||a.value==='round-hand-ai-events-v2';
   if(!supportsSameOpener)s.remaining=s.remaining.filter(id=>id!==SAME_OPENER_EVENT);
   if(!supportsAiEvents)s.remaining=s.remaining.filter(id=>id!==BID_FEEDBACK_EVENT && id!==AI_INDEPENDENCE_EVENT);
+  if(s.exitRace&&s.quoteEvents&&supportsQuoteEvents)s.remaining=shuffle([...s.remaining,...quoteEventIds]);
   s.handGrowth=!!s.exitRace||supportsAiEvents||a.value==='round-hand-v1';
   deal(s);
   return;
@@ -459,6 +474,7 @@ export function view(s,uid,spectating=false){
  const visible=['play','bid-revision','score','end'].includes(phase);
  return {phase,round,...(s.exitRace?{exitRace:true,...(s.teamsLossBonus?{teamsLossBonus:true}:{}),...(s.carryPressure?{carryPressure:true}:{})}:{}),stressLimit:stressLimit(s),zeroBidRisk:!!s.zeroBidRisk,mode:s.mode??'standard',maxRounds:roundLimit(s),event:event===undefined?null:{id:event,title:events[event][0],text:(s.exitRace && (s.carryPressure?raceEvents:legacyRaceEvents)[event])||events[event][1]},trick,turn,history,table,winners,revealed,
   trickCount:round?handSize(s):null,bidMax:round?bidMaximum(s):null,
+  ...(s.quoteEvents?{quoteEvents:true}:{}),
   ...(s.rankGroups?{rankGroups:s.rankGroups}:{}),
   me:me?.seat??null,hand:me?.hand??[],legal:me&&phase==='play'&&turn===me.seat?legal(s,me):[],myBid:me?.bid??null,
   trickLead:phase==='play'?(table[0]?.seat??turn):null,

@@ -63,6 +63,7 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 .catalog-filter select { padding:8px; font:inherit; }
 #collected-cards article { min-width:0; }
 #collected-cards h3 { font-size:15px; margin:5px 0; word-break:keep-all; overflow-wrap:anywhere; }
+.event-title-line { display:block; }
 #collected-cards article p { margin:0; font-size:14px; }
 @media(max-width:480px){#collected-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
 

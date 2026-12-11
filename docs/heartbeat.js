@@ -10,7 +10,7 @@ async function pulse(){
  const metrics=peerMetrics;peerMetrics=[0,0,0];
  try{
   const response=await fetch(current.endpoint,{
-   method:'POST',headers:current.headers,body:JSON.stringify({type:'pulse',code:current.code,presenceV2:true,peerSync:current.peerSync,peerMetrics:metrics.some(Boolean)?metrics:undefined}),
+   method:'POST',headers:current.headers,body:JSON.stringify({type:'pulse',code:current.code,presenceV2:true,peerSync:current.peerSync,publicRoomAlias:current.publicRoomAlias,peerMetrics:metrics.some(Boolean)?metrics:undefined}),
    signal:AbortSignal.timeout(8000)
   });
   if(response.ok){

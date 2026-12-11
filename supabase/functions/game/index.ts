@@ -61,15 +61,22 @@ const store={
   const directory=url+'/rest/v1/office_directory';
   let cursor='';
   for(;;){
-   const batch=await database('?select=code,host,count,waiting,mode,createdAt:created_at_ms&order=code.asc&limit=100'+cursor,{},directory);
-   const runningShort=batch.filter((room:{waiting:boolean;mode:string})=>!room.waiting && room.mode==='short');
+   const batch=await database('?select=code,count,waiting,mode,createdAt:created_at_ms&order=code.asc&limit=100'+cursor,{},directory);
+   const details=batch.filter((room:{waiting:boolean;mode:string})=>room.waiting||room.mode==='short');
    const limits=new Map<string,number>();
-   if(runningShort.length){
-    const codes=runningShort.map((room:{code:string})=>encodeURIComponent(room.code)).join(',');
-    const rows=await database('?select=code,maxRounds:state->>maxRounds&code=in.('+codes+')');
-    for(const row of rows)limits.set(row.code,Number(row.maxRounds)||3);
+   const names=new Map<string,string>();
+   if(details.length){
+    const codes=details.map((room:{code:string})=>encodeURIComponent(room.code)).join(',');
+    const rows=await database('?select=code,maxRounds:state->>maxRounds,phase:state->>phase,publicHostName:state->players->0->>publicRoomAlias&code=in.('+codes+')');
+    for(const row of rows){
+     limits.set(row.code,Number(row.maxRounds)||3);
+     if(row.phase==='lobby'&&row.publicHostName)names.set(row.code,row.publicHostName);
+    }
    }
-   for(const room of batch)rooms.push({...room,maxRounds:room.mode==='short'?(room.waiting?5:limits.get(room.code)??3):10});
+   for(const room of batch){
+    const name=room.waiting?names.get(room.code):undefined;
+    rooms.push({...room,maxRounds:room.mode==='short'?(room.waiting?5:limits.get(room.code)??3):10,...(name?{publicHostName:name}:{})});
+   }
    if(batch.length<100)return rooms;
    cursor='&code=gt.'+encodeURIComponent(batch[batch.length-1].code);
   }
