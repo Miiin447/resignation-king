@@ -74,6 +74,11 @@ test('the rule and 6/4 retirement thresholds are fixed at room creation',async()
  const short=await send('short',{type:'create',name:'Short',allBidMissV1:true,mode:'short'});
  const latest=await send('latest',{type:'create',name:'Latest',allBidMissV1:true,bidErrorPenaltyV1:true});
  const rewards=await send('rewards',{type:'create',name:'Rewards',allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true});
+ const uncapped=await send('uncapped',{type:'create',name:'Uncapped',allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true});
+ assert.equal(uncapped.fullBidRewardV1,true);
+ assert.equal(rewards.fullBidRewardV1,undefined);
+ assert.equal((await send('rewards',{type:'pulse',code:rewards.code,allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true})).fullBidRewardV1,undefined);
+ await assert.rejects(send('rewards',{type:'join',name:'Rewards',code:uncapped.code,allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true}),/새로고침/);
  assert.equal(rewards.bidRewardV1,true);
  assert.equal(latest.bidRewardV1,undefined);
  assert.equal((await send('latest',{type:'pulse',code:latest.code,allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true})).bidRewardV1,undefined);
@@ -173,4 +178,48 @@ test('latest miss losses and −5 floor are preserved, and previous rooms keep t
  settle(old);
  assert.deepEqual(old.players.map(p=>p.raceScore.base),[2,1,-1]);
  assert.match(view(old,'p0').event.text,/상한은 \+2칸/);
+});
+
+test('an accurate positive bid earns the submitted amount through the highest available bid',()=>{
+ for(const bid of [1,2,3,4,5,6,7]){
+  const s=fixture(23,[bid,0,1],[bid,0,0],[0,-5,0],{round:7,maxRounds:7,stressLimit:6,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true});
+  settle(s);
+  assert.equal(s.players[0].raceScore.base,bid);
+  assert.equal(s.players[0].stress,bid);
+  assert.equal(s.players[0].out,bid>=6);
+ }
+});
+
+test('the PM boost preserves the ordinary gain and cannot push a zero hit above its round',()=>{
+ const s=fixture(31,[4,2,0],[4,2,0],[0,0,0],{round:6,maxRounds:7,stressLimit:6,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true});
+ s.players[0].delta=1;
+ s.players[1].delta=-1;
+ s.players[2].delta=1;
+ settle(s);
+ assert.deepEqual(s.players.map(p=>p.stress),[5,1,6]);
+ const v=view(s,'p0');
+ assert.equal(v.fullBidRewardV1,true);
+ assert.doesNotMatch(v.event.text,/\+3칸/);
+ assert.match(raceBreakdown(v,v.players[2]),/상한 \+6/);
+ assert.doesNotMatch(raceBreakdown(v,v.players[0]),/상한/);
+});
+
+test('zero hits and misses still use the round number, including the negative floor',()=>{
+ const s=fixture(23,[0,0,3],[0,1,1],[0,1,0],{round:4,maxRounds:4,stressLimit:4,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true});
+ settle(s);
+ assert.deepEqual(s.players.map(p=>p.raceScore.base),[4,-4,-2]);
+ assert.deepEqual(s.players.map(p=>p.stress),[4,-3,-2]);
+ const late=fixture(23,[0,5,1],[1,6,0],[0,-1,0],{round:7,maxRounds:7,stressLimit:6,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true});
+ late.history=[{winner:0,table:[{seat:1,card:60},{seat:0,card:12}]}];
+ settle(late);
+ assert.equal(late.players[0].stress,-5);
+ assert.equal(late.players[1].raceScore.excused,true);
+ assert.equal(late.players[1].stress,4);
+});
+
+test('rooms with the previous reward version still pay +3 on a four-bid hit',()=>{
+ const s=fixture(31,[4,0,1],[4,0,0],[0,0,0],{round:4,bidErrorPenaltyV1:true,bidRewardV1:true});
+ settle(s);
+ assert.equal(s.players[0].stress,3);
+ assert.match(view(s,'p0').event.text,/최대 \+3칸/);
 });
