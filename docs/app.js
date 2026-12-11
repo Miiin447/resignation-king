@@ -175,17 +175,21 @@ const invite=new URL(location.href).searchParams.get('room')?.toUpperCase();
 $('nick').value=localStorage.getItem(key+'-name')||'';
 $('invite').hidden=!invite;
 const nickInput=$('nick');
-const aliasConsent=$('public-nick');
+const aliasNotice=$('public-nick-note');
 const aliasKey=key+'-presence-consent', roomKey=key+'-room';
 let notifyRoomCreated, updatePresence;
-function savedPublicAlias(){
- try{return gameAlias(localStorage.getItem(aliasKey)??sessionStorage.getItem(aliasKey))}
+function publicAliasPreference(){
+ try{return localStorage.getItem(aliasKey)??sessionStorage.getItem(aliasKey)}
  catch{return ''}
 }
-let sharedAlias=savedPublicAlias();
+function showAliasNotice(){
+ const disclosure='입력한 별명은 로비 접속 목록에 공개됩니다.';
+ aliasNotice.textContent=!sharedAlias&&gameAlias(nickInput.value)?disclosure+' 기존 별명은 Enter로 확인해 주세요.':disclosure;
+}
+let sharedAlias=gameAlias(publicAliasPreference());
 let roomInAnotherTab=false;
-aliasConsent.checked=Boolean(sharedAlias);
 if(sharedAlias)nickInput.value=sharedAlias;
+showAliasNotice();
 
 function publishPresence(){
  if(!updatePresence)return;
@@ -203,45 +207,29 @@ function publishPresence(){
  }
 }
 function setAlias(value){
+ if(!value&&!sharedAlias)return;
  try{
-  localStorage.setItem(aliasKey,value);
+  // An empty saved value is the previous opt-out marker. A cleared input is still editable.
+  localStorage.setItem(aliasKey,value||' ');
   sharedAlias=value;
  }catch{
   sharedAlias='';
-  aliasConsent.checked=false;
   error('공개 별명 설정을 저장하지 못했어요. 브라우저 저장소를 확인해 주세요.');
  }
+ showAliasNotice();
  publishPresence();
 }
-let aliasInputTimer;
-function scheduleAliasUpdate(event){
- clearTimeout(aliasInputTimer);
- if(event.isComposing||!aliasConsent.checked)return;
- aliasInputTimer=setTimeout(()=>setAlias(aliasConsent.checked?gameAlias(nickInput.value):''),350);
-}
-aliasConsent.onchange=()=>{
- clearTimeout(aliasInputTimer);
- const alias=aliasConsent.checked?gameAlias(nickInput.value):'';
- if(aliasConsent.checked&&!alias){
-  aliasConsent.checked=false;
-  nickInput.focus();
-  return;
- }
- setAlias(alias);
-};
-nickInput.addEventListener('compositionstart',()=>clearTimeout(aliasInputTimer));
-nickInput.addEventListener('compositionend',scheduleAliasUpdate);
-nickInput.addEventListener('input',scheduleAliasUpdate);
-nickInput.addEventListener('change',()=>{
- clearTimeout(aliasInputTimer);
- if(aliasConsent.checked)setAlias(gameAlias(nickInput.value));
+nickInput.addEventListener('change',()=>setAlias(gameAlias(nickInput.value)));
+nickInput.addEventListener('keydown',event=>{
+ if(event.key!=='Enter'||event.isComposing||event.keyCode===229)return;
+ event.preventDefault();
+ setAlias(gameAlias(nickInput.value));
 });
 window.addEventListener('storage',event=>{
  if(event.key===aliasKey||event.key===null){
-  clearTimeout(aliasInputTimer);
   sharedAlias=event.key===null?'':gameAlias(event.newValue);
-  aliasConsent.checked=Boolean(sharedAlias);
   if(sharedAlias)nickInput.value=sharedAlias;
+  showAliasNotice();
   publishPresence();
   return;
  }
