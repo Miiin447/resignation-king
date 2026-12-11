@@ -1773,7 +1773,7 @@ function playerAvatar(player,portrait,newDeparture,stressLimit,hasFinalTitle,str
  }
  avatar.append(el('span',undefined,'eye-shadow'));
  const retired=!hasFinalTitle&&player.out&&stress>=stressLimit;
- const stamp=retired?'퇴사 판정':stressStamp;
+ const stamp=retired?'사직 수리':stressStamp;
  if(stamp){
   const badge=el('strong',stamp,'resignation-stamp');
   if(retired&&newDeparture)badge.classList.add('motion-stamp');
