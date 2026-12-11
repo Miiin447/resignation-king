@@ -320,6 +320,9 @@ header > strong { flex:none; }
 .room-row button { flex:none; }
 .lobby-identity { display:grid; grid-template-columns:auto minmax(110px,270px) auto auto; justify-content:start; }
 .lobby-identity input { width:100%; min-width:0; }
+.lobby-identity .lobby-nick-consent { grid-column:1/-1; font-size:13px; }
+.lobby-identity .lobby-nick-consent label { display:inline-flex; align-items:center; gap:6px; }
+.lobby-identity .lobby-nick-consent input { width:auto; margin:0; }
 .lobby-identity button { min-height:42px; }
 .room-title { min-width:0; overflow-wrap:anywhere; }
 .room-title .meta { margin-top:2px; }

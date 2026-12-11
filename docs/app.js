@@ -175,9 +175,16 @@ const invite=new URL(location.href).searchParams.get('room')?.toUpperCase();
 $('nick').value=localStorage.getItem(key+'-name')||'';
 $('invite').hidden=!invite;
 const nickInput=$('nick');
+const aliasConsent=$('public-nick');
 const aliasKey=key+'-presence-consent', roomKey=key+'-room';
-let notifyRoomCreated, updatePresence, sharedAlias=gameAlias(sessionStorage.getItem(aliasKey));
+let notifyRoomCreated, updatePresence;
+function savedPublicAlias(){
+ try{return gameAlias(localStorage.getItem(aliasKey)??sessionStorage.getItem(aliasKey))}
+ catch{return ''}
+}
+let sharedAlias=savedPublicAlias();
 let roomInAnotherTab=false;
+aliasConsent.checked=Boolean(sharedAlias);
 if(sharedAlias)nickInput.value=sharedAlias;
 
 function publishPresence(){
@@ -190,27 +197,54 @@ function publishPresence(){
  if(s.spectating||!player||player.left||player.out||player.bot||s.phase==='end'||s.timedOut){
   updatePresence('hidden');
  }else if(s.phase==='lobby'){
-  updatePresence('room',player.name===sharedAlias?sharedAlias:'');
+  updatePresence('room',sharedAlias);
  }else{
   updatePresence('playing');
  }
 }
 function setAlias(value){
- sharedAlias=value;
- if(value)sessionStorage.setItem(aliasKey,value);
- else sessionStorage.removeItem(aliasKey);
+ try{
+  localStorage.setItem(aliasKey,value);
+  sharedAlias=value;
+ }catch{
+  sharedAlias='';
+  aliasConsent.checked=false;
+  error('공개 별명 설정을 저장하지 못했어요. 브라우저 저장소를 확인해 주세요.');
+ }
  publishPresence();
 }
 let aliasInputTimer;
 function scheduleAliasUpdate(event){
  clearTimeout(aliasInputTimer);
- if(event.isComposing)return;
- aliasInputTimer=setTimeout(()=>setAlias(gameAlias(nickInput.value)),350);
+ if(event.isComposing||!aliasConsent.checked)return;
+ aliasInputTimer=setTimeout(()=>setAlias(aliasConsent.checked?gameAlias(nickInput.value):''),350);
 }
+aliasConsent.onchange=()=>{
+ clearTimeout(aliasInputTimer);
+ const alias=aliasConsent.checked?gameAlias(nickInput.value):'';
+ if(aliasConsent.checked&&!alias){
+  aliasConsent.checked=false;
+  nickInput.focus();
+  return;
+ }
+ setAlias(alias);
+};
 nickInput.addEventListener('compositionstart',()=>clearTimeout(aliasInputTimer));
 nickInput.addEventListener('compositionend',scheduleAliasUpdate);
 nickInput.addEventListener('input',scheduleAliasUpdate);
+nickInput.addEventListener('change',()=>{
+ clearTimeout(aliasInputTimer);
+ if(aliasConsent.checked)setAlias(gameAlias(nickInput.value));
+});
 window.addEventListener('storage',event=>{
+ if(event.key===aliasKey||event.key===null){
+  clearTimeout(aliasInputTimer);
+  sharedAlias=event.key===null?'':gameAlias(event.newValue);
+  aliasConsent.checked=Boolean(sharedAlias);
+  if(sharedAlias)nickInput.value=sharedAlias;
+  publishPresence();
+  return;
+ }
  if(event.key!==roomKey)return;
  roomInAnotherTab=!!event.newValue;
  publishPresence();
