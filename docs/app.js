@@ -1,13 +1,13 @@
-import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=flavor10';
+import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=card-rules2';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=hair-mask1';
-import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents} from './catalog-events.js?v=final-pressure1';
-import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels} from './race-summary.mjs?v=final-rank1';
+import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents,cardRulesV2Catalog} from './catalog-events.js?v=card-rules2';
+import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels} from './race-summary.mjs?v=card-rules2';
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=claude-bgm1';
+import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=card-rules2';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -201,6 +201,10 @@ const raceEventText=new Map();
 const usesPressure=()=>!s||!!s.carryPressure;
 const showingRace=()=>!s||s.exitRace;
 function specialEffect(index,race){
+ if(!s||s.cardRulesV2){
+  if(index===3)return '이 트릭 전체를 무효로 해요. 카드는 소모하고 아무도 승수나 이 트릭의 효과를 얻지 않아요. 이 카드가 없었으면 이길 사람이 다음 트릭을 시작해요.';
+  if(index===4)return '이 카드로 유효한 트릭에서 지고 1 이상 비딩을 했을 때, 정산 승수가 비딩보다 정확히 1 높으면 이번 비딩을 적중으로 인정해요. 라운드에 한 번만 적용해요.';
+ }
  if(index===3&&(!s||s.noEscapePenalty))return '일반 카드에 집니다. 패배형 카드만 나오면 먼저 낸 카드가 이길 수 있어요.';
  if(index===9){
   const reduced=!s||s.phase==='lobby'||s.rebalancedBlessing;
@@ -223,7 +227,7 @@ function showCatalogGroup(){
  for(let i=0;i<count;i++){
   const card=Number(group)*13+i;
   const title=isEvent?events[i][0]:isSpecial?special[i]:playedLabel(card);
-  const revisedText=(!s||s.rebalancedEvents)?rebalancedRaceEvents[i]:null;
+  const revisedText=((!s||s.cardRulesV2)?cardRulesV2Catalog[i]:null)??((!s||s.rebalancedEvents)?rebalancedRaceEvents[i]:null);
   const effect=isEvent?((s?.event?.id===i?s.event.text:null)||revisedText||(showingRace()&&(raceEventText.get(usesPressure())??(usesPressure()?raceEvents:legacyRaceEvents))[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
   const item=el('article'),img=el('img');img.alt='';img.loading='lazy';
   img.src=isEvent?'./events/'+i+'.webp?v='+(i===32?'leave-empty-seats1':'leave-laptop1'):cardArt[isSpecial?52+i:card];
@@ -431,6 +435,7 @@ function measureSkippedRead(version){
 }
 const roomChanges=new Set(['start','bid','revise-bid','choose','play','next','chat']);
 async function request(a){
+ a={...a,cardRulesV2:true};
  if(['create','join','recover'].includes(a.type))a={...a,lobbyIdleV1:true};
  if(['create','join','recover','spectate','lobby-chat-send','feedback-submit'].includes(a.type))
   a={...a,roomRelease:2,confirmedNickname:confirmedNickname()};
@@ -497,7 +502,7 @@ function updateCountdown(){
  }
 }
 function startHeartbeat(){
- heartbeat??=new Worker(new URL('./heartbeat.js?v=lobby-idle1',import.meta.url));
+ heartbeat??=new Worker(new URL('./heartbeat.js?v=card-rules2',import.meta.url));
  heartbeat.onmessage=({data})=>{if(s?.code===data.code)accept(data)};
  const endpoint=client?url+'/functions/v1/game':new URL('./api/game',location.href).href;
  const headers={'Content-Type':'application/json',...(client?{apikey:publishableKey,'x-office-session':token}:{Authorization:'Bearer '+token})};
@@ -1346,6 +1351,7 @@ function baseTrickReason(result,event,trick,trickCount){
  return '처음 나온 일반 카드와 같은 종류는 '+label(card)+' 한 장뿐이었어요.';
 }
 function trickHint(state){
+ if(state.tableVoiding)return '기적의 칼퇴근으로 이 트릭은 무효예요. 남은 참가자도 카드 한 장씩을 내면 끝나요.';
  const leadCard=state.table.find(t=>t.card<52)?.card;
  const event=state.event.id;
  const trump=trumpSuit(event,state.trick,state.trickCount);
@@ -1480,8 +1486,12 @@ function scoreCard(state,player,name){
  const mine=player.seat===state.me;
  const card=el('article',undefined,'round-score'+(mine?' my-score':''));
  card.append(el('h3',mine?'내 정산':name));
+ const excused=!!player.raceScore?.excused;
  const error=Math.abs(player.bid-player.points);
- card.append(el('p','예측 '+player.bid+'번 · 실제 '+player.points+'번 → '+(error?'오차 +'+error:'적중')));
+ const actual=player.actualWins!==undefined&&player.actualWins!==player.points
+  ?'실제 '+player.actualWins+'승 · 비딩 정산 '+player.points+'회'
+  :'실제 '+player.points+'승';
+ card.append(el('p','예측 '+player.bid+'번 · '+actual+' → '+(excused?'카드 효과로 적중':error?'오차 +'+error:'적중')));
  if(state.exitRace){
   card.append(el('p',raceBreakdown(state,player)),el('p','스트레스 '+player.stress+' / '+state.stressLimit));
   if(player.pendingPressure&&state.phase==='score')card.append(el('p','〈'+state.event.title+'〉 다음 라운드 비딩 적중 시 '+stressEffect(player.pendingPressure===-1?-1:1)));
@@ -1917,7 +1927,7 @@ function render(motion={}){
    status.append(el('span',s.event.id===10?'수트 자유':lead?'선도 수트 · '+lead:'선도 수트 · 아직 없음'));
    const trump=trumpSuit(s.event.id,s.trick,s.trickCount);
    if(trump>=0)status.append(el('span','으뜸패 · '+symbols[trump]));
-   const standing=leader?'현재 선두 · '+label(leader.copiedCard??leader.card)+' ('+s.players[leader.seat].name+')':
+   const standing=s.tableVoiding?'트릭 무효 예정':leader?'현재 선두 · '+label(leader.copiedCard??leader.card)+' ('+s.players[leader.seat].name+')':
     s.table.length?'승리 후보 대기 · 은총은 이 트릭에서 져요.':'첫 카드 대기';
    const leaderStatus=el('span',standing);leaderStatus.title=standing;
    status.append(leaderStatus);
@@ -1932,13 +1942,13 @@ function render(motion={}){
    for(const [index,t] of s.table.entries()){
     const played=el('div',undefined,'trick-entry'), card=el('span');
     card.setAttribute('role','img');cardFace(card,t.card);
-    const caption=el('small',name(t.seat)+playedEffect(t,s.table),'played-by');
+    const caption=el('small',name(t.seat)+(s.tableVoiding?'':playedEffect(t,s.table)),'played-by');
     caption.title=caption.textContent;
     if(s.tableLeader?.seat===t.seat){
      played.classList.add('table-front-runner');
      caption.prepend(el('span','선두','leader-tag'));
     }
-    if(s.table.some(entry=>entry.holds===t.seat))played.append(el('strong','보류','hold-stamp'));
+    if(!s.tableVoiding&&s.table.some(entry=>entry.holds===t.seat))played.append(el('strong','보류','hold-stamp'));
     played.append(withCardNote(t.card,card),caption);
     table.append(played);
     trackFlight(t,card,s.trick,motion.arrivals?.live.includes(t.seat));
@@ -1964,6 +1974,13 @@ function render(motion={}){
   if(s.forfeitEnd)box.append(el('p','남은 재직자가 한 명 이하라 경기가 종료됐습니다.'));
  }
  const results=(s.history||[]).map((h,i)=>{
+  if(h.voided){
+   const lead=s.players[h.nextLead];
+   const hasNext=i+1<s.trickCount;
+   const currentLead=i+1===s.history.length&&!s.table.length&&['play','bid-revision'].includes(s.phase)?s.players[s.turn]:null;
+   const next=currentLead??lead;
+   return (i+1)+'트릭 · 기적의 칼퇴근으로 무효'+(hasNext&&next?' · 다음 선 '+next.name:'');
+  }
   if(!s.players[h.winner]||!h.table.some(entry=>entry.seat===h.winner))return (i+1)+'트릭 · 승자 확인 중';
   const reason=(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1,s.trickCount);
   return h.nextLead===undefined?reason:reason+' 스테이플러 수집가 효과로 '+s.players[h.nextLead].name+'님이 다음 트릭을 시작해요.';
@@ -1980,8 +1997,8 @@ function render(motion={}){
     item.style.setProperty('--sweep-delay',(1450+index*100-(trickRevealMs-revealRemaining))+'ms');
     if(winner&&motion.trickResolved)item.classList.add('trick-victory-fresh');
     const card=el('span');card.setAttribute('role','img');cardFace(card,entry.card);
-    if(last.table.some(play=>play.holds===entry.seat))item.append(el('strong','보류','hold-stamp'));
-    const playedBy=s.players[entry.seat].name+playedEffect(entry,last.table);
+    if(!last.voided&&last.table.some(play=>play.holds===entry.seat))item.append(el('strong','보류','hold-stamp'));
+    const playedBy=s.players[entry.seat].name+(last.voided?'':playedEffect(entry,last.table));
     const caption=el('small',winner?undefined:playedBy,'played-by');
     caption.title=winner?playedBy+' · 트릭 승리':playedBy;
     if(winner){
@@ -2009,7 +2026,7 @@ function render(motion={}){
   const progress=el('div',undefined,'hand-progress');
   const gap=me.bid-me.points;
   const status=gap>0?gap+'번 더 필요':gap===0?'더 안 이기면 적중':(-gap)+'번 초과';
-  progress.append(el('strong','비딩 '+me.bid+'번 · 현재 '+me.points+'승'),el('span',status));
+  progress.append(el('strong','비딩 '+me.bid+'번 · '+(me.actualWins!==undefined&&me.actualWins!==me.points?'정산 '+me.points+'회 (실제 '+me.actualWins+'승)':'현재 '+me.points+'승')),el('span',status));
   handArea.append(progress);
  }
  const handClass=s.phase==='bid'?'cards hand-cards bid-hand':'cards hand-cards';
@@ -2098,7 +2115,7 @@ function render(motion={}){
    const log=$('trick-history-body');
    log.replaceChildren(...s.history.map((h,i)=>{
     const entry=el('article');
-    entry.append(el('p',results[i]),el('small',h.table.map(t=>name(t.seat)+' '+playedLabel(t.card)+(t.copiedCard===undefined?'':' ('+label(t.copiedCard)+' 복사)')).join(' / '),'trick-cards'));
+    entry.append(el('p',results[i]),el('small',h.table.map(t=>name(t.seat)+' '+playedLabel(t.card)+(h.voided||t.copiedCard===undefined?'':' ('+label(t.copiedCard)+' 복사)')).join(' / '),'trick-cards'));
     appendTrickStress(entry,s,h);
     return entry;
    }));
