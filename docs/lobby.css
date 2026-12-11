@@ -1413,29 +1413,30 @@ body header .music-player :is(#music-pause,#music-next) {
  white-space:normal; word-break:keep-all; font-size:8.5px; line-height:1.05;
 }
 
-#game[data-stage=match] #round-players :is(.employee-avatar-stamp,.candidate-avatar-stamp) {
+#game[data-stage=match] #round-players .resignation-stamp {
  border:1px solid transparent; padding:1px 2px; background:none;
  color:var(--stamp-ink); font-weight:900;
  paint-order:stroke fill; -webkit-text-stroke:.8px #fff5dc;
 }
+.resignation-stamp { --stamp-ink:#942820; --stamp-corners:1px 2px 1px 2px; }
 .employee-avatar-stamp { --stamp-ink:#173858; --stamp-corners:49% 46% 52% 45%; }
 .candidate-avatar-stamp { --stamp-ink:#164b2c; --stamp-corners:2px 1px 2px 1px; }
-:is(.employee-avatar-stamp,.candidate-avatar-stamp)::before,
-:is(.employee-avatar-stamp,.candidate-avatar-stamp)::after {
+.resignation-stamp::before,
+.resignation-stamp::after {
  content:''; position:absolute; pointer-events:none; border:1px solid currentColor;
  border-radius:var(--stamp-corners);
 }
-:is(.employee-avatar-stamp,.candidate-avatar-stamp)::before {
+.resignation-stamp::before {
  inset:-1px; opacity:.9;
  clip-path:polygon(0 0,32% 0,32% 8%,38% 8%,38% 0,100% 0,100% 58%,96% 58%,96% 68%,100% 68%,100% 100%,64% 100%,64% 93%,58% 93%,58% 100%,0 100%,0 40%,4% 40%,4% 32%,0 32%);
 }
-:is(.employee-avatar-stamp,.candidate-avatar-stamp)::after {
+.resignation-stamp::after {
  inset:1px; opacity:.45;
  clip-path:polygon(0 0,52% 0,52% 12%,58% 12%,58% 0,100% 0,100% 100%,31% 100%,31% 88%,23% 88%,23% 100%,0 100%);
 }
 @media(max-width:760px) {
- #game[data-stage=match] #round-players :is(.employee-avatar-stamp,.candidate-avatar-stamp) { padding:0 1px; -webkit-text-stroke:.55px #fff5dc; }
- :is(.employee-avatar-stamp,.candidate-avatar-stamp)::after { display:none; }
+ #game[data-stage=match] #round-players .resignation-stamp { padding:0 1px; -webkit-text-stroke:.55px #fff5dc; }
+ .resignation-stamp::after { display:none; }
 }
 @media(max-width:760px) {
  #game[data-stage=match] #round-players .resignation-stamp { top:56%; max-width:calc(100% - 6px); padding:0 1px; font-size:7.5px; }
