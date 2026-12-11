@@ -1041,7 +1041,7 @@ let openNote=null;
 function closeNote(){
  if(!openNote)return;
  openNote.tip.hidden=true;
- openNote.info.setAttribute('aria-expanded','false');
+ 
  openNote=null;
 }
 document.addEventListener('pointerdown',e=>{if(openNote&&!openNote.wrap.contains(e.target))closeNote()});
@@ -1051,17 +1051,23 @@ function withCardNote(card,node){
  const index=faceIndexFor(card)-52;
  const [flavor]=specialNotes[index], effect=specialEffect(index,s.exitRace), event=s.event.id;
 
- const wrap=el('span',undefined,'special-card'), info=el('button','ⓘ','note-button');
- info.type='button';info.setAttribute('aria-label',face(card)+' 설명');info.setAttribute('aria-expanded','false');
+ const wrap=el('span',undefined,'special-card');
  const tip=el('span',undefined,'card-note');tip.hidden=true;
  const activeEffect=event===15&&index===2?'오늘은 호출 방어가 무효예요. 호출과 일반 카드에 모두 집니다.':
   event===15&&index===1?'오늘은 모든 일반 카드와 업무 지시 캡처를 이깁니다.':effect;
  tip.append(el('strong',face(card)),el('em','“'+flavor+'”'),el('span',stressText(activeEffect+(event===20&&index===0?' 오늘은 연차로 지면 스트레스 +1.':''))),el('small',card===61?'바로 앞에 일반 카드가 있어야 내고 복사할 수 있어요. 손패가 이 카드 한 장뿐이면 복사 효과 없이 낼 수 있어요.':'선도 수트와 관계없이 낼 수 있어요.'));
- tip.id='card-note-'+(++noteId);info.setAttribute('aria-controls',tip.id);info.setAttribute('aria-describedby',tip.id);node.setAttribute('aria-describedby',tip.id);
+ tip.id='card-note-'+(++noteId);
+ tip.setAttribute('role','tooltip');
+ node.setAttribute('aria-describedby',tip.id);
+ if(!(node instanceof HTMLButtonElement)||node.disabled){
+  wrap.tabIndex=0;
+  wrap.setAttribute('aria-label',face(card)+' 설명');
+  wrap.setAttribute('aria-describedby',tip.id);
+ }
  function show(pin=false){
-  if(openNote?.wrap!==wrap){closeNote();openNote={wrap,tip,info,pinned:false}}
+  if(openNote?.wrap!==wrap){closeNote();openNote={wrap,tip,pinned:false}}
   if(pin)openNote.pinned=true;
-  tip.hidden=false;info.setAttribute('aria-expanded','true');
+  tip.hidden=false;
   const bounds=wrap.getBoundingClientRect();
   const viewport=document.documentElement;
   const margin=8;
@@ -1075,8 +1081,20 @@ function withCardNote(card,node){
  wrap.addEventListener('pointerleave',()=>{if(openNote?.wrap===wrap&&!openNote.pinned&&!wrap.contains(document.activeElement))closeNote()});
  wrap.addEventListener('focusin',()=>show());
  wrap.addEventListener('focusout',e=>{if(openNote?.wrap===wrap&&!wrap.contains(e.relatedTarget))closeNote()});
- info.onclick=()=>{if(openNote?.wrap===wrap&&openNote.pinned)closeNote();else show(true)};
- wrap.append(info,node,tip);return wrap;
+ let hold, touchOpensNote;
+ wrap.addEventListener('pointerdown',event=>{
+  touchOpensNote=false;
+  if(event.pointerType==='touch')hold=setTimeout(()=>{touchOpensNote=true;show(true)},500);
+ });
+ for(const type of ['pointerup','pointercancel','pointerleave'])wrap.addEventListener(type,()=>clearTimeout(hold));
+ wrap.addEventListener('contextmenu',event=>{if(touchOpensNote)event.preventDefault()});
+ wrap.addEventListener('click',event=>{
+  if(!touchOpensNote)return;
+  touchOpensNote=false;
+  event.preventDefault();
+  event.stopPropagation();
+ },true);
+ wrap.append(node,tip);return wrap;
 }
 let noteId=0;
 let handObserver, bidDraft, settlementKey;
@@ -1349,7 +1367,11 @@ function render(motion={}){
   }
  }
  const arriving=[], seatSources=new Map();
- game.replaceChildren();const panel=(cls='')=>{const box=el('section',undefined,'panel '+cls);game.append(box);return box};
+ const sidebar=$('round-sidebar'), roster=$('round-players');
+ sidebar.hidden=s.phase==='lobby';
+ roster.replaceChildren();
+ for(const child of [...game.children])if(child!==sidebar)child.remove();
+ const panel=(cls='')=>{const box=el('section',undefined,'panel '+cls);game.append(box);return box};
  const name=i=>s.players[i].name+' · '+(i+1)+'번';
  function renderRevealedCards(){
   const cards=openCards.map(({seat,card})=>{
@@ -1694,6 +1716,7 @@ function render(motion={}){
   if(historyDialog.open)renderHistory();
   controls.prepend(btn('트릭 기록',()=>{renderHistory();historyDialog.showModal()},false,'open'));
  }else if(historyDialog.open)historyDialog.close();
+ roster.append(board);
  if(arriving.length&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
   const mySeat=s.me;
   requestAnimationFrame(()=>{

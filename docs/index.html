@@ -89,8 +89,9 @@ layout: null
  <div id="lobby-guide-page" tabindex="0" role="region" aria-label="게임 방법 내용"></div>
  <nav class="lobby-pager" aria-label="게임 방법 페이지"><button id="lobby-guide-prev" type="button">이전</button><span id="lobby-guide-counter"></span><button id="lobby-guide-next" type="button">다음</button></nav>
 </dialog>
-</div><p id="error" role="alert"></p><div id="room-layout"><div id="game"></div>
-<aside id="current-round-event" aria-label="이번 라운드 이벤트" hidden></aside>
+</div><p id="error" role="alert"></p><div id="room-layout"><div id="game">
+<div id="round-sidebar" hidden><aside id="current-round-event" aria-label="이번 라운드 이벤트" hidden></aside><div id="round-players"></div></div>
+</div>
 <div id="chat-stack" hidden><aside id="room-chat" hidden aria-labelledby="room-chat-title">
 <h2 id="room-chat-title">방 채팅</h2><div id="chat-log" role="log" aria-label="채팅 메시지" tabindex="0"><p>아직 메시지가 없어요.</p></div>
 <form id="chat-form" autocomplete="off"><input id="chat-input" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="방 메시지" maxlength="240" placeholder="방에 메시지 쓰기" required><button type="submit" data-sound="none">보내기</button></form>
