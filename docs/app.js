@@ -7,7 +7,7 @@ import {raceBreakdown,preventedRetirement,settlementRanks,executiveSeats} from '
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,setMusicScene,onMusicChange,nextMusic,playTurnCall} from './sound.js?v=turn-call1';
+import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,setMusicScene,onMusicChange,nextMusic,playTurnCall} from './sound.js?v=hand-hover1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -1740,7 +1740,14 @@ function render(motion={}){
    b.classList.add(allowed?'can-play':'cannot-play');
    if(!allowed){b.setAttribute('aria-disabled','true');b.setAttribute('aria-describedby','card-play-warning')}
   }
-  row.append(withCardNote(c,b));
+  const decorated=withCardNote(c,b);
+  const slot=decorated===b?el('span'):decorated;
+  if(slot!==decorated)slot.append(b);
+  slot.classList.add('hand-card-slot');
+  slot.addEventListener('pointerenter',event=>{
+   if(event.pointerType==='mouse')playSound('card-hover');
+  });
+  row.append(slot);
  }
  warning.id='card-play-warning';
  handArea.append(row,warning);

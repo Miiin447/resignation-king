@@ -50,6 +50,7 @@ const effects = {
  blocked:[['clickAlt',.65,.76]],
  reconnect:[['chimeAlt',1.03,.91]],
  card:[['paper',1,.82]],
+ 'card-hover':[['click',.94,.34]],
  round:[['score',1.12,.84]],
  'round-end':[['scoreAlt',.96,.89]],
  trick:[['chimeAlt',1.24,.75]],

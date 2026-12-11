@@ -1250,7 +1250,20 @@ html[data-game-motion=off] :is(.event-art-arrival) {animation:none;}
  width:fit-content; max-width:calc(100% - 16px); padding:8px 12px; border-radius:7px;
  background:#245441; color:white; font-weight:700; font-size:14px; line-height:1.25; pointer-events:none;
 }
-.sound-settings .game-motion-setting { display:flex; align-items:center; justify-content:flex-start; gap:6px; }
+#game .hand-card-slot { display:inline-flex; position:relative; }
+#game .hand-card-slot > .playing-card { transition:scale 130ms ease-out, translate 130ms ease-out, box-shadow 130ms ease-out; }
+#game .hand-card-slot:focus-within { z-index:2; }
+@media (any-hover:hover) {
+ #game .hand-card-slot:hover { z-index:3; }
+ #game .hand-card-slot:hover > .playing-card {
+  scale:1.06; translate:0 -3px;
+  border-color:#528674; box-shadow:0 5px 12px #21382f40;
+ }
+}
+#game .hand-card-slot > .playing-card:focus-visible {
+ scale:1.06; translate:0 -3px; box-shadow:0 5px 12px #21382f40;
+}
+html[data-game-motion=off] #game .hand-card-slot > .playing-card { transition:none; }
 @media(max-width:760px) {
  #game[data-stage=match] .person-copy > .person-heading { flex:1 1 76px; }
 }
