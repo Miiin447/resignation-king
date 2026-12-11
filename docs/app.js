@@ -1,13 +1,13 @@
 import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=flavor10';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
-import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
+import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=hair-mask1';
 import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents} from './catalog-events.js?v=final-pressure1';
 import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels} from './race-summary.mjs?v=final-rank1';
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=soft-turn-call1';
+import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=chiptone-call1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
