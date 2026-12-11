@@ -57,7 +57,7 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 .game-guide h3 { font-size:1rem; margin:0 0 6px; }
 .game-guide p { margin:6px 0 12px; }
 .game-guide p,.panel p,.card-note,#collection p { word-break:keep-all; overflow-wrap:anywhere; line-height:1.65; }
-.rule-hint,.score-lines { white-space:pre-line; }
+.score-lines { white-space:pre-line; }
 
 .catalog-filter { margin-top:16px; }
 .catalog-filter select { padding:8px; font:inherit; }
@@ -204,9 +204,7 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
  55% { opacity:.85; transform:translate(14px,-12px) rotate(5deg); }
  100% { opacity:0; transform:translate(54px,-24px) rotate(12deg); }
 }
-@media(prefers-reduced-motion:reduce){
- .last-trick .trick-entry,.last-trick .winning-card .playing-card { animation:none; }
-}
+html[data-game-motion=off] :is(.last-trick .trick-entry,.last-trick .winning-card .playing-card) {animation:none;}
 #settlement { width:min(520px,calc(100vw - 24px)); max-height:86dvh; padding:0; border:1px solid #8fa99b; border-radius:16px; background:#fffdf7; color:#263b32; box-shadow:0 18px 72px #17272155; }
 #settlement::backdrop { background:#18251fb0; }
 .settlement-header { padding:16px 20px; background:#234d40; color:#fff8e5; }
@@ -234,9 +232,7 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 @keyframes turn-glow { from { box-shadow:inset 0 0 0 2px #4a9471; } to { box-shadow:inset 0 0 0 2px transparent; } }
 @keyframes stamp-hit { from { opacity:0; transform:scale(1.6) rotate(-19deg); } to { opacity:1; transform:rotate(-12deg); } }
 @keyframes fade-in { from { opacity:0; } to { opacity:1; } }
-@media(prefers-reduced-motion:reduce){
- .motion-event .comic-event,.motion-deal > *,.motion-played,.motion-bids .bid-badge,.motion-turn,.resignation-stamp.motion-stamp,#settlement[open],#settlement[open]::backdrop { animation:none; }
-}
+html[data-game-motion=off] :is(.motion-event .comic-event,.motion-deal > *,.motion-played,.motion-bids .bid-badge,.motion-turn,.resignation-stamp.motion-stamp,#settlement[open]), html[data-game-motion=off] #settlement[open]::backdrop { animation:none; }
 .motion-phase { animation:phase-in .34s ease-out both; }
 .motion-next-trick,.motion-bid-saved { animation:event-enter .34s ease-out both; }
 .bid-wait { padding:8px 12px; border-radius:6px; background:#e5efe7; }
@@ -244,10 +240,8 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 #game .motion-event .comic-event { animation-duration:.62s; }
 #game .motion-bids .bid-badge { animation-duration:.48s; }
 @keyframes phase-in { from { opacity:.42; transform:translateY(6px); } to { opacity:1; transform:none; } }
-@media(prefers-reduced-motion:reduce){
- .motion-phase,.motion-next-trick,.motion-bid-saved { animation:none; }
- #game button { transition:none; }
-}
+html[data-game-motion=off] :is(.motion-phase,.motion-next-trick,.motion-bid-saved) {animation:none;}
+html[data-game-motion=off] :is(#game button) {transition:none;}
 #settlement-leave { margin-inline-end:auto; color:#783336; background:#fffdf7; }
 #settlement-error { margin:0 0 8px; color:#983747; }
 #settlement-error:empty { display:none; }
@@ -329,7 +323,7 @@ header > strong { flex:none; }
 .room-controls button { margin:0; }
 #game .player-board .person { display:grid; gap:6px; align-content:start; }
 .person-copy { min-width:0; line-height:1.35; }
-.person-copy > strong { display:block; }
+.person-heading > strong { display:block; }
 .person-status { color:#42564a; }
 .person-role-row { display:flex; align-items:center; gap:4px; min-width:0; }
 .person-role-row .person-status { min-width:0; }
@@ -528,9 +522,9 @@ header > strong { flex:none; }
 }
 @media(min-width:1500px) and (min-height:790px) and (max-height:1000px) {
  #game .people:has(> :nth-child(5)) .person { gap:5px; }
- #game .people:has(> :nth-child(5)) .person-copy > strong,
+ #game .people:has(> :nth-child(5)) .person-heading > strong,
  #game .people:has(> :nth-child(5)) .person-status { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
- #game .people:has(> :nth-child(5)) .person-copy > strong { font-size:12px; }
+ #game .people:has(> :nth-child(5)) .person-heading > strong { font-size:12px; }
  #game .people:has(> :nth-child(5)) .person-status,
  #game .people:has(> :nth-child(5)) .person-copy small { font-size:10px; }
  #game .people:has(> :nth-child(5)) .bid-badge { padding-inline:3px; }
@@ -900,10 +894,8 @@ main:has(#entrance:not([hidden])) > #error:empty { display:none; }
  from { opacity:.25; translate:0 7px; }
  to { opacity:1; translate:0; }
 }
-@media(prefers-reduced-motion:no-preference) {
- .match-dialog[open], #trick-history[open], #mobile-chat[open], #round-event-details:popover-open {
-  animation:room-overlay-enter .22s ease-out both;
- }
+html:not([data-game-motion=off]) :is(.match-dialog[open],#trick-history[open],#mobile-chat[open],#round-event-details:popover-open) {
+ animation:room-overlay-enter .22s ease-out both;
 }
 @media(hover:none) { #round-event-details { pointer-events:auto; } }
 #collection .card-flavor { color:#655746; font-style:italic; }
@@ -1081,7 +1073,7 @@ main #room-layout:has(#game[data-stage=match]) {
  font-size:15px; line-height:1.3; color:#194d3a; text-decoration:underline; text-underline-offset:2px;
 }
 .event-art-arrival { animation:event-enter .52s ease-out both; }
-@media(prefers-reduced-motion:reduce) { .event-art-arrival { animation:none; } }
+html[data-game-motion=off] :is(.event-art-arrival) {animation:none;}
 #game .first-lead-note {
  margin:1px 0 4px; color:#215541; font-size:13px; font-weight:700; overflow-wrap:anywhere;
 }
@@ -1095,7 +1087,7 @@ main #room-layout:has(#game[data-stage=match]) {
  #game[data-stage=match], #round-sidebar, #round-players { display:contents; }
  #game[data-stage=match] #round-players > .player-board { max-height:min(13dvh,105px); padding:4px 6px; }
  #game[data-stage=match] .person-copy { display:flex; align-items:baseline; flex-wrap:wrap; gap:1px 6px; }
- #game[data-stage=match] .person-copy > strong { flex:1 1 76px; }
+ #game[data-stage=match] .person-heading > strong { flex:1 1 76px; }
  #game[data-stage=match] .spectator-profile strong { font-size:9px; }
  #current-round-event { grid-template-columns:52px minmax(0,1fr); align-items:center; gap:7px; padding:3px 6px; }
  .event-preview-caption p { font-size:11px; }
@@ -1244,4 +1236,21 @@ main #room-layout:has(#game[data-stage=match]) {
  #game[data-stage=match][data-phase=play] .play-arena:has(.trick-table) .hand-cards {
   --card-width:min(5.65dvh,calc((100cqw - (var(--slots) - 1) * 5px) / var(--slots)));
  }
+}
+
+.person-heading { min-width:0; display:flex; align-items:center; gap:4px; }
+.person-heading > strong { min-width:0; overflow-wrap:anywhere; line-height:1.25; }
+#game .turn-call-button {
+ flex:none; white-space:nowrap; padding:1px 5px; min-height:21px;
+ border-radius:5px; background:#e6f0e7; border:1px solid #a5beaa; color:#234f3a; font-size:10px;
+}
+#game .turn-call-button:disabled { opacity:.65; }
+#turn-call-notice {
+ position:fixed; z-index:9; inset:auto 8px max(56px,env(safe-area-inset-bottom)); margin:0 auto;
+ width:fit-content; max-width:calc(100% - 16px); padding:8px 12px; border-radius:7px;
+ background:#245441; color:white; font-weight:700; font-size:14px; line-height:1.25; pointer-events:none;
+}
+.sound-settings .game-motion-setting { display:flex; align-items:center; justify-content:flex-start; gap:6px; }
+@media(max-width:760px) {
+ #game[data-stage=match] .person-copy > .person-heading { flex:1 1 76px; }
 }

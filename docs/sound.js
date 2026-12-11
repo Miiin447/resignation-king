@@ -279,6 +279,24 @@ export function playSound(cue,delay=0){
 export async function playInteractionSound(cue){
  if(!playSound(cue)&&enabled&&volume&&await prepareAudio()&&await ensureEffects())playSound(cue);
 }
+export async function playTurnCall(isCurrent){
+ if(!enabled||!volume||!await prepareAudio())return false;
+ try{
+  const buffer=await loadAudio('turn-call.wav');
+  if(!enabled||!volume||!isCurrent())return false;
+  const at=context.currentTime+.012, pause=.10;
+  for(const delay of [0,buffer.duration+pause]){
+   const source=context.createBufferSource(), gain=context.createGain();
+   source.buffer=buffer;
+   gain.gain.value=.65;
+   source.connect(gain).connect(master);
+   source.onended=()=>{source.disconnect();gain.disconnect()};
+   source.start(at+delay);
+  }
+  duckMusic(at,2*buffer.duration+pause);
+  return true;
+ }catch{return false}
+}
 export function roomPlayerCount(state){
  return state.players?.filter(player=>!player.left).length??0;
 }

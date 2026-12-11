@@ -7,11 +7,26 @@ import {raceBreakdown,preventedRetirement,settlementRanks,executiveSeats} from '
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,setMusicScene,onMusicChange,nextMusic} from './sound.js?v=random-bgm1';
+import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,setMusicScene,onMusicChange,nextMusic,playTurnCall} from './sound.js?v=turn-call1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
 const musicInput=$('music-volume'), musicValue=$('music-value');
+const motionSetting=$('game-motion');
+const gameMotionKey='resignation-king-game-motion';
+motionSetting.checked=localStorage.getItem(gameMotionKey)!=='off';
+function updateGameMotion(){
+ document.documentElement.dataset.gameMotion=motionSetting.checked?'on':'off';
+}
+updateGameMotion();
+motionSetting.onchange=()=>{
+ localStorage.setItem(gameMotionKey,motionSetting.checked?'on':'off');
+ updateGameMotion();
+ if(!motionSetting.checked){
+  for(const {animation} of activeCardFlights.values())animation.cancel();
+  activeCardFlights.clear();
+ }
+};
 const musicTrack=$('music-track'), musicNext=$('music-next');
 onMusicChange(({title,canSkip,muted})=>{
  const label=title??(muted?'음악 꺼짐':'재생 대기');
@@ -81,7 +96,7 @@ const workCards = [
 ];
 const isWork=card=>card>=13 && card<26;
 const playedLabel=card=>isWork(card)?label(card)+' · '+workCards[card-13].join(' / '):label(card);
-function el(tag,txt,cls){const e=document.createElement(tag);if(txt!==undefined)e.textContent=cls==='rule-hint'?txt.replaceAll('. ','.\n'):txt;if(cls)e.className=cls;return e}
+function el(tag,txt,cls){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e}
 function faceIndexFor(card){return card<52?card:card<55?52:card<57?53:card<59?54:card-4}
 function cardFace(node,card){
  const faceIndex=faceIndexFor(card);
@@ -402,8 +417,11 @@ function updateRoomGuide(state){
 }
 const roomPollMs=url?5_000:800, realtimeQuietMs=20_000;
 let skipRoomMotion=false;
-let heartbeat, synchronizedAt=0, roomRealtime=false, roomUpdatePending=false;
+let heartbeat, synchronizedAt=0, roomRealtime=false, roomUpdatePending=false, pendingTurnCallRefresh=false;
 function updateCountdown(){
+ const callButton=game.querySelector('.turn-call-button:disabled');
+ if(callButton&&s?.turnCall&&s.serverNow+performance.now()-synchronizedAt-s.turnCall.at>=15_000)callButton.disabled=false;
+
  for(const label of game.querySelectorAll('[data-reconnect-seat]')){
   const wait=s?.waiting?.find(p=>String(p.seat)===label.dataset.reconnectSeat);
   label.hidden=!wait;
@@ -692,9 +710,11 @@ $('chat-form').onsubmit=async event=>{
 let trickRevealUntil=0;
 const trickRevealMs=2850;
 let trickRevealTimer;
-function queueRoomRefresh(){
- if(polling)roomUpdatePending=true;
- else refresh();
+function queueRoomRefresh(forTurnCall=false){
+ if(polling){
+  roomUpdatePending=true;
+  pendingTurnCallRefresh ||= forTurnCall;
+ }else refresh(forTurnCall);
 }
 function roomChanged({payload}){
  const version=payload?.version;
@@ -750,6 +770,7 @@ function accept(next,sentChat=false){
  setMusicScene(next.phase==='lobby'?'lobby':next.phase==='end'?'end':'match');
  soundForUpdate(s,next);
  s=next;synchronizedAt=performance.now();
+ receiveTurnCall(next);
  announceLobbyReady(.17);
  entrance.hidden=true;
  if(first){
@@ -780,6 +801,10 @@ function accept(next,sentChat=false){
   const code=s.code;
   channel=client.channel(s.signalTopic).on('broadcast',{event:'update'},message=>{
    if(s?.code===code)roomChanged(message);
+  }).on('broadcast',{event:'turn-call'},({payload})=>{
+   if(s?.code===code&&payload?.seat===s.me&&Number.isSafeInteger(payload.version)&&payload.version>s.version){
+    queueRoomRefresh(true);
+   }
   }).subscribe(status=>{
    if(s?.code!==code)return;
    roomRealtime=status==='SUBSCRIBED';
@@ -798,22 +823,45 @@ function pollRoom(){
  if(roomRealtime&&performance.now()-synchronizedAt<realtimeQuietMs)return;
  refresh();
 }
-async function refresh(){
- if(!s||polling||document.hidden)return;polling=true;
+async function refresh(forTurnCall=false){
+ if(!s||polling||(document.hidden&&!forTurnCall))return;polling=true;
  const code=s.code;
  try{const next=await request({type:'read',code});if(s?.code!==code)return;accept(next);if($('error').dataset.offline){error('');delete $('error').dataset.offline}}
  catch(e){skipRoomMotion=true;error(e.message);$('error').dataset.offline='1'}
  finally{
   polling=false;
   if(roomUpdatePending){
+   const force=pendingTurnCallRefresh;
    roomUpdatePending=false;
-   refresh();
+   pendingTurnCallRefresh=false;
+   refresh(force);
   }
  }
+}
+let turnCallTimer;
+function receiveTurnCall(state){
+ const notice=$('turn-call-notice'), call=state.turnCall;
+ if(!call||state.me==null||state.phase!=='play'||state.me!==state.turn||call.seat!==state.me){
+  notice.hidden=true;
+  return;
+ }
+ const identity=state.code+':'+call.id;
+ const storageKey=key+'-last-turn-call';
+ if(localStorage.getItem(storageKey)===identity)return;
+ localStorage.setItem(storageKey,identity);
+ notice.hidden=false;
+ clearTimeout(turnCallTimer);
+ turnCallTimer=setTimeout(()=>{notice.hidden=true},6_000);
+ playTurnCall(()=>s?.code===state.code&&s.turn===state.me&&s.turnCall?.id===call.id&&
+  s.serverNow+performance.now()-synchronizedAt-call.at<15_000);
 }
 async function action(type,value){
  const next=await request({type,value,code:s.code,round:s.round,phase:s.phase,trick:s.trick??0});
  if((type==='choose'||type==='next')&&!next.timedOut)playSound('confirm');
+ if(type==='call-turn'&&next.turnCall?.seat===value){
+  playSound('confirm');
+  channel?.send({type:'broadcast',event:'turn-call',payload:{seat:value,version:next.version}});
+ }
  accept(next);
 }
 function returnToEntrance(roomReset=false){
@@ -1279,7 +1327,7 @@ function renderSettlement(state,title,players,freshSettlement){
   setTimeout(()=>{
    if(settlementKey===key && !dialog.open && !$('collection').open){
     dialog.showModal();
-    if(freshSettlement && notice && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+    if(freshSettlement && notice && !document.hidden && motionSetting.checked){
      notice.animate([{backgroundColor:'#ffd45c',boxShadow:'inset 0 0 0 2px #b1801c'},{backgroundColor:'#fff2c6',boxShadow:'inset 0 0 0 0 transparent'}],{duration:850,easing:'ease-out'});
     }
    }
@@ -1366,7 +1414,7 @@ function announceTurn(delay=0){
 }
 let activeCardFlights=new Map();
 function render(motion={}){
- const animateCards=!document.hidden&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const animateCards=!document.hidden&&motionSetting.checked;
  const ownArrival=animateCards&&(motion.arrivals?.live.includes(s.me)?s.table:
   motion.arrivals?.completed.includes(s.me)?s.history.at(-1)?.table:undefined)?.find(entry=>entry.seat===s.me);
  const ownOrigin=ownArrival&&game.querySelector('.hand-cards [data-card="'+ownArrival.card+'"]')?.getBoundingClientRect();
@@ -1494,7 +1542,15 @@ function render(motion={}){
    el('span',p.stress+'/'+stressLimit,'stress-short'));
   playerStatus.setAttribute('aria-label',playerStatus.title);
  }
- profile.append(playerName);
+ const nameLine=el('div',undefined,'person-heading');
+ nameLine.append(playerName);
+ if(s.phase==='play'&&p.seat===s.turn&&p.seat!==s.me&&!p.left&&!p.out&&s.me!==null&&!me.out&&!me.left){
+  const call=btn('호출',()=>action('call-turn',p.seat),s.turnCall?.seat===p.seat,'none');
+  call.className='turn-call-button';
+  call.setAttribute('aria-label',p.name+'님에게 차례 알리기');
+  nameLine.append(call);
+ }
+ profile.append(nameLine);
  const trickLead=s.phase==='play'?(s.trickLead??s.table[0]?.seat??s.turn):firstLead;
  if(trickLead===p.seat){
   const badge=el('span','선','trick-lead-badge');
