@@ -30,7 +30,8 @@ export const musicTracks=[
   {file:'see-you-tomorrow-maybe.mp3',title:'내일 봐요 아마도'},
   {file:'final-for-real.mp3',title:'최중, 진짜 최종'},
   {file:'innovative-afternoon.mp3',title:'혁신적인 오후'},
-  {file:'ordinary-lunch.mp3',title:'평범한 점심'}
+  {file:'ordinary-lunch.mp3',title:'평범한 점심'},
+  {file:'claude-does-it-all.mp3',title:'클로드가 다 해줘'}
 ];
 const audioBuffers=new Map();
 let effectsBuffer;
