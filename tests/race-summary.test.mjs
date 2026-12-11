@@ -4,11 +4,11 @@ import {raceBreakdown,preventedRetirement} from '../docs/race-summary.mjs';
 const state={exitRace:true,me:0,players:[{stress:0}],event:{id:23},stressLimit:3};
 test('settlement explains offset, cap and reservation once',()=>{
  const p={bid:0,points:0,delta:0,raceScore:{base:2,modifier:0,change:2,carried:true}};
- assert.match(raceBreakdown(state,p),/지난 예약 \+1 → 합계 \+1 → 실제 보정 0 \(상한 \+2\)/);
+ assert.match(raceBreakdown(state,p),/지난 이벤트 예약 \+1 → 합계 \+1 → 실제 보정 0 \(상한 \+2\)/);
  p.bid=p.points=1;p.raceScore={base:1,modifier:1,change:2,carried:true};
- assert.match(raceBreakdown(state,p),/지난 예약 \+1 → 합계 \+1 → 실제 보정 \+1/);
+ assert.match(raceBreakdown(state,p),/지난 이벤트 예약 \+1 → 합계 \+1 → 실제 보정 \+1/);
  p.delta=-1;p.raceScore.modifier=0;p.raceScore.change=1;
- assert.match(raceBreakdown(state,p),/트릭 -1, 지난 예약 \+1 → 합계 0 → 실제 보정 0/);
+ assert.match(raceBreakdown(state,p),/트릭 -1, 지난 이벤트 예약 \+1 → 합계 0 → 실제 보정 0/);
 });
 test('gold notice requires crossing back below the actual threshold',()=>{
  for(const limit of [3,5]){

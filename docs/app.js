@@ -1,12 +1,12 @@
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=room-order1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
-import {events,raceEvents,legacyRaceEvents} from './catalog-events.js?v=director-events1';
-import {raceBreakdown,preventedRetirement,settlementRanks,executiveSeats} from './race-summary.mjs?v=executives1';
+import {events,raceEvents,legacyRaceEvents} from './catalog-events.js?v=round-rules2';
+import {raceBreakdown,preventedRetirement,settlementRanks,executiveSeats} from './race-summary.mjs?v=round-rules2';
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement2';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,setMusicScene} from './sound.js?v=office-bgm2';
+import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,setMusicScene} from './sound.js?v=transfer-after-bid1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -148,7 +148,7 @@ function showCatalogGroup(){
  for(let i=0;i<count;i++){
   const card=Number(group)*13+i;
   const title=isEvent?events[i][0]:isSpecial?special[i]:playedLabel(card);
-  const effect=isEvent?((showingRace()&&(raceEventText.get(usesPressure())??(usesPressure()?raceEvents:legacyRaceEvents))[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
+  const effect=isEvent?((s?.event?.id===i?s.event.text:null)||(showingRace()&&(raceEventText.get(usesPressure())??(usesPressure()?raceEvents:legacyRaceEvents))[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
   const item=el('article'),img=el('img');img.alt='';img.loading='lazy';
   img.src=isEvent?'./events/'+i+'.webp?v=leave-laptop1':cardArt[isSpecial?52+i:card];
   item.append(img,isEvent?eventTitle('h3',i,title):el('h3',title),el('p',effect));grid.append(item);
@@ -891,6 +891,7 @@ function eventPanel(id, title, rule, round){
  text.append(el('small',round?round+'라운드 · '+label:label),
   eventTitle(round?'h2':'strong',id,title));
  const flavor=directorEventFlavor[id]||(id===2?'대표가 쿠팡 간식 구매를 흔쾌히 승인합니다.':
+  id===4&&rule===raceEvents[4]?'예상대로 됐네요. 그럼 다음 건도 맡아주세요.':
   id===5?'대표가 신세계 상품권 10만 원을 건넵니다.':
   id===24?'“저는 들어갔을 때부터 그랬는데요.”':id===25?'설명을 끝내기도 전에 대표가 ‘대충’이라는 한마디를 문제 삼아요.':
   id===20?'팀장은 노트북 화면만 보고, 연차 신청서는 책상에 쌓여요.':
@@ -917,7 +918,7 @@ function stressEffect(amount){return amount>0?'스트레스 +'+amount:'스트레
 function appendTrickStress(container,state,trick){
  if(!trick.stressEffects?.length)return;
  const list=el('ul',undefined,'trick-stress');
- list.setAttribute('aria-label','이번 트릭에서 정산에 반영되는 효과');
+ list.setAttribute('aria-label','이번 트릭에서 발생한 정산 후보 효과');
  for(const {seat,amount,card} of trick.stressEffects){
   const source=card===undefined?state.event.title:face(card);
   const item=el('li',state.players[seat].name+' · '+source+' 효과로 ');
@@ -996,7 +997,11 @@ function trickHint(state){
 }
 function roundHint(state){
  switch(state.phase){
-  case 'choose':return state.event.id===11?'고른 카드를 오른쪽 참가자에게 동시에 건네요. 왼쪽에서 받은 카드를 포함한 손패로 비딩해요.':'고른 카드를 동시에 공개해요. 공개한 카드도 손패에 남아 이번 라운드에 쓸 수 있어요.';
+  case 'choose':
+   if(state.event.id===11)return state.bidBeforeTransfer
+    ?'비딩은 확정됐어요. 고른 카드를 오른쪽 참가자에게 동시에 건네고 첫 트릭을 시작해요.'
+    :'고른 카드를 오른쪽 참가자에게 동시에 건네요. 왼쪽에서 받은 카드를 포함한 손패로 비딩해요.';
+   return '고른 카드를 동시에 공개해요. 공개한 카드도 손패에 남아 이번 라운드에 쓸 수 있어요.';
   case 'bid':return '이번 손패는 '+(state.trickCount??5)+'장이에요. 모두 비딩을 제출하면 예측을 동시에 공개해요.'+(state.event.id===9?' '+state.event.text:'');
   case 'bid-revision':return '수정은 모두 고른 뒤 동시에 공개돼요. 고르지 않으면 기존 비딩을 유지해요.';
   case 'play':return trickHint(state);
@@ -1050,7 +1055,8 @@ function bidOutcomes(state){
    panel.append(item);
   }
   panel.append(el('p','비딩을 맞히면 일반적인 카드·이벤트 효과에 따라 스트레스가 최대 1칸 늘거나 줄어요. 라운드당 최대 +2칸이에요.','bid-event-note'));
-  if(state.players[state.me]?.pendingPressure)panel.append(el('p','지난 라운드에서 예약된 스트레스 +1은 이번 비딩을 맞히면 반영돼요.','bid-event-note'));
+  const pending=state.players[state.me]?.pendingPressure;
+  if(pending)panel.append(el('p','지난 라운드에서 예약된 스트레스 '+(pending===-1?'−1':'＋1')+'은 이번 비딩을 맞히면 반영돼요.','bid-event-note'));
   return panel;
  }
  const event=state.event.id;
@@ -1083,7 +1089,7 @@ function scoreCard(state,player,name){
  card.append(el('p','예측 '+player.bid+'번 · 실제 '+player.points+'번 → '+(error?'오차 +'+error:'적중')));
  if(state.exitRace){
   card.append(el('p',raceBreakdown(state,player)),el('p','스트레스 '+player.stress+' / '+state.stressLimit));
-  if(player.pendingPressure&&state.phase==='score')card.append(el('p','〈'+state.event.title+'〉 스트레스 +1 예약 · 다음 라운드 비딩 적중 시 반영'));
+  if(player.pendingPressure&&state.phase==='score')card.append(el('p','〈'+state.event.title+'〉 스트레스 '+(player.pendingPressure===-1?'−1':'+1')+' 예약 · 다음 라운드 비딩 적중 시 반영'));
   return card;
  }
  const effects=[];
@@ -1362,7 +1368,8 @@ function render(motion={}){
   }));
  }
  const board=panel('player-board'), people=el('div',undefined,'people');
- if(motion.newPlay){
+ const transferBids=s.event?.id===11&&s.bidBeforeTransfer;
+ if(transferBids?s.phase==='choose'&&motion.phaseChanged:motion.newPlay){
   const label=el('p',s.event?.id===28&&s.trick===2?'최종 비딩 공개':'비딩 공개','bid-reveal-label');
   label.setAttribute('role','status');
   board.append(label);
@@ -1390,7 +1397,9 @@ function render(motion={}){
   roles.append(badge,playerStatus);
   profile.append(roles);
  }else profile.append(playerStatus);
- if(s.phase==='choose'||s.phase==='bid')profile.append(el('small',p.out?'':s.phase==='bid'?(p.submitted?'비딩 제출 완료':'비딩 중'):(p.submitted?'카드 선택 완료':'카드 선택 중')));
+ if(s.phase==='choose'&&s.event?.id===11&&s.bidBeforeTransfer){
+  profile.append(el('small','비딩 '+p.bid,'bid-badge'),el('small',p.submitted?'전달 선택 완료':'전달 선택 중','bid-tally'));
+ }else if(s.phase==='choose'||s.phase==='bid')profile.append(el('small',p.out?'':s.phase==='bid'?(p.submitted?'비딩 제출 완료':'비딩 중'):(p.submitted?'카드 선택 완료':'카드 선택 중')));
  else if(Number.isInteger(p.bid)){
   profile.append(el('small',p.bid===0 && s.zeroBidRisk?'0번 도전':'비딩 '+p.bid,'bid-badge'),el('small','획득 '+p.points,'bid-tally'));
  }
@@ -1577,6 +1586,7 @@ function render(motion={}){
  if(s.phase==='bid'){
   board.before(actionPanel);
   box.prepend(el('h2',retiredWatching?'다른 참가자가 비딩하는 중':'이번에 몇 번 이길까요?'));
+  if(s.event.id===11&&s.bidBeforeTransfer)box.append(el('p','비딩을 제출한 뒤에 전달할 카드 한 장을 골라요.','rule-hint'));
   if(!me.out){
    if(me.submitted)box.append(el('p','내 예측 '+s.myBid+'번 · 다른 참가자의 비딩을 기다리고 있어요.',motion.bidSubmitted?'bid-wait motion-bid-saved':'bid-wait'));
    else{
