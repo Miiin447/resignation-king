@@ -1273,16 +1273,24 @@ html[data-game-motion=off] #game .hand-card-slot > .playing-card { transition:no
 .music-player #music-list-open { flex:none; min-height:24px; padding:2px 7px; font-size:11px; }
 #music-list-dialog {
  width:min(390px,calc(100% - 24px)); max-height:calc(100dvh - 24px);
- padding:14px; border:1px solid var(--line); border-radius:12px;
+ padding:14px; overflow:hidden; border:1px solid var(--line); border-radius:12px;
  background:#fffdf7; color:#263b32;
 }
 #music-list-dialog[open] { display:flex; flex-direction:column; }
 #music-list-dialog::backdrop { background:#18251f80; }
 .music-list-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .music-list-heading h2 { margin:0; font-size:18px; }
-#music-list { min-height:0; overflow:auto; overscroll-behavior:contain; list-style:none; padding:3px; margin:8px 0 0; }
+#music-list-dialog { --music-exclude-width:70px; }
+.music-list-heading,#music-list-status { flex:none; }
+.music-list-scroll { min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; margin-top:8px; padding:0 3px 3px; }
+.music-list-columns,#music-list li { display:grid; grid-template-columns:minmax(0,1fr) var(--music-exclude-width); gap:6px; align-items:center; }
+.music-list-columns { position:sticky; top:0; z-index:1; padding:4px 0; background:#fffdf7; color:#4b6154; font-size:12px; }
+.music-list-columns span:last-child { text-align:center; }
+#music-list { list-style:none; padding:0; margin:0; }
 #music-list li + li { margin-top:4px; }
-#music-list button { display:block; width:100%; min-height:36px; text-align:start; font-size:14px; }
+#music-list button { display:flex; align-items:center; gap:6px; min-width:0; width:100%; min-height:38px; padding:5px 8px; text-align:start; font-size:14px; }
+#music-list button span { min-width:0; overflow-wrap:anywhere; }
+#music-list button[aria-current=true]::after { content:"현재 곡"; flex:none; margin-inline-start:auto; font-size:10px; }
 #music-list button[aria-current=true] { background:#235847; color:#fff; }
 #music-list-status { margin:6px 0 0; font-size:13px; }
 @media(max-width:670px) {
@@ -1303,10 +1311,8 @@ html[data-game-motion=off] #game .hand-card-slot > .playing-card { transition:no
 .music-player #music-pause { flex:none; min-width:27px; min-height:24px; padding:2px 5px; font-size:12px; }
 @media(max-width:670px) { header .music-player #music-pause { min-height:20px; padding-block:1px; } }
 
-#music-list li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:center; }
-.music-exclude { display:flex; align-items:center; gap:3px; font-size:11px; white-space:nowrap; }
-.music-exclude input { flex:none; margin:0; }
-#music-list button { overflow-wrap:anywhere; }
+#music-list .music-exclude { display:grid; place-items:center; width:100%; min-height:38px; cursor:pointer; }
+#music-list .music-exclude input { width:17px; height:17px; padding:0; margin:0; accent-color:#235847; cursor:pointer; }
 
 body header .music-player :is(#music-pause,#music-next) {
  display:grid; place-items:center; flex:none;
