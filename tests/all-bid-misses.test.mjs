@@ -72,10 +72,47 @@ test('the rule and 6/4 retirement thresholds are fixed at room creation',async()
  const old=await send('old',{type:'create',name:'Old'});
  const full=await send('full',{type:'create',name:'Full',allBidMissV1:true});
  const short=await send('short',{type:'create',name:'Short',allBidMissV1:true,mode:'short'});
+ const latest=await send('latest',{type:'create',name:'Latest',allBidMissV1:true,bidErrorPenaltyV1:true});
+ assert.equal(latest.bidErrorPenaltyV1,true);
+ assert.equal(full.bidErrorPenaltyV1,undefined);
+ await assert.rejects(send('full',{type:'join',name:'Full',code:latest.code,allBidMissV1:true}),/새로고침/);
+ assert.equal((await send('full',{type:'pulse',code:full.code,allBidMissV1:true,bidErrorPenaltyV1:true})).bidErrorPenaltyV1,undefined);
  assert.equal(old.allBidMissV1,undefined);
  assert.deepEqual([full.allBidMissV1,full.maxRounds,full.stressLimit],[true,7,6]);
  assert.deepEqual([short.allBidMissV1,short.maxRounds,short.stressLimit],[true,4,4]);
  await assert.rejects(send('old',{type:'join',name:'Old',code:full.code}),/새로고침/);
  assert.equal((await send('old',{type:'pulse',code:old.code,allBidMissV1:true})).allBidMissV1,undefined);
  assert.equal((await send('full',{type:'pulse',code:full.code,allBidMissV1:true})).allBidMissV1,true);
+});
+
+test('positive bids lose the absolute error, and missed zero bids lose the round number',()=>{
+ const s=fixture(23,[3,1,0,0,1],[1,3,1,0,1],[2,2,2,0,0],{bidErrorPenaltyV1:true});
+ settle(s);
+ assert.deepEqual(s.players.map(p=>p.raceScore.base),[-2,-2,-3,2,1]);
+ assert.deepEqual(s.players.map(p=>p.stress),[0,0,-1,2,1]);
+ const v=view(s,'p0');
+ assert.equal(v.bidErrorPenaltyV1,true);
+ assert.match(raceBreakdown(v,v.players[0]),/실제 스트레스 변화 −2/);
+});
+
+test('late zero bids use the full round number before the −5 floor',()=>{
+ for(const [mode,round,maxRounds] of [['short',4,4],['standard',7,7]]){
+  const s=fixture(23,[0,0,0],[1,1,1],[2,-2,0],{bidErrorPenaltyV1:true,mode,round,maxRounds});
+  settle(s);
+  assert.deepEqual(s.players.map(p=>p.raceScore.base),[-round,-round,-round]);
+  assert.deepEqual(s.players.map(p=>p.stress),[2-round,-5,Math.max(-5,-round)]);
+  assert.equal(s.players[1].raceScore.stressFloorApplied,-5);
+ }
+});
+
+test('saved rooms still use fixed loss and a valid rescued bid retains its hit reward',()=>{
+ const previous=fixture(23,[3,1,0],[1,3,1],[0,0,0]);
+ settle(previous);
+ assert.deepEqual(previous.players.map(p=>p.stress),[-1,-1,-1]);
+ assert.equal(view(previous,'p0').bidErrorPenaltyV1,undefined);
+ const current=fixture(23,[1,3,0],[2,0,0],[0,-4,0],{bidErrorPenaltyV1:true});
+ current.history=[{winner:1,table:[{seat:0,card:60},{seat:1,card:12}]}];
+ settle(current);
+ assert.deepEqual(current.players.map(p=>p.stress),[1,-5,2]);
+ assert.equal(current.players[0].raceScore.excused,true);
 });
