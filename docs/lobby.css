@@ -999,3 +999,23 @@ main:has(#game[data-stage=match]) > #error:empty { display:none; }
  #game[data-stage=match] .play-arena .trick-table { --card-width:min(8dvh,calc((100cqw - 25px) / 6)); }
  #game[data-stage=match] .table-area:has(.trick-table):not(:has(.last-trick)) .trick-result { display:none; }
 }
+
+@media (max-height:530px) {
+ #game[data-stage=match] .room-title p { display:none; }
+ #game[data-stage=match] .trick-mast { flex-wrap:nowrap; }
+ #game[data-stage=match] .trick-mast h2 { flex:none; }
+ #game[data-stage=match] .trick-mast .turn-banner {
+  min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+ }
+ #game[data-stage=match] .trick-status {
+  flex-wrap:nowrap; gap:3px; margin:3px 0; padding:0;
+ }
+ #game[data-stage=match] .trick-status span {
+  min-width:0; padding:2px 3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+ }
+ #game[data-stage=match] .trick-status span:first-child { flex:none; }
+ #game[data-stage=match] .table-area { padding:3px 5px; }
+ #game[data-stage=match] .table-area .played-by { font-size:9px; }
+ #game[data-stage=match] .hand-progress { white-space:nowrap; }
+ #game[data-stage=match] .hand-area h3 { margin:0; }
+}

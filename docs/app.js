@@ -1356,6 +1356,7 @@ function render(motion={}){
    },false,'open'),leaveControl);
    const hint=roundHint(s);
    if(hint)contents.append(el('p',hint,'match-hint'));
+   contents.append(el('p',roomTitle.lastChild.textContent,'match-hint'));
    if(s.spectators?.length)contents.append(el('p','관전자 · '+s.spectators.join(', '),'match-hint'));
    settings.showModal();
   }));
@@ -1454,7 +1455,8 @@ function render(motion={}){
    if(trump>=0)status.append(el('span','으뜸패 · '+symbols[trump]));
    const standing=leader?'현재 선두 · '+label(leader.copiedCard??leader.card)+' ('+s.players[leader.seat].name+')':
     s.table.length?'승리 후보 대기 · 은총은 이 트릭에서 져요.':'첫 카드 대기';
-   status.append(el('span',standing));
+   const leaderStatus=el('span',standing);leaderStatus.title=standing;
+   status.append(leaderStatus);
    box.append(status);
   }
   tableArea.append(el('h3','테이블','table-heading'));
