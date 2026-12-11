@@ -54,12 +54,12 @@ function fixture(){
    const input=$('nick');input.value=name;input.handlers.input?.({inputType:'insertText',isComposing:false});
   };
   const list=()=>$('presence-aliases').children.map(row=>row.children.map(cell=>cell.textContent));
-  return {...api,edit,list,saved,$};
+  return {...api,edit,list,saved,$,confirm:()=>$('confirm-nick').onclick()};
  }
  return {send,browser,active};
 }
 
-test('two people entering by invite after typing a name appear in another browser without relying on blur',async()=>{
+test('two people must confirm a name before joining by invite and appear in another browser',async()=>{
  globalThis.window={addEventListener(){}};
  Object.defineProperty(globalThis,'navigator',{value:{onLine:true},configurable:true});
  const game=fixture();
@@ -67,6 +67,8 @@ test('two people entering by invite after typing a name appear in another browse
  const observer=game.browser('viewer');
  const a=game.browser('a'), b=game.browser('b',{saved:new Map([[aliasKey,'']])});
  a.edit('예시 가');b.edit('예시 나');
+ await assert.rejects(a.enter('join',lobby.code),/확인/);
+ a.confirm();b.confirm();
  await a.enter('join',lobby.code);await b.enter('join',lobby.code);
  await new Promise(resolve=>setImmediate(resolve));
  observer.openPresence();
@@ -85,7 +87,8 @@ test('autofill alone remains private on join and pulse; a previously public lega
  const lobby=await game.send('host',{type:'create',name:'호스트',mode:'short'});
  const saved=new Map([['test-name','저장된 이름']]);
  const a=game.browser('a',{saved});
- await a.enter('join',lobby.code);
+ await assert.rejects(a.enter('join',lobby.code),/확인/);
+ await game.send('a',{type:'join',code:lobby.code,name:'저장된 이름'});
  const b=game.browser('b',{saved:new Map([['test-name','이전공개']]),session:new Map([[aliasKey,'이전공개']])});
  await b.enter('join',lobby.code);
  const untouched=game.browser('a',{saved});

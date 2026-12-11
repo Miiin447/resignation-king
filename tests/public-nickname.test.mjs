@@ -9,16 +9,16 @@ const source=app.slice(app.indexOf('const nickInput='),app.indexOf('const presen
 function browser(store,legacy=null){
  const sent=[],events={},inputEvents={},errors=[];
  const nick={value:'게임별명',focus(){},addEventListener:(k,f)=>{inputEvents[k]=f}};
- const note={textContent:''};
+ const note={textContent:''},confirm={};
  const scope={
-  $:id=>id==='nick'?nick:note,key:'test',s:null,gameAlias,
+  $:id=>id==='nick'?nick:id==='confirm-nick'?confirm:note,key:'test',s:null,gameAlias,
   localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},
   sessionStorage:{getItem:()=>legacy},
   window:{addEventListener:(k,f)=>{events[k]=f}},
   clearTimeout(){},setTimeout:f=>f(),error:m=>errors.push(m)
  };
- const api=runInNewContext(source+'\nupdatePresence=track; ({publish:publishPresence, room(state){s=state;publishPresence()}});', {...scope,track:(...args)=>sent.push(args)});
- return {nick,note,sent,events,inputEvents,errors,...api};
+ const api=runInNewContext(source+'\nupdatePresence=track; ({publish:publishPresence,confirmedNickname,room(state){s=state;publishPresence()}});', {...scope,track:(...args)=>sent.push(args)});
+ return {nick,note,confirm,sent,events,inputEvents,errors,...api};
 }
 const aliasKey='test-presence-consent';
 test('an autofilled game nickname with no known public preference remains anonymous',()=>{
@@ -27,9 +27,11 @@ test('an autofilled game nickname with no known public preference remains anonym
  assert.deepEqual(tab.sent,[['main','']]);
  assert.equal(store.has(aliasKey),false);
 });
-test('entering the nickname publishes by default and survives reload in the main lobby and waiting room',()=>{
+test('confirming the nickname publishes and survives reload in the main lobby and waiting room',()=>{
  const store=new Map(),tab=browser(store);
- tab.nick.value='새별명';tab.inputEvents.change();
+ tab.nick.value='새별명';tab.inputEvents.input();
+ assert.equal(tab.confirmedNickname(),'');
+ tab.confirm.onclick();
  assert.deepEqual(tab.sent.at(-1),['main','새별명']);
  const again=browser(store);again.publish();
  assert.deepEqual(again.sent.at(-1),['main','새별명']);
@@ -42,7 +44,7 @@ test('previous opt-outs stay anonymous on load until the player confirms the nam
  other.events.storage({key:aliasKey,newValue:''});
  assert.deepEqual(other.sent.at(-1),['main','']);
  assert.equal(store.get(aliasKey),'');
- assert.match(other.note.textContent,/공개됩니다.*Enter/);
+ assert.match(other.note.textContent,/공개됩니다.*확인/);
  other.inputEvents.keydown({key:'Enter',isComposing:true});
  assert.equal(store.get(aliasKey),'');
  other.nick.value='확인한별명';other.inputEvents.keydown({key:'Enter',preventDefault(){}});
@@ -50,19 +52,21 @@ test('previous opt-outs stay anonymous on load until the player confirms the nam
  const legacy=browser(new Map(),'');
  legacy.publish();
  assert.deepEqual(legacy.sent.at(-1),['main','']);
- legacy.inputEvents.change();
+ legacy.confirm.onclick();
  assert.deepEqual(legacy.sent.at(-1),['main','게임별명']);
 });
-test('clearing a public nickname removes the name without creating an opt-out',()=>{
+test('an edited or empty nickname cannot be used before confirmation',()=>{
  const store=new Map([[aliasKey,'이전별명']]),tab=browser(store);
- tab.nick.value='';tab.inputEvents.change();
- assert.deepEqual(tab.sent.at(-1),['main','']);
- tab.nick.value='새별명';tab.inputEvents.change();
+ tab.nick.value='';tab.inputEvents.input();
+ assert.equal(tab.confirmedNickname(),'');
+ tab.nick.value='새별명';tab.inputEvents.input();
+ assert.equal(tab.confirmedNickname(),'');
+ tab.confirm.onclick();
  assert.deepEqual(tab.sent.at(-1),['main','새별명']);
 });
 test('a failed preference write does not publish the newly entered nickname',()=>{
  const store=new Map();store.set=()=>{throw Error('denied')};
- const tab=browser(store);tab.inputEvents.change();
+ const tab=browser(store);tab.confirm.onclick();
  assert.deepEqual(tab.sent.at(-1),['main','']);
  assert.equal(tab.errors.length,1);
 });

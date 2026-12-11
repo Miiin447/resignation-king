@@ -322,6 +322,8 @@ header > strong { flex:none; }
 .lobby-identity { display:grid; grid-template-columns:auto minmax(110px,270px) auto auto; justify-content:start; }
 .lobby-identity input { width:100%; min-width:0; }
 .lobby-identity .lobby-nick-note { grid-column:1/-1; font-size:13px; }
+.lobby-identity .lobby-nick-input { display:flex; gap:4px; min-width:0; }
+.lobby-identity .lobby-nick-input #confirm-nick { flex:none; white-space:nowrap; }
 .lobby-identity button { min-height:42px; }
 .room-title { min-width:0; overflow-wrap:anywhere; }
 .room-title .meta { margin-top:2px; }

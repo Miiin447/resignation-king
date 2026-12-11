@@ -44,7 +44,7 @@ layout: null
   <div class="resign-hero"><img src="./resign-pocket.webp" alt="직원이 재킷 안주머니에서 사직서 봉투를 꺼낸다."></div>
 </section>
 <section class="lobby-controls" aria-label="회의실 로비">
-<div class="lobby-identity"><label for="nick">게임 별명</label><input id="nick" maxlength="12" placeholder="어떤 이름으로 출근할까요?" autocomplete="off" aria-describedby="public-nick-note"><button type="button" id="open-avatar" data-sound="open">아바타 · 랜덤</button><button type="button" id="open-lobby-guide" data-sound="open">게임 방법</button><button id="invite" data-sound="none" hidden>초대받은 방 입장</button><small id="public-nick-note" class="lobby-nick-note"></small></div>
+<div class="lobby-identity"><label for="nick">게임 별명</label><div class="lobby-nick-input"><input id="nick" maxlength="12" placeholder="어떤 이름으로 출근할까요?" autocomplete="off" aria-describedby="public-nick-note"><button type="button" id="confirm-nick" aria-label="게임 별명 확인">확인</button></div><button type="button" id="open-avatar" data-sound="open">아바타 · 랜덤</button><button type="button" id="open-lobby-guide" data-sound="open">게임 방법</button><button id="invite" data-sound="none" hidden>초대받은 방 입장</button><small id="public-nick-note" class="lobby-nick-note" role="status"></small></div>
 <button type="button" id="lobby-presence" class="lobby-presence" aria-haspopup="dialog" aria-controls="presence-dialog"><span id="presence-counts">접속 현황을 확인하는 중…</span></button>
 <nav class="lobby-tabs" aria-label="로비 메뉴">
  <button type="button" data-lobby-tab="rooms" aria-pressed="true">방 목록</button>
