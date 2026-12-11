@@ -65,7 +65,7 @@ test('background music shuffles by scene, skips on request, advances on end and 
  audio.nextMusic();await settle();
  assert.equal(actual(),'confidential-file.mp3');
  assert.equal(titles.at(-1).title,'The Confidential File');
- t.mock.method(Math,'random',()=>.5);
+ t.mock.method(Math,'random',()=>.3);
  begun.at(-1).onended();await settle();
  assert.equal(actual(),'confidential-file-alt.mp3');
  assert.equal(titles.at(-1).title,'The Sealed Dossier');
@@ -90,6 +90,9 @@ test('background music shuffles by scene, skips on request, advances on end and 
  assert.equal(actual(),'resignation-king.mp3');
  assert.equal(titles.at(-1).title,'퇴사킹');
  audio.setMusicScene('match');await settle();
+ assert.equal(actual(),'see-you-tomorrow-maybe.mp3');
+ assert.equal(titles.at(-1).title,'내일 봐요 아마도');
+ audio.nextMusic();await settle();
  assert.equal(actual(),'pretending-not-to-know.mp3');
  assert.equal(titles.at(-1).title,'모르는 척');
  assert.ok(fetched.some(([file,search])=>file==='office-effects.wav'&&!search));
