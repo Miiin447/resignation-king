@@ -27,11 +27,13 @@ function summarize(state){
 export function connectLobbyPresence(client,id,render,onRoomCreated){
  const channel=client.channel('resignation-king:lobby-presence:v1',{config:{presence:{key:id,enabled:true}}});
  let desired, published, synced=false, joined=false, publishing=false, retry;
- let paused=false, acknowledged=false, generation=0;
+ const listeners=new AbortController();
+ const listen=(name,fn)=>window.addEventListener(name,fn,{signal:listeners.signal});
+ let closed=false, paused=false, acknowledged=false, generation=0;
  const initialTimeout=setTimeout(()=>render(null,'unavailable'),12000);
 
  function refresh(){
-  if(!joined||!synced||!acknowledged||paused||!navigator.onLine)return;
+  if(closed||!joined||!synced||!acknowledged||paused||!navigator.onLine)return;
   clearTimeout(initialTimeout);
   render(summarize(channel.presenceState()));
  }
@@ -41,7 +43,7 @@ export function connectLobbyPresence(client,id,render,onRoomCreated){
   render(null,'unavailable');
  }
  async function publish(){
-  if(!joined||paused||!navigator.onLine||publishing||!desired||desired===published)return;
+  if(closed||!joined||paused||!navigator.onLine||publishing||!desired||desired===published)return;
   const payload=desired, attempt=generation;
   publishing=true;
   let result;
@@ -60,6 +62,7 @@ export function connectLobbyPresence(client,id,render,onRoomCreated){
  }
  channel.on('broadcast',{event:'room-created'},onRoomCreated);
  channel.on('presence',{event:'sync'},()=>{synced=true;refresh()}).subscribe(status=>{
+  if(closed)return;
   clearTimeout(retry);
   generation++;
   joined=status==='SUBSCRIBED';
@@ -68,12 +71,12 @@ export function connectLobbyPresence(client,id,render,onRoomCreated){
   if(!joined){synced=false;unavailable()}
   publish();
  });
- window.addEventListener('offline',unavailable);
- window.addEventListener('online',()=>{
+ listen('offline',unavailable);
+ listen('online',()=>{
   published=undefined;
   publish();
  });
- window.addEventListener('pagehide',()=>{
+ listen('pagehide',()=>{
   paused=true;
   generation++;
   published=undefined;
@@ -81,7 +84,7 @@ export function connectLobbyPresence(client,id,render,onRoomCreated){
   clearTimeout(retry);
   if(joined)channel.untrack().catch(()=>{});
  });
- window.addEventListener('pageshow',()=>{
+ listen('pageshow',()=>{
   if(!paused)return;
   paused=false;
   publish();
@@ -93,7 +96,11 @@ export function connectLobbyPresence(client,id,render,onRoomCreated){
   clearTimeout(retry);
   publish();
  }
- return {update, notifyRoomCreated(){
+ return {update, disconnect(){
+  closed=true;generation++;
+  listeners.abort();clearTimeout(retry);clearTimeout(initialTimeout);
+  client.removeChannel(channel).catch(()=>{});
+ },notifyRoomCreated(){
   if(joined && !paused)channel.send({type:'broadcast',event:'room-created',payload:{}}).catch(()=>{});
  }};
 }

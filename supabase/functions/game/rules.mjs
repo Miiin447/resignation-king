@@ -386,7 +386,7 @@ export function expireSeats(s,seats,disconnected=[],now=Date.now()){
  if(s.phase==='lobby'){
   const expired=s.players.filter(p=>seats.includes(p.seat));
   s.expiredLobby=[...(s.expiredLobby??[]),...expired.map(p=>p.uid)].slice(-24);
-  for(const p of expired)delete s.presence[p.uid];
+  for(const p of expired){delete s.presence[p.uid];delete s.lobbyActivity?.[p.uid]}
   s.players=s.players.filter(p=>!seats.includes(p.seat));
   s.players.forEach((p,i)=>{p.seat=i});
   if(!s.players.length)s.phase='closed';
