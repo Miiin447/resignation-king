@@ -918,6 +918,8 @@ const notificationPrompt=$('lobby-notification-prompt');
 const notificationAllow=$('lobby-notification-allow');
 const notificationEnable=$('lobby-notification-enable');
 const notificationLater=$('lobby-notification-later');
+const notificationHelp=$('lobby-notification-help'), notificationGuide=$('notification-help');
+const notificationDesktop=matchMedia('(hover: hover) and (pointer: fine)');
 const canNotify=window.isSecureContext&&typeof Notification!=='undefined'&&typeof Notification.requestPermission==='function';
 let notificationWorker, notificationRequestFailed=false;
 function initializeCallNotifications(storage, key, permission){
@@ -942,7 +944,7 @@ function updateLobbyNotification(enabled,permission){
  else if(permission==='granted')state='active';
  else if(permission==='denied'){
   state='blocked';title='브라우저에서 호출 알림을 차단했어요.';
-  detail='다른 탭에서도 받으려면 주소창의 사이트 설정에서 알림을 허용해 주세요.';
+  detail='주소창의 사이트 설정에서 알림을 허용해 주세요.';
  }else if(!canNotify||notificationRequestFailed){
   state='unsupported';title='게임 화면에서 호출 알림을 받을 수 있어요.';
   detail='이 브라우저에서는 다른 탭으로 알림을 보낼 수 없어요.';
@@ -959,6 +961,7 @@ function updateLobbyNotification(enabled,permission){
  notificationEnable.hidden=state!=='off';
  notificationAllow.hidden=state!=='permission';
  notificationLater.hidden=state!=='permission'||localStorage.getItem(notificationPromptKey)!==null;
+ updateNotificationHelp();
 }
 function updateNotificationSetting(){
  const enabled=callNotificationsEnabled(), permission=canNotify?Notification.permission:undefined;
@@ -1013,6 +1016,17 @@ notificationLater.onclick=()=>{
  updateNotificationSetting();
  notificationAllow.focus();
 };
+function updateNotificationHelp(){
+ notificationHelp.hidden=notificationPrompt.dataset.state!=='blocked'||!notificationDesktop.matches;
+ if(notificationHelp.hidden&&notificationGuide.open)notificationGuide.close();
+}
+notificationHelp.onclick=()=>{
+ if(notificationHelp.hidden)return;
+ const image=$('notification-help-image');
+ if(!image.hasAttribute('src'))image.src='./notification-help-chrome.webp';
+ notificationGuide.showModal();
+};
+notificationDesktop.addEventListener('change',updateNotificationHelp);
 window.addEventListener('focus',updateNotificationSetting);
 async function showCallNotification(body,isCurrent){
  if(!document.hidden||!canShowCallNotification())return;
