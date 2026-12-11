@@ -364,7 +364,7 @@ function updateCountdown(){
  }
 }
 function startHeartbeat(){
- heartbeat??=new Worker(new URL('./heartbeat.js?v=spectator-presence1',import.meta.url));
+ heartbeat??=new Worker(new URL('./heartbeat.js?v=resume-pulse1',import.meta.url));
  heartbeat.onmessage=({data})=>{if(s?.code===data.code)accept(data)};
  const endpoint=client?url+'/functions/v1/game':new URL('./api/game',location.href).href;
  const headers={'Content-Type':'application/json',...(client?{apikey:publishableKey,'x-office-session':token}:{Authorization:'Bearer '+token})};
@@ -674,7 +674,8 @@ async function applyPeerSnapshot([shared,tags,signature]){
  accept({...shared,me:s.me,hand:s.hand,legal:s.legal,myBid:s.myBid,spectating:s.spectating,signalTopic:s.signalTopic,peerTag});
 }
 function accept(next,sentChat=false){
- if(s&&s.code===next.code&&s.version>next.version)return;
+ if(s&&s.code===next.code&&(s.version>next.version||
+  (s.version===next.version&&s.serverNow>next.serverNow)))return;
  if(next.timedOut||next.roomAccessExpired){
   s=next;sessionStorage.setItem(key+'-notice',next.timedOut?'재접속 시간이 지나 이 경기에서 탈락했어요.':'방 접속 시간이 지나 로비로 돌아왔어요.');
   returnToEntrance();return;
@@ -696,7 +697,11 @@ function accept(next,sentChat=false){
  soundForUpdate(s,next);
  s=next;synchronizedAt=performance.now();
  announceLobbyReady(.17);
- entrance.hidden=true;localStorage.setItem(roomKey,s.code);
+ entrance.hidden=true;
+ if(first){
+  sessionStorage.setItem(roomKey,s.code);
+  localStorage.setItem(roomKey,s.code);
+ }
  publishPresence();
  updateRoomGuide(next);
  renderChat(chat??[],version,sentChat);
@@ -759,6 +764,7 @@ async function action(type,value){
 }
 function returnToEntrance(){
  if(localStorage.getItem(roomKey)===s?.code)localStorage.removeItem(roomKey);
+ sessionStorage.setItem(roomKey,'');
  updatePresence?.('hidden');
  roomPeers?.close();
  clearTimeout(peerRefreshTimer);
@@ -789,7 +795,7 @@ async function leaveRoom(){
  }
 }
 window.addEventListener('storage',e=>{
- if(s && e.key===key+'-room' && e.oldValue===s.code && e.newValue===null)location.replace(location.pathname);
+ if(s && e.key===roomKey && e.oldValue===s.code && e.newValue===null)returnToEntrance();
 });
 const specialNotes = [
  ['찾으시는 분은 오늘 연차입니다.','일반 카드에 집니다.'],
@@ -1646,11 +1652,12 @@ $('game-feedback').onsubmit=async event=>{
 $('create').onclick=()=>run(()=>enter('create'));
 $('invite').onclick=()=>run(()=>enter('join',invite));
 $('reload-rooms').onclick=listRooms;
-const saved=localStorage.getItem(roomKey);
+const sharedRoom=localStorage.getItem(roomKey);
+const saved=sessionStorage.getItem(roomKey)??sharedRoom;
 const restored=!previewOnly&&saved&&(!invite||invite===saved)
  ?run(async()=>{await ready;accept(await request({type:'pulse',code:saved}))})
  :undefined;
-roomInAnotherTab=!!(saved&&invite&&invite!==saved);
+roomInAnotherTab=!!(sharedRoom&&(!saved||(invite&&invite!==saved)));
 startPresence(restored);
 function refreshVisibleLobby(){
  listRooms();
