@@ -2,8 +2,8 @@ import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=flavor-20261211-2';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=hair-mask1';
-import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents,cardRulesV2Catalog} from './catalog-events.js?v=card-rules2';
-import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels} from './race-summary.mjs?v=card-rules2';
+import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents,cardRulesV2Catalog,balanceRulesCatalog} from './catalog-events.js?v=balance1';
+import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels,stressValue,negativeStressStamp} from './race-summary.mjs?v=balance1';
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
@@ -208,7 +208,7 @@ function specialEffect(index,race){
  if(index===3&&(!s||s.noEscapePenalty))return '일반 카드에 집니다. 패배형 카드만 나오면 먼저 낸 카드가 이길 수 있어요.';
  if(index===9){
   const reduced=!s||s.phase==='lobby'||s.rebalancedBlessing;
-  const effect='이 트릭에서는 반드시 집니다. 라운드 정산 때 나를 제외한 재직자 모두에게 스트레스 '+(reduced?'−1':'−2')+'. 비딩 결과와 무관하며 최저 0칸이에요.';
+  const effect='이 트릭에서는 반드시 집니다. 라운드 정산 때 나를 제외한 재직자 모두에게 스트레스 '+(reduced?'−1':'−2')+'. 비딩 결과와 무관하며 '+(!s||s.balanceRulesV1?'이미 0 이하라면 그대로예요.':'최저 0칸이에요.');
   return reduced?effect+' 라운드마다 50% 확률로 덱에 들어가요.':effect;
  }
  if(index===8 && race && (!s||s.teamsLossBonus))return '패배형 카드예요. 이 트릭에서 지면 나에게 스트레스 +1. 비딩 적중 시 정산에 반영해요. 이기면 추가 효과가 없어요.';
@@ -227,7 +227,7 @@ function showCatalogGroup(){
  for(let i=0;i<count;i++){
   const card=Number(group)*13+i;
   const title=isEvent?events[i][0]:isSpecial?special[i]:playedLabel(card);
-  const revisedText=((!s||s.cardRulesV2)?cardRulesV2Catalog[i]:null)??((!s||s.rebalancedEvents)?rebalancedRaceEvents[i]:null);
+  const revisedText=((!s||s.balanceRulesV1)?balanceRulesCatalog[i]:null)??((!s||s.cardRulesV2)?cardRulesV2Catalog[i]:null)??((!s||s.rebalancedEvents)?rebalancedRaceEvents[i]:null);
   const effect=isEvent?((s?.event?.id===i?s.event.text:null)||revisedText||(showingRace()&&(raceEventText.get(usesPressure())??(usesPressure()?raceEvents:legacyRaceEvents))[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
   const item=el('article'),img=el('img');img.alt='';img.loading='lazy';
   img.src=isEvent?'./events/'+i+'.webp?v='+(i===32?'leave-empty-seats1':'leave-laptop1'):cardArt[isSpecial?52+i:card];
@@ -435,7 +435,7 @@ function measureSkippedRead(version){
 }
 const roomChanges=new Set(['start','bid','revise-bid','choose','play','next','chat']);
 async function request(a){
- a={...a,cardRulesV2:true};
+ a={...a,cardRulesV2:true,balanceRulesV1:true};
  if(['create','join','recover'].includes(a.type))a={...a,lobbyIdleV1:true};
  if(['create','join','recover','spectate','lobby-chat-send','feedback-submit'].includes(a.type))
   a={...a,roomRelease:2,confirmedNickname:confirmedNickname()};
@@ -502,7 +502,7 @@ function updateCountdown(){
  }
 }
 function startHeartbeat(){
- heartbeat??=new Worker(new URL('./heartbeat.js?v=card-rules2',import.meta.url));
+ heartbeat??=new Worker(new URL('./heartbeat.js?v=balance1',import.meta.url));
  heartbeat.onmessage=({data})=>{if(s?.code===data.code)accept(data)};
  const endpoint=client?url+'/functions/v1/game':new URL('./api/game',location.href).href;
  const headers={'Content-Type':'application/json',...(client?{apikey:publishableKey,'x-office-session':token}:{Authorization:'Bearer '+token})};
@@ -1253,7 +1253,8 @@ function trumpSuit(event,trick,trickCount=5){
  return event<4?event:event===22?2:event===8?(trick<=Math.ceil(trickCount/2)?0:1):-1;
 }
 function lowWins(event,suit){return event===6||(event===17&&suit===2)}
-function playedEffect(entry,table){
+function playedEffect(entry,table,silencedCall){
+ if(silencedCall===entry.seat)return ' · 호출 우선권 없음';
  if(entry.copiedCard!==undefined)return ' · '+label(entry.copiedCard)+' 복사';
  if(entry.card===63){
   const lead=table.find(play=>play.card<52);
@@ -1303,31 +1304,32 @@ function appendTrickStress(container,state,trick){
  }
  container.append(list);
 }
-function trickReason(result,event,trick,trickCount){
+function trickReason(result,event,trick,trickCount,balanceRules){
  const held=result.table.find(entry=>entry.holds!==undefined);
- const reason=baseTrickReason(result,event,trick,trickCount);
+ const neutralized=result.silencedCall===undefined?'':'첫 대표 직통 호출은 우선권을 잃었어요. ';
+ const reason=neutralized+baseTrickReason(result,event,trick,trickCount,balanceRules);
  if(!held)return reason;
  const target=result.table.find(entry=>entry.seat===held.holds);
  return label(target.card)+'에 보류 도장이 찍혔어요. '+reason;
 }
-function baseTrickReason(result,event,trick,trickCount){
+function baseTrickReason(result,event,trick,trickCount,balanceRules){
  const heldSeats=new Set(result.table.filter(entry=>entry.holds!==undefined).map(entry=>entry.holds));
  const lead=result.table.find(entry=>entry.card<52)?.card;
  const winner=result.table.find(t=>t.seat===result.winner);
  if(winner.copiedCard!==undefined && result.table.some(t=>t.card===winner.copiedCard && heldSeats.has(t.seat)))return '원본은 보류됐고 '+label(winner.copiedCard)+'를 복사한 최종_진짜최종이 이겼어요.';
  if(winner.copiedCard!==undefined)return '최종_진짜최종이 '+label(winner.copiedCard)+'를 복사해 원본과 동률로 앞섰어요.';
  const card=winner.card;
- const others=result.table.filter(t=>t.seat!==result.winner&&!heldSeats.has(t.seat)).map(t=>t.copiedCard??t.card);
+ const others=result.table.filter(t=>t.seat!==result.winner&&t.seat!==result.silencedCall&&!heldSeats.has(t.seat)).map(t=>t.copiedCard??t.card);
  if(winner.card===63 && lead!==undefined)return '저희 회사가 하겠습니다가 '+symbols[Math.floor(lead/13)]+' 14가 되어 이겼어요.';
  const isCall=c=>c===55||c===56;
  const isCapture=c=>c===57||c===58;
  if(card>=52){
-  if(isCapture(card)&&event!==15&&others.some(isCall)){
+  if(isCapture(card)&&(event!==15||balanceRules)&&others.some(isCall)){
    return others.some(isCapture)?'호출을 막은 캡처 두 장 중 먼저 나온 카드예요.':'업무 지시 캡처로 대표 직통 호출을 막았어요.';
   }
-  if(isCall(card)){
+  if(isCall(card)&&winner.seat!==result.silencedCall){
    if(others.some(isCall))return '대표 직통 호출 두 장 중 먼저 나온 카드예요.';
-   if(event===15&&others.some(isCapture))return '오늘은 캡처가 호출을 막을 수 없어 대표 직통 호출이 이겼어요.';
+   if(event===15&&!balanceRules&&others.some(isCapture))return '오늘은 캡처가 호출을 막을 수 없어 대표 직통 호출이 이겼어요.';
    return '대표 직통 호출이 이번 트릭에서 가장 강한 카드예요.';
   }
   if(heldSeats.size)return '보류 후 남은 승리 후보 중 '+face(card)+' 카드가 우선이에요.';
@@ -1403,7 +1405,8 @@ function withCardNote(card,node){
 
  const wrap=el('span',undefined,'special-card');
  const tip=el('span',undefined,'card-note');tip.hidden=true;
- const activeEffect=event===15&&index===2?'오늘은 호출 방어가 무효예요. 호출과 일반 카드에 모두 집니다.':
+ const activeEffect=event===15&&s.balanceRulesV1&&[1,2].includes(index)?effect+' '+balanceRulesCatalog[15]:
+  event===15&&index===2?'오늘은 호출 방어가 무효예요. 호출과 일반 카드에 모두 집니다.':
   event===15&&index===1?'오늘은 모든 일반 카드와 업무 지시 캡처를 이깁니다.':effect;
  tip.append(el('strong',face(card)),el('em','“'+flavor+'”'),el('span',stressText(activeEffect+(event===20&&index===0?' 오늘은 연차로 지면 스트레스 +1.':''))),el('small',card===61?'바로 앞에 일반 카드가 있어야 내고 복사할 수 있어요. 손패가 이 카드 한 장뿐이면 복사 효과 없이 낼 수 있어요.':'선도 수트와 관계없이 낼 수 있어요.'));
  tip.id='card-note-'+(++noteId);
@@ -1457,6 +1460,7 @@ function bidOutcomes(state){
    panel.append(item);
   }
   panel.append(el('p','비딩을 맞히면 일반적인 카드·이벤트 효과에 따라 스트레스가 최대 1칸 늘거나 줄어요. 라운드당 최대 +2칸이에요.','bid-event-note'));
+  if(state.balanceRulesV1)panel.append(el('p','0 비딩 실패는 스트레스 −5칸까지 누적돼요. 은총과 이벤트 감소는 0 이하에서는 적용되지 않아요.','bid-event-note'));
   const pending=state.players[state.me]?.pendingPressure;
   if(pending)panel.append(el('p','이번 비딩을 맞히면 지난 예약 효과를 적용해요. '+stressEffect(pending===-1?-1:1),'bid-event-note'));
   return panel;
@@ -1493,7 +1497,7 @@ function scoreCard(state,player,name){
   :'실제 '+player.points+'승';
  card.append(el('p','예측 '+player.bid+'번 · '+actual+' → '+(excused?'카드 효과로 적중':error?'오차 +'+error:'적중')));
  if(state.exitRace){
-  card.append(el('p',raceBreakdown(state,player)),el('p','스트레스 '+player.stress+' / '+state.stressLimit));
+  card.append(el('p',raceBreakdown(state,player)),el('p','스트레스 '+stressValue(player.stress)+' / '+state.stressLimit));
   if(player.pendingPressure&&state.phase==='score')card.append(el('p','〈'+state.event.title+'〉 다음 라운드 비딩 적중 시 '+stressEffect(player.pendingPressure===-1?-1:1)));
   return card;
  }
@@ -1526,7 +1530,7 @@ function scoreCard(state,player,name){
 function winnerReason(state,player){
  if(state.forfeitEnd&&(!state.exitRace||!player.out))return player.name+' · 경기 가능한 마지막 참가자로 부전승';
  if(!state.exitRace)return player.name+' · '+(state.players.filter(p=>!p.left&&!p.out).length===1?'마지막까지 생존':'정산 기준 최저 스트레스 '+player.stress);
- if(!player.out)return player.name+' · '+state.round+'라운드 종료, 가장 높은 스트레스 '+player.stress+'칸';
+ if(!player.out)return player.name+' · '+state.round+'라운드 종료, 가장 높은 스트레스 '+stressValue(player.stress)+'칸';
  if(!player.raceScore)return player.name+' · 퇴사 목표 '+state.stressLimit+'칸 도달';
  const bid=player.bid===0?'0 비딩':'비딩';
  return player.name+' · '+bid+' 적중으로 '+player.raceScore.change+'칸 획득 → 퇴사 목표 '+state.stressLimit+'칸 도달';
@@ -1546,7 +1550,7 @@ function renderRanking(state,{rows,labels}){
   const badge=labels.get(player.seat);
   if(badge)name.append(resultBadge(badge));
   const place=rank===null?'퇴사':(tied?'공동 ':'')+rank+'위';
-  row.append(el('strong',place,'ranking-place'),name,el('span','스트레스 '+player.stress,'ranking-stress'));
+  row.append(el('strong',place,'ranking-place'),name,el('span','스트레스 '+stressValue(player.stress),'ranking-stress'));
   list.append(row);
  }
  ranking.replaceChildren(el('h3',state.phase==='end'?'최종 순위':'현재 순위'),
@@ -1823,13 +1827,13 @@ function render(motion={}){
  seatSources.set(p.seat,avatar);
  item.append(avatar,profile);
  const playerName=el('strong',name(p.seat)+(p.seat===s.me?' (나)':''));
- const playerStatus=el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+p.stress+' / '+stressLimit,'person-status');
+ const playerStatus=el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+stressValue(p.stress)+' / '+stressLimit,'person-status');
  playerName.title=playerName.textContent;
  playerStatus.title=playerStatus.textContent;
  if(s.phase!=='lobby'&&!p.left&&!p.out){
   playerStatus.classList.add('has-stress-value');
-  playerStatus.replaceChildren(el('span','스트레스 '+p.stress+' / '+stressLimit,'stress-full'),
-   el('span',p.stress+'/'+stressLimit,'stress-short'));
+  playerStatus.replaceChildren(el('span','스트레스 '+stressValue(p.stress)+' / '+stressLimit,'stress-full'),
+   el('span',stressValue(p.stress)+'/'+stressLimit,'stress-short'));
   playerStatus.setAttribute('aria-label',playerStatus.title);
  }
  const nameLine=el('div',undefined,'person-heading');
@@ -1843,6 +1847,8 @@ function render(motion={}){
   nameLine.append(call);
  }
  profile.append(nameLine);
+ const stressStamp=negativeStressStamp(s,p);
+ if(stressStamp)profile.append(el('span',stressStamp,'negative-stress-stamp'));
  if(rankTitle){
   const badge=resultBadge(rankTitle);
   badge.classList.add('profile-result-badge');
@@ -1942,7 +1948,7 @@ function render(motion={}){
    for(const [index,t] of s.table.entries()){
     const played=el('div',undefined,'trick-entry'), card=el('span');
     card.setAttribute('role','img');cardFace(card,t.card);
-    const caption=el('small',name(t.seat)+(s.tableVoiding?'':playedEffect(t,s.table)),'played-by');
+    const caption=el('small',name(t.seat)+(s.tableVoiding?'':playedEffect(t,s.table,s.tableSilencedCall)),'played-by');
     caption.title=caption.textContent;
     if(s.tableLeader?.seat===t.seat){
      played.classList.add('table-front-runner');
@@ -1982,7 +1988,7 @@ function render(motion={}){
    return (i+1)+'트릭 · 기적의 칼퇴근으로 무효'+(hasNext&&next?' · 다음 선 '+next.name:'');
   }
   if(!s.players[h.winner]||!h.table.some(entry=>entry.seat===h.winner))return (i+1)+'트릭 · 승자 확인 중';
-  const reason=(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1,s.trickCount);
+  const reason=(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1,s.trickCount,s.balanceRulesV1);
   return h.nextLead===undefined?reason:reason+' 스테이플러 수집가 효과로 '+s.players[h.nextLead].name+'님이 다음 트릭을 시작해요.';
  });
  if(results.length && (['play','bid-revision'].includes(s.phase) || (!s.forfeitEnd && ['score','end'].includes(s.phase)))){
@@ -1998,7 +2004,7 @@ function render(motion={}){
     if(winner&&motion.trickResolved)item.classList.add('trick-victory-fresh');
     const card=el('span');card.setAttribute('role','img');cardFace(card,entry.card);
     if(!last.voided&&last.table.some(play=>play.holds===entry.seat))item.append(el('strong','보류','hold-stamp'));
-    const playedBy=s.players[entry.seat].name+(last.voided?'':playedEffect(entry,last.table));
+    const playedBy=s.players[entry.seat].name+(last.voided?'':playedEffect(entry,last.table,last.silencedCall));
     const caption=el('small',winner?undefined:playedBy,'played-by');
     caption.title=winner?playedBy+' · 트릭 승리':playedBy;
     if(winner){

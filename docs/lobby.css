@@ -97,6 +97,11 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 .player-board .people { display:grid; grid-template-columns:minmax(0,1fr); }
 .player-board .person { min-width:0; overflow-wrap:anywhere; }
 .player-board .person strong { line-height:1.3; }
+.player-board .negative-stress-stamp {
+ display:block; width:fit-content; max-width:100%; padding:1px 4px; margin-block:1px;
+ border:1px solid #79613b; border-radius:4px; color:#5a4324; background:#fcf1d7;
+ font-weight:700; font-size:11px; line-height:1.2; word-break:keep-all; overflow-wrap:anywhere;
+}
 .player-board .person .resignation-stamp { line-height:1.25; }
 @media(max-width:600px) {
  #game .panel { padding:12px; margin-bottom:9px; border-radius:12px; }
