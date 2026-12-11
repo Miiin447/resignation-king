@@ -7,7 +7,7 @@ import {raceBreakdown,preventedRetirement,settlementRanks,executiveSeats} from '
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,setMusicScene,onMusicChange,nextMusic,playTurnCall} from './sound.js?v=resignation-bgm2';
+import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,playTurnCall} from './sound.js?v=continuous-bgm1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -203,7 +203,7 @@ $('open-collection').onclick=async()=>{
   catch{/* The catalog already includes the matching rule text. */}
  }
 };
-const invite=new URL(location.href).searchParams.get('room')?.toUpperCase();
+let invite=new URL(location.href).searchParams.get('room')?.toUpperCase();
 $('nick').value=localStorage.getItem(key+'-name')||'';
 $('invite').hidden=!invite;
 const nickInput=$('nick');
@@ -504,6 +504,7 @@ function lobbyPages(list,{newestLast=false}={}){
   },
   disable(){enabled=false;observer.disconnect();nav.hidden=true},
   enable(){enabled=true;observer.observe(list);nav.hidden=false;schedule()},
+  enable(){enabled=true;observer.observe(list);nav.hidden=false;schedule()},
  };
 }
 const roomsPager=lobbyPages($('rooms'));
@@ -779,7 +780,6 @@ function accept(next,sentChat=false){
  const readyLobby=next.phase==='lobby'&&roomPlayerCount(next)>=3;
  if(!readyLobby)readyCuePending=false;
  else if(!s||s.code!==next.code||roomPlayerCount(s)<3)readyCuePending=soundEnabled()&&soundVolume()>0;
- setMusicScene(next.phase==='lobby'?'lobby':next.phase==='end'?'end':'match');
  soundForUpdate(s,next);
  s=next;synchronizedAt=performance.now();
  receiveTurnCall(next);
@@ -948,7 +948,38 @@ function returnToEntrance(roomReset=false){
  clearTimeout(peerRefreshTimer);
  heartbeat?.terminate();
  s=null;
- location.replace(location.pathname+(roomReset?'?updated='+Date.now():''));
+ if(roomReset){location.replace(location.pathname+'?updated='+Date.now());return}
+ restoreLobbyView();
+}
+function restoreLobbyView(){
+ if(channel)client.removeChannel(channel).catch(()=>{});
+ channel=roomPeers=verifyPeerSnapshot=peerTag=heartbeat=undefined;
+ peerRefreshVersion=undefined;
+ roomRealtime=roomUpdatePending=pendingTurnCallRefresh=false;
+ roomInAnotherTab=!!localStorage.getItem(roomKey);
+ settlementKey=bidDraft=undefined;
+ for(const timer of [trickRevealTimer,turnCallTimer])clearTimeout(timer);
+ trickRevealUntil=0;
+ closeNote();
+ handObserver?.disconnect();
+ for(const child of [...game.children])if(child.id!=='round-sidebar')child.remove();
+ for(const id of ['settlement','trick-history','match-settings','mobile-chat','revealed-cards','presence-dialog']){
+  const dialog=$(id);if(dialog?.open)dialog.close();
+ }
+ $('turn-call-notice').hidden=true;
+ $('chat-stack').hidden=true;
+ $('room-chat').hidden=true;
+ const roomLog=$('chat-log');
+ chatCursors.delete(roomLog);roomLog.replaceChildren();
+ entrance.querySelector('.feedback-board').before($('lobby-chat'));
+ lobbyChatPager.enable();
+ invite=null;$('invite').hidden=true;
+ history.replaceState(null,'',location.pathname);
+ entrance.hidden=false;window.scrollTo(0,0);
+ renderCachedLobbyChat();
+ const notice=sessionStorage.getItem(key+'-notice');
+ if(notice){sessionStorage.removeItem(key+'-notice');error(notice)}
+ publishPresence();refreshVisibleLobby();
 }
 async function leaveRoom(){
  const {code,phase}=s;

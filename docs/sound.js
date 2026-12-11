@@ -9,23 +9,18 @@ const musicPreference='resignation-king-music-volume';
 const storedMusic=localStorage.getItem(musicPreference);
 let musicLevel=storedMusic!==null&&Number.isFinite(Number(storedMusic))
  ? Math.min(100,Math.max(0,Number(storedMusic))) : 36;
-let musicScene='lobby', musicGain, musicDuck, playingMusic, musicRequest=0, duckUntil=0;
-let loadingMusic=false, musicListener;
-const musicTracks={
- lobby:[
+let musicGain, musicDuck, playingMusic, duckUntil=0;
+let loadingMusic=false, musicListener, lastTrack;
+const musicTracks=[
+  {file:'resignation-king.mp3',title:'퇴사킹'},
   {file:'lobby-jazz.mp3',title:'Checking the Time'},
   {file:'lobby-alt.mp3',title:'One More Glance at the Clock'},
-  {file:'resignation-king.mp3',title:'퇴사킹'}
- ],
- match:[
   {file:'match.mp3',title:'Cheeky Four-Note Hook'},
   {file:'confidential-file.mp3',title:'The Confidential File'},
   {file:'confidential-file-alt.mp3',title:'The Sealed Dossier'},
   {file:'pretending-not-to-know.mp3',title:'모르는 척'},
   {file:'see-you-tomorrow-maybe.mp3',title:'내일 봐요 아마도'}
- ]
-};
-const lastTrack=new Map();
+];
 const audioBuffers=new Map();
 let effectsBuffer;
 const sampleRanges = {
@@ -75,7 +70,7 @@ export const musicVolume=()=>musicLevel;
 function publishMusic(){
  musicListener?.({
   title:musicLevel?playingMusic?.track.title:null,
-  canSkip:!!(musicLevel&&playingMusic?.scene===musicScene&&!loadingMusic),
+  canSkip:!!(musicLevel&&playingMusic&&!loadingMusic),
   muted:!musicLevel
  });
 }
@@ -84,7 +79,7 @@ export function onMusicChange(listener){
  publishMusic();
 }
 export function nextMusic(){
- if(playingMusic?.scene===musicScene)syncMusic(true);
+ if(playingMusic)syncMusic(true);
 }
 export function setMusicVolume(value){
  musicLevel=Math.min(100,Math.max(0,value));
@@ -92,13 +87,6 @@ export function setMusicVolume(value){
  updateMusicGain();
  publishMusic();
  if(musicLevel&&context?.state==='running')syncMusic();
-}
-export function setMusicScene(scene){
- if(scene===musicScene)return;
- musicScene=scene;
- musicRequest++;
- loadingMusic=false;
- syncMusic();
 }
 function updateMusicGain(){
  if(!musicGain)return;
@@ -123,29 +111,26 @@ function loadAudio(file){
  }
  return audioBuffers.get(file);
 }
-async function loadNextTrack(scene,request){
- const tracks=musicTracks[scene]??[];
- const previous=lastTrack.get(scene);
- const options=tracks.filter(track=>track!==previous);
- while(request===musicRequest&&(options.length||previous)){
-  const track=options.length?options.splice(Math.floor(Math.random()*options.length),1)[0]:previous;
+async function loadNextTrack(){
+ const options=musicTracks.filter(track=>track!==lastTrack);
+ while(options.length){
+  const index=lastTrack||options.length!==musicTracks.length?Math.floor(Math.random()*options.length):0;
+  const [track]=options.splice(index,1);
   try{
    return {track,buffer:await fetchAudio(track.file,'office-bgm3')};
   }catch{
-   if(track===previous)break;
+   // Try another track if this asset could not be decoded.
   }
  }
  return null;
 }
 async function syncMusic(advance=false){
- if(!musicGain||loadingMusic||(!musicLevel&&musicScene!=='end')||
-    (!advance&&playingMusic?.scene===musicScene))return;
- const request=++musicRequest, scene=musicScene;
+ if(!musicGain||!musicLevel||loadingMusic||(!advance&&playingMusic))return;
  loadingMusic=true;
  publishMusic();
  try{
-  const next=scene==='end'?null:await loadNextTrack(scene,request);
-  if(request!==musicRequest||(!musicLevel&&scene!=='end')||(!next&&scene!=='end'))return;
+  const next=await loadNextTrack();
+  if(!musicLevel||!next)return;
   const at=context.currentTime, fade=.55;
   if(playingMusic){
    const old=playingMusic;
@@ -154,7 +139,6 @@ async function syncMusic(advance=false){
    old.gain.gain.linearRampToValueAtTime(0,at+fade);
    old.source.stop(at+fade+.04);
   }
-  if(!next)return;
   const source=context.createBufferSource(), gain=context.createGain();
   source.buffer=next.buffer;
   gain.gain.setValueAtTime(0,at);
@@ -169,15 +153,13 @@ async function syncMusic(advance=false){
    syncMusic();
   };
   source.start(at);
-  lastTrack.set(scene,next.track);
-  playingMusic={scene,source,gain,track:next.track};
+  lastTrack=next.track;
+  playingMusic={source,gain,track:next.track};
  }catch{
   // Playback failures must not interrupt the game.
  }finally{
-  if(request===musicRequest){
-   loadingMusic=false;
-   publishMusic();
-  }
+  loadingMusic=false;
+  publishMusic();
  }
 }
 function duckMusic(at,length){
