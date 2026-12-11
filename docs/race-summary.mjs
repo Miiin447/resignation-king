@@ -65,3 +65,8 @@ export function executiveSeats(state){
  if(state.phase!=='end'||!state.exitRace||state.forfeitEnd||(state.rankGroups?.length??0)<2)return [];
  return state.rankGroups.at(-1);
 }
+
+export function teamLeadSeats(state){
+ if((state.rankGroups?.length??0)<3||!executiveSeats(state).length)return [];
+ return state.rankGroups.at(-2);
+}
