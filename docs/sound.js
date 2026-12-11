@@ -367,8 +367,8 @@ export async function playInteractionSound(cue){
 export async function playTurnCall(isCurrent){
  if(!enabled||!volume||!await prepareAudio())return false;
  try{
-  // Two tones exported from ChipTone (CC0): https://sfbgames.itch.io/chiptone
-  const buffer=await loadAudio('turn-call-chiptone-v2.wav');
+  // Two FM bell strikes exported from ChipTone (CC0): https://sfbgames.itch.io/chiptone
+  const buffer=await loadAudio('turn-call-desk-bell.wav');
   if(!enabled||!volume||!isCurrent())return false;
   const at=context.currentTime+.012;
   const source=context.createBufferSource();
