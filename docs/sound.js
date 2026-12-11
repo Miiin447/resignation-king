@@ -367,18 +367,27 @@ export async function playInteractionSound(cue){
 export async function playTurnCall(isCurrent){
  if(!enabled||!volume||!await prepareAudio())return false;
  try{
-  const buffer=await loadAudio('turn-call.wav');
   if(!enabled||!volume||!isCurrent())return false;
-  const at=context.currentTime+.012, pause=.10;
-  for(const delay of [0,buffer.duration+pause]){
-   const source=context.createBufferSource(), gain=context.createGain();
-   source.buffer=buffer;
-   gain.gain.value=.65;
+  const at=context.currentTime+.012;
+  const notes=[
+   {frequency:660,offset:0,duration:.098,level:.15},
+   {frequency:784,offset:.108,duration:.112,level:.13}
+  ];
+  for(const {frequency,offset,duration,level} of notes){
+   const start=at+offset, end=start+duration;
+   const source=context.createOscillator(), gain=context.createGain();
+   source.type='sine';
+   source.frequency.value=frequency;
+   gain.gain.setValueAtTime(0,start);
+   gain.gain.linearRampToValueAtTime(level,start+.012);
+   gain.gain.exponentialRampToValueAtTime(.001,end-.008);
+   gain.gain.linearRampToValueAtTime(0,end);
    source.connect(gain).connect(master);
    source.onended=()=>{source.disconnect();gain.disconnect()};
-   source.start(at+delay);
+   source.start(start);
+   source.stop(end);
   }
-  duckMusic(at,2*buffer.duration+pause);
+  duckMusic(at,.22);
   return true;
  }catch{return false}
 }
