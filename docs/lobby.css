@@ -1267,3 +1267,5 @@ html[data-game-motion=off] #game .hand-card-slot > .playing-card { transition:no
 @media(max-width:760px) {
  #game[data-stage=match] .person-copy > .person-heading { flex:1 1 76px; }
 }
+
+.directory-actions { display:flex; gap:4px; flex:none; }

@@ -180,3 +180,40 @@ test('mobile lobby chat restores all cached messages in the scrollable drawer',(
  assert.equal(log.children.length,1);
  assert.equal(log.children[0].dataset.entry,'4');
 });
+
+test('a different browser can recover only one disconnected exact-name seat during grace',async()=>{
+ const g=fixture(),code=await g.lobby();
+ const stored=g.records.get(code).state;
+ stored.phase='play';stored.round=2;stored.trick=1;stored.turn=0;stored.order=[0,1,2];
+ stored.event=23;stored.players[0].hand=[5,6];stored.players[0].bid=1;
+ const recover=(uid,name='방장')=>g.send(uid,'recover',{code,name,presenceV2:true});
+ await assert.rejects(recover('active'),/연결 중/);
+ g.tick(30000);
+ await assert.rejects(recover('different','방 장'),/같은 별명의 자리가 없어요/);
+ stored.players[1].name='방장';
+ await assert.rejects(recover('ambiguous'),/여러 자리/);
+ stored.players[1].name='P1';
+ const results=await Promise.allSettled([recover('new',' 방장 '),recover('racing')]);
+ assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+ const transferred=results.find(r=>r.status==='fulfilled').value;
+ assert.equal(transferred.me,0);assert.deepEqual(transferred.hand,[5,6]);assert.equal(transferred.myBid,1);
+ assert.equal(transferred.trick,1);assert.equal(transferred.event.id,23);
+ assert.equal((await g.send('host','pulse',{code,presenceV2:true})).roomAccessExpired,true);
+ await assert.rejects(g.send('host','play',{code,phase:'play',round:2,trick:1,value:5}));
+ g.tick(90000);
+ await assert.rejects(recover('late'));
+});
+
+test('waiting room does not create duplicate seats and preserves configured game limits',async()=>{
+ for(const mode of ['short','standard']){
+  const g=fixture();
+  const {code}=await g.send('original','create',{name:'동일',mode});
+  const join=()=>g.send('new','join',{code,name:' 동일 '});
+  await assert.rejects(join(),/연결 중/);
+  g.tick(30000);
+  const state=await join();
+  assert.equal(state.players.length,1);assert.equal(state.me,0);
+  assert.equal(state.maxRounds,mode==='short'?4:7);
+  assert.equal(state.stressLimit,state.maxRounds);
+ }
+});
