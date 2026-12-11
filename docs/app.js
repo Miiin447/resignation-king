@@ -418,9 +418,16 @@ function updateRoomGuide(state){
 const roomPollMs=url?5_000:800, realtimeQuietMs=20_000;
 let skipRoomMotion=false;
 let heartbeat, synchronizedAt=0, roomRealtime=false, roomUpdatePending=false, pendingTurnCallRefresh=false;
+function playerCall(state,seat){
+ return state?.phase==='bid'?state.bidCalls?.[seat]:
+  state?.phase==='play'&&state.turnCall?.seat===seat?state.turnCall:undefined;
+}
 function updateCountdown(){
- const callButton=game.querySelector('.turn-call-button:disabled');
- if(callButton&&s?.turnCall&&s.serverNow+performance.now()-synchronizedAt-s.turnCall.at>=15_000)callButton.disabled=false;
+ const now=s?.serverNow+performance.now()-synchronizedAt;
+ for(const button of game.querySelectorAll('.turn-call-button:disabled')){
+  const call=playerCall(s,Number(button.dataset.callSeat));
+  if(call&&now-call.at>=15_000)button.disabled=false;
+ }
 
  for(const label of game.querySelectorAll('[data-reconnect-seat]')){
   const wait=s?.waiting?.find(p=>String(p.seat)===label.dataset.reconnectSeat);
@@ -838,10 +845,64 @@ async function refresh(forTurnCall=false){
   }
  }
 }
+const notificationButton=$('call-notifications');
+const notificationStatus=$('call-notification-status');
+const notificationKey=key+'-call-notifications';
+const canNotify=window.isSecureContext&&typeof Notification!=='undefined';
+let notificationWorker;
+function callNotificationsEnabled(){
+ return canNotify&&Notification.permission==='granted'&&localStorage.getItem(notificationKey)==='on';
+}
+function getNotificationWorker(){
+ if(!navigator.serviceWorker)return;
+ notificationWorker??=navigator.serviceWorker.register('./call-notifications.js')
+  .then(()=>navigator.serviceWorker.ready).catch(()=>null);
+ return notificationWorker;
+}
+function updateNotificationSetting(){
+ const enabled=callNotificationsEnabled();
+ notificationButton.hidden=!canNotify;
+ notificationButton.setAttribute('aria-pressed',String(enabled));
+ notificationButton.textContent=enabled?'호출 알림 끄기':'호출 알림 켜기';
+}
+updateNotificationSetting();
+if(callNotificationsEnabled())getNotificationWorker();
+notificationButton.onclick=async()=>{
+ notificationStatus.hidden=true;
+ if(callNotificationsEnabled())localStorage.removeItem(notificationKey);
+ else{
+  notificationButton.disabled=true;
+  try{
+   const permission=await Notification.requestPermission();
+   if(permission==='granted'){
+    localStorage.setItem(notificationKey,'on');
+    getNotificationWorker();
+   }else{
+    notificationStatus.textContent=permission==='denied'?'브라우저에서 이 사이트의 알림을 허용해 주세요.':'호출 알림이 켜지지 않았어요.';
+    notificationStatus.hidden=false;
+   }
+  }catch{
+   notificationStatus.textContent='이 브라우저에서 호출 알림을 켤 수 없어요.';
+   notificationStatus.hidden=false;
+  }finally{notificationButton.disabled=false}
+ }
+ updateNotificationSetting();
+};
+async function showCallNotification(body,isCurrent){
+ if(!document.hidden||!callNotificationsEnabled())return;
+ const worker=await getNotificationWorker();
+ if(!document.hidden||!callNotificationsEnabled()||!isCurrent())return;
+ const options={body,tag:'resignation-king-call',silent:true};
+ try{
+  if(worker){await worker.showNotification('퇴사킹 호출',options);return}
+  const notification=new Notification('퇴사킹 호출',options);
+  notification.onclick=()=>{window.focus();notification.close()};
+ }catch{/* The in-game message and sound remain available. */}
+}
 let turnCallTimer;
 function receiveTurnCall(state){
- const notice=$('turn-call-notice'), call=state.turnCall;
- if(!call||state.me==null||state.phase!=='play'||state.me!==state.turn||call.seat!==state.me){
+ const notice=$('turn-call-notice'), call=playerCall(state,state.me);
+ if(!call||state.me==null){
   notice.hidden=true;
   return;
  }
@@ -849,16 +910,19 @@ function receiveTurnCall(state){
  const storageKey=key+'-last-turn-call';
  if(localStorage.getItem(storageKey)===identity)return;
  localStorage.setItem(storageKey,identity);
+ notice.textContent=state.phase==='bid'?'호출이 왔어요. 비딩을 제출해 주세요.':'호출이 왔어요. 내 차례입니다.';
  notice.hidden=false;
  clearTimeout(turnCallTimer);
  turnCallTimer=setTimeout(()=>{notice.hidden=true},6_000);
- playTurnCall(()=>s?.code===state.code&&s.turn===state.me&&s.turnCall?.id===call.id&&
-  s.serverNow+performance.now()-synchronizedAt-call.at<15_000);
+ const isCurrent=()=>s?.code===state.code&&playerCall(s,state.me)?.id===call.id&&
+  s.serverNow+performance.now()-synchronizedAt-call.at<15_000;
+ playTurnCall(isCurrent);
+ showCallNotification(notice.textContent,isCurrent);
 }
 async function action(type,value){
  const next=await request({type,value,code:s.code,round:s.round,phase:s.phase,trick:s.trick??0});
  if((type==='choose'||type==='next')&&!next.timedOut)playSound('confirm');
- if(type==='call-turn'&&next.turnCall?.seat===value){
+ if(type==='call-turn'&&playerCall(next,value)?.id===next.version){
   playSound('confirm');
   channel?.send({type:'broadcast',event:'turn-call',payload:{seat:value,version:next.version}});
  }
@@ -1544,10 +1608,12 @@ function render(motion={}){
  }
  const nameLine=el('div',undefined,'person-heading');
  nameLine.append(playerName);
- if(s.phase==='play'&&p.seat===s.turn&&p.seat!==s.me&&!p.left&&!p.out&&s.me!==null&&!me.out&&!me.left){
-  const call=btn('호출',()=>action('call-turn',p.seat),s.turnCall?.seat===p.seat,'none');
+ const needsCall=s.phase==='bid'?!p.submitted:s.phase==='play'&&p.seat===s.turn;
+ if(needsCall&&p.seat!==s.me&&!p.left&&!p.out&&me&&!me.out&&!me.left){
+  const call=btn('호출',()=>action('call-turn',p.seat),!!playerCall(s,p.seat),'none');
   call.className='turn-call-button';
-  call.setAttribute('aria-label',p.name+'님에게 차례 알리기');
+  call.dataset.callSeat=p.seat;
+  call.setAttribute('aria-label',p.name+(s.phase==='bid'?'님에게 비딩 알리기':'님에게 차례 알리기'));
   nameLine.append(call);
  }
  profile.append(nameLine);

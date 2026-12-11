@@ -40,6 +40,14 @@ function activeTurnCall(state,now){
  return state.phase==='play'&&call?.seat===state.turn&&call.round===state.round&&call.trick===state.trick
   &&now-call.at<turnCallIntervalMs?call:undefined;
 }
+function canCallForBid(player){
+ return !!player&&tracked(player)&&!player.bot&&player.bid===null;
+}
+function activeBidCalls(state,now){
+ if(state.phase!=='bid')return {};
+ return Object.fromEntries(Object.entries(state.bidCalls??{}).filter(([seat,call])=>
+  call.round===state.round&&now-call.at<turnCallIntervalMs&&canCallForBid(state.players[seat])));
+}
 function snapshot(code,version,state,uid,now){
  const me=state.players.find(p=>p.uid===uid);
  if(me?.timedOut)return {code,version,timedOut:true};
@@ -49,8 +57,8 @@ function snapshot(code,version,state,uid,now){
   const last=state.presence?.[p.uid];
   return tracked(p)&&last!==undefined&&last+silenceMs<=now?[{seat:p.seat,until:deadline(last)}]:[];
  }):[];
- const turnCall=activeTurnCall(state,now);
- return {code,version,...result,...(turnCall?{turnCall}:{}),spectators:Object.values(state.spectators??{}).map(entry=>entry.name),spectating:!!spectator,chat:todayMessages(state.chat??[],now).map(({sentAt,...message})=>message),serverNow:now,waiting};
+ const turnCall=activeTurnCall(state,now), bidCalls=activeBidCalls(state,now);
+ return {code,version,...result,...(turnCall?{turnCall}:{}),...(Object.keys(bidCalls).length?{bidCalls}:{}),spectators:Object.values(state.spectators??{}).map(entry=>entry.name),spectating:!!spectator,chat:todayMessages(state.chat??[],now).map(({sentAt,...message})=>message),serverNow:now,waiting};
 }
 export async function sweep(store, now=Date.now,roomRelease){
  const rooms=await store.list(roomRelease);
@@ -187,12 +195,19 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
    return {left:true};
   }
   if(a.type==='call-turn'){
-   const target=state.players[state.turn];
-   if(!member||!tracked(me)||a.phase!=='play'||state.phase!=='play'||a.round!==state.round||
-      a.trick!==state.trick||a.value!==state.turn||a.value===me.seat||!target||!tracked(target))
-    throw Error('현재 차례인 다른 참가자만 호출할 수 있어요.');
-   if(activeTurnCall(state,now))throw Error('이미 호출했어요. 잠시 후에 다시 시도해 주세요.');
-   state.turnCall={id:version+1,seat:target.seat,round:state.round,trick:state.trick,at:now};
+   const target=Number.isInteger(a.value)?state.players[a.value]:null;
+   const waitingForBid=state.phase==='bid';
+   const canCall=waitingForBid?canCallForBid(target):
+    state.phase==='play'&&target&&tracked(target)&&state.turn===target.seat;
+   if(!member||!tracked(me)||me.bot||a.phase!==state.phase||a.round!==state.round||
+      a.trick!==state.trick||!canCall||a.value===me.seat)
+    throw Error('비딩을 기다리는 사람이나 현재 차례인 다른 참가자만 호출할 수 있어요.');
+   const bidCalls=activeBidCalls(state,now);
+   if(waitingForBid?bidCalls[target.seat]:activeTurnCall(state,now))
+    throw Error('이미 호출했어요. 잠시 후에 다시 시도해 주세요.');
+   const call={id:version+1,seat:target.seat,round:state.round,trick:state.trick,at:now};
+   if(waitingForBid)state.bidCalls={...bidCalls,[target.seat]:call};
+   else state.turnCall=call;
    if(!await store.save(a.code,version,state))continue;
    return respond(a.code,version+1,state,uid,now);
   }
