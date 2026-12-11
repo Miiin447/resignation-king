@@ -3,7 +3,7 @@ import {createHmac} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {room,act,view} from '../supabase/functions/game/rules.mjs';
 import {peerSnapshots} from '../supabase/functions/game/peer-snapshot.mjs';
-import {executiveSeats,teamLeadSeats} from '../docs/race-summary.mjs';
+import {executiveSeats,teamLeadSeats,finalRankLabels} from '../docs/race-summary.mjs';
 
 test('selected cards appear only for eligible players after everyone chooses',async()=>{
  const session=(state,seat)=>view(state,'p'+seat);
@@ -61,4 +61,19 @@ test('team lead title follows the penultimate ranked group without splitting tie
  assert.deepEqual(teamLeadSeats({...state,rankGroups:[[0,1],[2,3]]}),[]);
  assert.deepEqual(teamLeadSeats({...state,phase:'score',rankGroups:[[0],[1],[2]]}),[]);
  assert.deepEqual(teamLeadSeats({...state,forfeitEnd:true,rankGroups:[[0],[1],[2]]}),[]);
+});
+
+test('final result labels separate resignation from promotions for three to six participants',()=>{
+ const state={phase:'end',exitRace:true};
+ for(const n of [3,4,5,6]){
+  const players=Array.from({length:n},(_,seat)=>({seat,out:seat===0}));
+  const rankGroups=players.map(({seat})=>[seat]);
+  assert.deepEqual([...finalRankLabels({...state,players,rankGroups}).values()],
+   ['퇴사 성공',...Array(n-3).fill('만년 PM'),'팀장 진급','임원진']);
+ }
+ const players=[{seat:0,out:true},{seat:1,out:false},{seat:2,out:true},{seat:3,out:false},{seat:4,out:true,timedOut:true}];
+ const rankGroups=[[0],[1,2],[3,4]];
+ const labels=finalRankLabels({...state,players,rankGroups});
+ assert.deepEqual([...labels.values()],['퇴사 성공','팀장 진급','퇴사 성공','임원진']);
+ assert.equal(finalRankLabels({...state,phase:'score',players,rankGroups}).size,0);
 });
