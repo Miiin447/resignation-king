@@ -21,7 +21,7 @@ function browser(shared,invite,tab=new Map()){
  const context={
   url:'https://test.invalid',invite,roomKey,ready:Promise.resolve(),previewOnly:false,localStorage:storage(shared),sessionStorage:storage(tab),
   s:null,roomPeers:undefined,peerTag:undefined,synchronizedAt:0,skipRoomMotion:false,trickRevealUntil:0,readyCuePending:false,heartbeat:null,client:null,
-  restoreLobbyView:()=>navigations.push('/resignation-king/'),roomInAnotherTab:false,updatePresence:undefined,peerRefreshTimer:undefined,clearTimeout,
+  restoreLobbyView:()=>navigations.push('/resignation-king/'),roomInAnotherTab:false,idleDisconnected:false,updatePresence:undefined,peerRefreshTimer:undefined,clearTimeout,
   location:{pathname:'/resignation-king/',replace:path=>navigations.push(path)},
   document:{hidden:false},performance:{now:()=>1},entrance:{hidden:false},roomPlayerCount:()=>1,
   setMusicScene:noop,soundForUpdate:noop,receiveTurnCall:noop,announceLobbyReady:noop,soundEnabled:()=>false,

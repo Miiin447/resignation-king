@@ -54,7 +54,7 @@ layout: null
  <div class="mobile-chat-tabs" role="group" aria-label="채팅방" hidden><button type="button" data-chat="room" aria-pressed="true">방 채팅</button><button type="button" data-chat="lobby" aria-pressed="false">로비 채팅</button></div>
  <div id="mobile-chat-body"></div>
 </dialog>
-<main><div id="entrance" data-lobby-view="rooms">
+<main><div id="lobby-idle" hidden><span id="lobby-idle-message" role="status"></span> <button type="button" id="lobby-reconnect" hidden>다시 연결</button></div><div id="entrance" data-lobby-view="rooms">
 <section class="lobby-cover" aria-labelledby="game-title">
   <div class="cover-copy"><div class="strap">AI 찬양 회사에서 퇴사하기</div><h1 id="game-title">퇴사<span>킹</span></h1>
   <p>비딩을 맞히고 사직서를 먼저 내세요.</p>
