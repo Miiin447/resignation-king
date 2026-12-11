@@ -1752,7 +1752,7 @@ function roomAvatars(code){
  }
  return portraits;
 }
-function playerAvatar(player,portrait,newDeparture,stressLimit,hasFinalTitle){
+function playerAvatar(player,portrait,newDeparture,stressLimit,hasFinalTitle,stressStamp){
  const avatar=el('div',undefined,'player-avatar');
  const stress=player.stress;
  const [tired,high,critical]=stressLimit===3?[1,2,3]:stressLimit===5?[2,3,4]:stressLimit===6?[2,4,5]:[3,6,9];
@@ -1763,7 +1763,9 @@ function playerAvatar(player,portrait,newDeparture,stressLimit,hasFinalTitle){
   avatar.append(image);
  }
  avatar.append(el('span',undefined,'eye-shadow'));
- if(!hasFinalTitle&&player.out&&stress>=stressLimit)avatar.append(el('strong','퇴사 판정',newDeparture?'resignation-stamp motion-stamp':'resignation-stamp'));
+ const retired=!hasFinalTitle&&player.out&&stress>=stressLimit;
+ const stamp=retired?'퇴사 판정':stressStamp;
+ if(stamp)avatar.append(el('strong',stamp,retired&&newDeparture?'resignation-stamp motion-stamp':'resignation-stamp'));
  return avatar;
 }
 let announcedTurn;
@@ -1906,7 +1908,7 @@ function render(motion={}){
  const rankLabels=finalRankLabels(s,rankingRows);
  for(const p of s.players){const item=el('div',undefined,'person'+(p.seat===s.me?' mine':'')), profile=el('div',undefined,'person-copy');
  const rankTitle=rankLabels.get(p.seat);
- const avatar=playerAvatar(p,portraits[p.seat],motion.departures?.has(p.seat),stressLimit,!!rankTitle);
+ const avatar=playerAvatar(p,portraits[p.seat],motion.departures?.has(p.seat),stressLimit,!!rankTitle,negativeStressStamp(s,p));
  seatSources.set(p.seat,avatar);
  item.append(avatar,profile);
  const playerName=el('strong',name(p.seat)+(p.seat===s.me?' (나)':''));
@@ -1930,8 +1932,6 @@ function render(motion={}){
   nameLine.append(call);
  }
  profile.append(nameLine);
- const stressStamp=negativeStressStamp(s,p);
- if(stressStamp)profile.append(el('span',stressStamp,'negative-stress-stamp'+(stressStamp==='임원 후보'?' executive-candidate-stamp':'')));
  if(rankTitle){
   const badge=resultBadge(rankTitle);
   badge.classList.add('profile-result-badge');
