@@ -913,7 +913,10 @@ const notificationButton=$('call-notifications');
 const notificationStatus=$('call-notification-status');
 const notificationPermission=$('call-notification-permission');
 const notificationKey=key+'-call-notifications';
-const canNotify=window.isSecureContext&&typeof Notification!=='undefined';
+const notificationPromptKey=key+'-call-notification-prompt-seen';
+const notificationPrompt=$('lobby-notification-prompt');
+const notificationAllow=$('lobby-notification-allow');
+const canNotify=window.isSecureContext&&typeof Notification!=='undefined'&&typeof Notification.requestPermission==='function';
 let notificationWorker;
 function initializeCallNotifications(storage, key, permission){
  if(storage.getItem(key)===null)storage.setItem(key,permission==='granted'?'off':'on');
@@ -933,8 +936,14 @@ function getNotificationWorker(){
 }
 function updateNotificationSetting(){
  const enabled=callNotificationsEnabled();
+ notificationPrompt.hidden=!enabled||!canNotify||Notification.permission!=='default'||localStorage.getItem(notificationPromptKey)!==null;
  notificationButton.hidden=false;
- notificationPermission.hidden=!enabled||!canNotify||Notification.permission==='granted';
+ const blocked=canNotify&&Notification.permission==='denied';
+ notificationPermission.hidden=!enabled||!canNotify||Notification.permission!=='default';
+ if(!enabled||blocked){
+  notificationStatus.textContent=enabled?'주소창의 사이트 설정에서 알림을 허용해 주세요.':'설정에서 언제든 다시 켤 수 있어요.';
+  notificationStatus.hidden=false;
+ }else if(notificationStatus.textContent!=='이 브라우저에서 알림을 허용할 수 없어요.')notificationStatus.hidden=true;
  notificationButton.setAttribute('aria-pressed',String(enabled));
  notificationButton.textContent=enabled?'호출 알림 끄기':'호출 알림 켜기';
 }
@@ -942,23 +951,37 @@ updateNotificationSetting();
 if(canShowCallNotification())getNotificationWorker();
 notificationButton.onclick=()=>{
  localStorage.setItem(notificationKey,callNotificationsEnabled()?'off':'on');
- notificationStatus.hidden=true;
+ notificationStatus.textContent='';
  if(!callNotificationsEnabled())$('turn-call-notice').hidden=true;
  if(canShowCallNotification())getNotificationWorker();
  updateNotificationSetting();
 };
-notificationPermission.onclick=async()=>{
- notificationPermission.disabled=true;
+async function requestCallNotificationPermission(){
+ if(!canNotify||Notification.permission!=='default'||!callNotificationsEnabled()||notificationPermission.disabled)return;
+ notificationStatus.textContent='';
+ notificationPermission.disabled=notificationAllow.disabled=true;
  try{
   const permission=await Notification.requestPermission();
   if(permission==='granted')getNotificationWorker();
-  notificationStatus.hidden=permission==='granted';
-  notificationStatus.textContent='브라우저에서 이 사이트의 알림을 허용해 주세요.';
  }catch{
   notificationStatus.textContent='이 브라우저에서 알림을 허용할 수 없어요.';
   notificationStatus.hidden=false;
- }finally{notificationPermission.disabled=false;updateNotificationSetting()}
+ }finally{notificationPermission.disabled=notificationAllow.disabled=false;updateNotificationSetting()}
+}
+notificationPermission.onclick=requestCallNotificationPermission;
+function dismissNotificationPrompt(){
+ const restoreFocus=notificationPrompt.contains(document.activeElement);
+ localStorage.setItem(notificationPromptKey,'1');
+ updateNotificationSetting();
+ if(restoreFocus)$('nick').focus();
+}
+notificationAllow.onclick=()=>{
+ if(notificationPrompt.hidden||notificationPermission.disabled)return;
+ requestCallNotificationPermission();
+ dismissNotificationPrompt();
 };
+$('lobby-notification-later').onclick=dismissNotificationPrompt;
+window.addEventListener('focus',updateNotificationSetting);
 async function showCallNotification(body,isCurrent){
  if(!document.hidden||!canShowCallNotification())return;
  const worker=await getNotificationWorker();
@@ -1530,23 +1553,48 @@ function updateBidRevisionProgress(){
   if(until!==requestedBidRevisionDeadline){requestedBidRevisionDeadline=until;refresh();}
  }
 }
-let requestedSettlementDeadline;
+let requestedSettlementDeadline, submittedSettlement;
+function currentSettlementId(){
+ return s?.phase==='score'?roomExitVersion+':'+s.code+':'+s.round:null;
+}
+function canConfirmSettlement(){
+ const id=currentSettlementId(), player=s?.players[s.me];
+ return !!(id&&id!==submittedSettlement&&s.settlement&&player&&!player.out&&!player.left&&!player.timedOut&&
+  !s.settlement.confirmed.includes(s.me)&&s.settlement.until>s.serverNow+performance.now()-synchronizedAt);
+}
+async function confirmAndCloseSettlement(){
+ const dialog=$('settlement');
+ if(dialog.open)dialog.close();
+ if(!canConfirmSettlement())return;
+ const id=currentSettlementId();
+ submittedSettlement=id;
+ updateSettlementProgress();
+ try{await action('next')}
+ catch{
+  if(currentSettlementId()!==id)return;
+  submittedSettlement=undefined;
+  const message='정산 확인을 전송하지 못했어요. 다시 시도해 주세요.';
+  $('settlement-error').textContent=message;
+  error(message);
+  updateSettlementProgress();
+ }
+}
 function updateSettlementProgress(){
  const progress=$('settlement-progress'), confirm=$('settlement-next');
  const settlement=s?.phase==='score'?s.settlement:null;
- const active=settlement&&s.me!==null&&!s.players[s.me].out;
+ const canConfirm=canConfirmSettlement();
  progress.hidden=!settlement;
- confirm.hidden=!active;
+ confirm.textContent=canConfirm?'정산 확인':'닫기';
  if(!settlement){requestedSettlementDeadline=undefined;return}
  const {until,confirmed,total}=settlement;
- const checked=confirmed.includes(s.me);
+ const checked=confirmed.includes(s.me)||currentSettlementId()===submittedSettlement;
  const seconds=Math.max(0,Math.ceil((until-s.serverNow-performance.now()+synchronizedAt)/1000));
  const message=confirmed.length+'/'+total+' 확인 · '+(seconds?seconds+'초 뒤 다음 라운드':'다음 라운드 준비 중');
  for(const line of [progress,...game.querySelectorAll('.settlement-progress')]){
   if(line.textContent!==message)line.textContent=message;
  }
- for(const button of [confirm,...game.querySelectorAll('.settlement-confirm')]){
-  button.disabled=checked||!seconds;
+ for(const button of game.querySelectorAll('.settlement-confirm')){
+  button.disabled=!canConfirm;
   button.textContent=checked?'확인 완료':'정산 확인';
  }
  if(!seconds&&until!==requestedSettlementDeadline){
@@ -1554,7 +1602,7 @@ function updateSettlementProgress(){
   refresh();
  }
 }
-$('settlement-next').onclick=()=>run(()=>action('next'));
+$('settlement-next').onclick=confirmAndCloseSettlement;
 async function exitSettlement(){
  const alert=$('settlement-error');
  alert.textContent='';
@@ -1854,7 +1902,7 @@ function render(motion={}){
   if(s.settlement){
    box.append(el('p',undefined,'settlement-progress'));
    if(s.me!==null&&!me.out){
-    const confirm=btn('정산 확인',()=>action('next'),false,'none');
+    const confirm=btn('정산 확인',confirmAndCloseSettlement,false,'none');
     confirm.className='settlement-confirm';
     box.append(confirm);
    }
