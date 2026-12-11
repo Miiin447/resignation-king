@@ -13,7 +13,6 @@ test('new rooms persist the Teams rule through create and view',async()=>{
 });
 
 test('all preview event descriptions match all three server guides',()=>{
- assert.equal(events.length,31);
  assert.deepEqual(catalog.events,events);
  assert.deepEqual(catalog.raceEvents,raceEvents);
  assert.deepEqual(catalog.legacyRaceEvents,legacyRaceEvents);

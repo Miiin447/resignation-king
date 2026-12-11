@@ -43,7 +43,7 @@ test('room creation survives a dropped response, browser reload and parallel ret
  function browser(){
   return runInNewContext(section('async function run(fn)','async function setup()')+
    section('async function enter(type,code)','const ready=setup()')+'\n()=>run(()=>enter("create"))',{
-   busy:false,s:null,editedAlias:undefined,error:text=>{message=text},playSound(){},crypto:{randomUUID},
+   busy:false,s:null,editedAlias:undefined,sharedAlias:'',error:text=>{message=text},playSound(){},crypto:{randomUUID},
    $:()=>({value:'방장'}),ready:Promise.resolve(),key:'test',chosenAvatar:null,
    document:{querySelector:()=>({value:'short'})},localStorage:{setItem(){}},
    sessionStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},
