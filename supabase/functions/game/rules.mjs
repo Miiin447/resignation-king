@@ -328,7 +328,7 @@ function play(s,p,c,now){
   if(!s.history.some(result=>result.stressEffects?.some(effect=>effect.seat===seat&&effect.card===undefined)))applyStress(seat,1);
  }
  for(const t of s.table){
-  if(kind(t.card)===3 || (kind(t.card)===4 && t.seat!==win.seat))applyStress(t.seat,-1,t.card);
+  if((kind(t.card)===3&&!s.noEscapePenalty) || (kind(t.card)===4 && t.seat!==win.seat))applyStress(t.seat,-1,t.card);
   if(t.card===64){
    if(s.exitRace && s.teamsLossBonus){
     if(t.seat!==win.seat)applyStress(t.seat,1,t.card);
@@ -494,6 +494,7 @@ export function view(s,uid,spectating=false){
   trickCount:round?handSize(s):null,bidMax:round?bidMaximum(s):null,
   ...(s.quoteEvents?{quoteEvents:true}:{}),
   ...(s.bidBeforeTransfer?{bidBeforeTransfer:true}:{}),
+  ...(s.noEscapePenalty?{noEscapePenalty:true}:{}),
   ...(s.rankGroups?{rankGroups:s.rankGroups}:{}),
   me:me?.seat??null,hand:me?.hand??[],legal:me&&phase==='play'&&turn===me.seat?legal(s,me):[],myBid:me?.bid??null,
   firstTrickLead:['choose','bid'].includes(phase)
