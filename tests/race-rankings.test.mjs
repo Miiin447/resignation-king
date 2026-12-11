@@ -222,7 +222,7 @@ test('a finished old room stays finished and displays its departed winner in fir
  assert.deepEqual(places(result),[[0,1,false,true],[1,2,true,false],[2,2,true,false]]);
 });
 
-for(const [mode,limit,rounds] of [['short',6,5],['standard',8,8]]){
+for(const [mode,limit,rounds] of [['short',4,4],['standard',7,7]]){
  test(mode+' uses the new threshold only for newly saved rooms',async()=>{
   const game=await match(mode,4);
   assert.equal(game.start.stressLimit,limit);
@@ -240,13 +240,26 @@ for(const [mode,limit,rounds] of [['short',6,5],['standard',8,8]]){
   assert.equal((await old.send(1,'pulse')).stressLimit,previous);
   assert.deepEqual((await firstTrick(old,[previous-1,0,0],[1,1,1])).rankGroups,[[0]]);
   const existing=await match(mode,3);
-  existing.state.stressLimit=mode==='short'?6:10;
-  if(mode==='standard')delete existing.state.maxRounds;
-  delete existing.state.rebalancedEvents;
+  const previousThreshold=mode==='short'?6:8;
+  const previousRounds=mode==='short'?5:8;
+  existing.state.stressLimit=previousThreshold;
+  existing.state.maxRounds=previousRounds;
   const active=await existing.send(1,'read');
-  assert.equal(active.stressLimit,mode==='short'?6:10);
-  assert.equal(active.maxRounds,mode==='short'?5:10);
-  assert.equal(active.rebalancedEvents,undefined);
+  assert.equal(active.stressLimit,previousThreshold);
+  assert.equal(active.maxRounds,previousRounds);
+  assert.equal(active.rebalancedEvents,true);
+  await firstTrick(existing,[previousThreshold-2,0,0],[1,1,1]);
+  assert.equal(existing.state.players[0].out,false);
+
+  const beforeEights=await match(mode,3);
+  beforeEights.state.stressLimit=mode==='short'?6:10;
+  if(mode==='standard')delete beforeEights.state.maxRounds;
+  else beforeEights.state.maxRounds=5;
+  delete beforeEights.state.rebalancedEvents;
+  const historical=await beforeEights.send(1,'read');
+  assert.equal(historical.stressLimit,mode==='short'?6:10);
+  assert.equal(historical.maxRounds,mode==='short'?5:10);
+  assert.equal(historical.rebalancedEvents,undefined);
  });
 }
 
