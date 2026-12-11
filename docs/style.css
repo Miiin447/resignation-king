@@ -70,17 +70,8 @@ summary { cursor: pointer; font-weight: 650; }
 }
 .room-controls { display: flex; flex-wrap: wrap; gap: 6px; } .room-controls button:last-child { background: white; color: #643c40; }
 .rule-hint { margin: 12px 0; padding: 4px 12px; border-left: 3px solid #9abbac; font-size: 14px; line-height: 1.6; color: #435e54; word-break: keep-all; }
-.special-card { display:inline-grid; grid-template-rows:var(--card-info-row,26px) auto; position:relative; vertical-align:middle; }
+.special-card { display:inline-flex; position:relative; vertical-align:middle; }
 .special-card > .card:disabled { pointer-events: none; }
-.panel .note-button {
- place-self:start end; width:24px; height:24px; min-width:0; min-height:0;
- padding:0; margin:0; border:1px solid #b497ae; border-radius:5px;
- background:#f5e9f3; color:#412038; font-size:16px; line-height:1; box-shadow:none;
-}
-.panel .note-button:is(:hover,:focus-visible,[aria-expanded=true]) {
- background:#e7d0e3; color:#412038;
-}
-.panel .note-button:focus-visible { outline:2px solid #58324f; outline-offset:1px; }
 .card-note { position: absolute; z-index: 3; top: 100%; left: 0; display: grid; gap: 5px; width: min(250px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow:auto; padding: 13px 16px; border-radius: 12px; background: #293e37; color: white; box-shadow: 0 5px 20px #1c322d26; font-size: 14px; line-height: 1.5; word-break: keep-all; text-align: left; }
 .card-note em, .card-note small { color: #d2e3d8; font-size: 12px; }
 .trick-result { margin: 0 0 14px; padding: 8px 12px; background: #e6efe9; color: #264c40; border-radius: 8px; font-size: 14px; } .trick-cards { display: block; color: #576a62; }

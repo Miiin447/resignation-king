@@ -897,12 +897,12 @@ main #room-layout:has(#game[data-stage=match]) {
 body:has(#game[data-stage=match]) #mobile-chat-toggle { display:none; }
 #game[data-stage=match] {
  height:100%; min-height:0; display:grid; grid-template-columns:minmax(0,1fr);
- grid-template-rows:auto minmax(0,1fr) auto; grid-template-areas:"room" "action" "players"; gap:6px;
+ grid-template-rows:auto minmax(0,1fr); grid-template-areas:"sidebar room" "sidebar action"; gap:6px;
 }
 #game[data-stage=match] > .panel { margin:0; min-width:0; padding:8px 12px; }
 #game[data-stage=match] > .bar { grid-area:room; }
 #game[data-stage=match] > .round-action { grid-area:action; min-height:0; overflow:visible; }
-#game[data-stage=match] > .player-board { grid-area:players; overflow:visible; }
+#game[data-stage=match] .player-board { grid-area:players; overflow:visible; margin:0; padding:8px; }
 #game[data-stage=match] .room-controls { gap:4px; }
 #game[data-stage=match] .room-controls button { padding:5px 9px; font-size:13px; }
 #game[data-stage=match] .room-title p { margin-top:2px; }
@@ -1022,10 +1022,13 @@ main:has(#game[data-stage=match]) > #error:empty { display:none; }
 main #room-layout:has(#game[data-stage=match]) {
  display:grid;
  grid-template-rows:minmax(0,1fr); align-items:stretch; gap:8px;
- grid-template-columns:minmax(0,1fr) clamp(132px,15vw,228px) clamp(166px,18vw,272px);
- grid-template-areas:"game event chat";
+ --match-side-width:clamp(158px,16vw,252px);
+ grid-template-columns:minmax(0,1fr) var(--match-side-width);
+ grid-template-areas:"game chat";
 }
-#game[data-stage=match] { grid-area:game; }
+#game[data-stage=match] { grid-area:game; grid-template-columns:var(--match-side-width) minmax(0,1fr); }
+#round-sidebar { grid-area:sidebar; display:flex; flex-direction:column; gap:6px; min-height:0; min-width:0; }
+#round-players { min-width:0; }
 #room-layout:has(#game[data-stage=match]) > #chat-stack {
  display:flex; grid-area:chat; margin:0; align-self:stretch;
 }
@@ -1060,7 +1063,8 @@ main #room-layout:has(#game[data-stage=match]) {
   grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr) auto auto;
   grid-template-areas:"room" "event" "action" "players" "chat"; gap:4px;
  }
- #game[data-stage=match] { display:contents; }
+ #game[data-stage=match], #round-sidebar, #round-players { display:contents; }
+ #game[data-stage=match] .player-board { padding:5px 7px; }
  #current-round-event { grid-template-columns:52px minmax(0,1fr); align-items:center; gap:7px; padding:3px 6px; }
  .event-preview-caption p { font-size:11px; }
  .event-summary-trigger { font-size:13px; }
@@ -1124,15 +1128,9 @@ main #room-layout:has(#game[data-stage=match]) {
  .event-summary-trigger { font-size:12px; }
 }
 
-#game .cards { --card-info-row:26px; }
-#game .hand-cards:has(.special-card) > .playing-card,
-#game .trick-table:has(.special-card) .trick-entry > .playing-card { margin-top:var(--card-info-row); }
 @media(max-width:760px), (max-height:650px) {
- #game .cards { --card-info-row:22px; }
- #game .note-button { width:21px; height:20px; font-size:12px; }
  #game .cards .playing-card { min-height:0; }
 }
-
 @media(max-width:520px) and (max-height:620px) {
  #game[data-stage=match] .table-area { padding-block:2px; }
  #game[data-stage=match] .table-area .played-by {
@@ -1140,4 +1138,10 @@ main #room-layout:has(#game[data-stage=match]) {
  }
  #game[data-stage=match] .trick-table .leader-tag { display:inline; padding:0 2px; font-size:9px; }
  #game[data-stage=match] .hand-progress { margin-block:0 2px; }
+}
+
+@media(min-width:761px) {
+ #game[data-stage=match] #round-players .people { grid-template-columns:repeat(auto-fit,minmax(min(112px,100%),1fr)); }
+ #game[data-stage=match] #round-players .person { grid-template-columns:26px minmax(0,1fr); }
+ #game[data-stage=match] #round-players .player-avatar { width:26px; height:26px; }
 }
