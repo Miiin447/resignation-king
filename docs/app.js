@@ -992,7 +992,7 @@ function trickHint(state){
 function roundHint(state){
  switch(state.phase){
   case 'choose':return state.event.id===11?'고른 카드를 오른쪽 참가자에게 동시에 건네요. 왼쪽에서 받은 카드를 포함한 손패로 비딩해요.':'고른 카드를 동시에 공개해요. 공개한 카드도 손패에 남아 이번 라운드에 쓸 수 있어요.';
-  case 'bid':return '이번 손패는 '+(state.trickCount??5)+'장이에요. 모두 비딩을 제출하면 예측을 동시에 공개해요.'+(state.event.id===9?' 이번 라운드는 회의로 이기면 2번으로 계산해요.':'');
+  case 'bid':return '이번 손패는 '+(state.trickCount??5)+'장이에요. 모두 비딩을 제출하면 예측을 동시에 공개해요.'+(state.event.id===9?' '+state.event.text:'');
   case 'bid-revision':return '수정은 모두 고른 뒤 동시에 공개돼요. 고르지 않으면 기존 비딩을 유지해요.';
   case 'play':return trickHint(state);
   case 'score':return state.exitRace?'이번 비딩 결과와 카드·이벤트의 스트레스 효과를 정산했어요.':'비딩 오차와 카드·이벤트 효과를 합산했어요. 이 방에서는 스트레스 '+(state.stressLimit??10)+' 이상이면 퇴사예요.';
@@ -1235,7 +1235,7 @@ function roomAvatars(code){
 function playerAvatar(player,portrait,newDeparture,stressLimit){
  const avatar=el('div',undefined,'player-avatar');
  const stress=player.stress;
- const [tired,high,critical]=stressLimit===3?[1,2,3]:stressLimit===5?[2,3,4]:[3,6,9];
+ const [tired,high,critical]=stressLimit===3?[1,2,3]:stressLimit===5?[2,3,4]:stressLimit===6?[2,4,5]:[3,6,9];
  avatar.dataset.stress=stress>=critical?'critical':stress>=high?'high':stress>=tired?'tired':'calm';
  if(validAvatar(player.avatar))avatar.append(customPortrait(player.avatar));
  else{
@@ -1484,7 +1484,7 @@ function render(motion={}){
   const gap=me.bid-me.points;
   const status=gap>0?gap+'번 더 필요':gap===0?'남은 트릭을 모두 지면 적중':(-gap)+'번 초과';
   progress.append(el('strong','내 예측 '+me.bid+'번 · 현재 획득 '+me.points+'번'),el('span',status));
-  if(s.event.id===9)progress.append(el('small','이번 라운드는 회의로 이기면 비딩에서 2번으로 계산해요.'));
+  if(s.event.id===9)progress.append(el('small',s.event.text));
   handArea.append(progress);
  }
  const handClass=s.phase==='bid'?'cards hand-cards bid-hand':'cards hand-cards';
@@ -1540,7 +1540,7 @@ function render(motion={}){
      confirm.disabled=value===null;
      confirm.textContent=value===null?'예측 횟수를 고르세요':value+'번으로 제출';
     }
-    for(let i=0;i<=(s.bidMax??(s.event.id===9?10:5));i++){
+    for(let i=0;i<=(s.bidMax??s.trickCount??5);i++){
      choices.append(btn(String(i),()=>{bidDraft.value=i;updateChoice()},false,'select'));
     }
     updateChoice();

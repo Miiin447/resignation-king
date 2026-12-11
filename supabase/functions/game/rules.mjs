@@ -14,7 +14,7 @@ export const events = [
  ['방향성이 바뀌었습니다','낮은 숫자가 높은 숫자를 이깁니다'],
  ['AI 구독 만료','AI로 승리할 때마다 스트레스 +1'],
  ['오전과 오후가 다릅니다','앞 절반(올림)은 AI, 나머지는 수작업이 으뜸패.'],
- ['회의를 위한 회의','회의로 이기면 비딩 정산에서 2트릭으로 계산'],
+ ['회의를 위한 회의','회의로 이기면 비딩 정산에서 2번으로 계산해요. 이번 라운드 트릭 수까지만 반영됩니다.'],
  ['자율적으로 하세요','으뜸패 없이 아무 수트나 낼 수 있습니다'],
  ['조직개편','비딩 전 오른쪽 직원에게 한 장 전달'],
  ['일찍 끝났으면 이것도','첫 트릭 승자 스트레스 +1'],
@@ -81,7 +81,9 @@ function shuffle(list){
 const stressLimit = state => state.stressLimit??(state.round>0?10:state.mode==='short'?3:5);
 export const roundLimit = state => state.mode==='short'?(state.maxRounds??(state.round>0?3:5)):10;
 const handSize = state => state.handGrowth ? state.round : 5;
-const bidMaximum = state => handSize(state)*(state.event===9?2:1);
+const boundedBids = state => state.boundedBids===true||
+ (state.phase==='bid'&&state.event===9&&active(state).every(p=>p.bid===null));
+const bidMaximum = state => handSize(state)*(state.event===9&&!boundedBids(state)?2:1);
 const quoteEventIds=[AFTER_HOURS_EVENT,LEAVE_PRESSURE_EVENT,EXTRA_WORK_EVENT];
 export const isQuoteEvent=id=>quoteEventIds.includes(id);
 export function room(mode='standard',exitRace=false,carryPressure=false){return {mode,...(exitRace?{exitRace:true,...(carryPressure?{carryPressure:true}:{})}:{}),phase:'lobby',round:0,players:[],order:[],table:[],history:[],winners:[],remaining:shuffle(Array.from({length:AFTER_HOURS_EVENT},(_,i)=>i))}}
@@ -109,6 +111,7 @@ function deal(s){
  s.maxRounds=roundLimit(s);
  s.stressLimit=stressLimit(s);
  s.zeroBidRisk=true;
+ s.boundedBids=true;
  delete s.scoreUntil;
  delete s.scoreConfirmed;
  delete s.bidRevisionUntil;
@@ -298,6 +301,7 @@ function play(s,p,c,now){
   stressEffects.push(card===undefined?{seat,amount}:{seat,amount,card});
  }
  w.points+=e===9&&family===3?2:1;
+ if(e===9&&s.boundedBids)w.points=Math.min(w.points,handSize(s));
  let winnerStress=0;
  if(e===24 && s.history.at(-1)?.winner===w.seat){
   const alreadyPenalized=s.history.some((result,index)=>
@@ -456,6 +460,7 @@ function move(s,p,a,now){
   return;
  }
  if(a.type==='bid' && s.phase==='bid' && p.bid===null && Number.isInteger(a.value) && a.value>=0 && a.value<=bidMaximum(s)){
+  if(boundedBids(s))s.boundedBids=true;
   p.bid=a.value;if(players.every(x=>x.bid!==null))s.phase='play';return;
  }
  if(a.type==='revise-bid' && s.phase==='bid-revision' && now<s.bidRevisionUntil && !p.bot && p.bidRevision===undefined && [-1,0,1].includes(a.value)){
@@ -472,7 +477,7 @@ export function view(s,uid,spectating=false){
  const me=s.players.find(p=>p.uid===uid && !p.left);requireRule(me||spectating,'참가자만 접근할 수 있습니다.');
  const {phase,round,event,trick,turn,table,history,winners,revealed}=s;
  const visible=['play','bid-revision','score','end'].includes(phase);
- return {phase,round,...(s.exitRace?{exitRace:true,...(s.teamsLossBonus?{teamsLossBonus:true}:{}),...(s.carryPressure?{carryPressure:true}:{})}:{}),stressLimit:stressLimit(s),zeroBidRisk:!!s.zeroBidRisk,mode:s.mode??'standard',maxRounds:roundLimit(s),event:event===undefined?null:{id:event,title:events[event][0],text:(s.exitRace && (s.carryPressure?raceEvents:legacyRaceEvents)[event])||events[event][1]},trick,turn,history,table,winners,revealed,
+ return {phase,round,...(s.exitRace?{exitRace:true,...(s.teamsLossBonus?{teamsLossBonus:true}:{}),...(s.carryPressure?{carryPressure:true}:{})}:{}),stressLimit:stressLimit(s),zeroBidRisk:!!s.zeroBidRisk,mode:s.mode??'standard',maxRounds:roundLimit(s),event:event===undefined?null:{id:event,title:events[event][0],text:event===9&&!boundedBids(s)?'회의로 이기면 비딩 정산에서 2트릭으로 계산':(s.exitRace && (s.carryPressure?raceEvents:legacyRaceEvents)[event])||events[event][1]},trick,turn,history,table,winners,revealed,
   trickCount:round?handSize(s):null,bidMax:round?bidMaximum(s):null,
   ...(s.quoteEvents?{quoteEvents:true}:{}),
   ...(s.rankGroups?{rankGroups:s.rankGroups}:{}),
