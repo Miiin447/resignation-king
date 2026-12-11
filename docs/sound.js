@@ -11,7 +11,7 @@ let musicLevel=storedMusic!==null&&Number.isFinite(Number(storedMusic))
  ? Math.min(100,Math.max(0,Number(storedMusic))) : 36;
 let musicGain, musicDuck, playingMusic, duckUntil=0;
 let loadingMusic=false, musicListener, lastTrack, musicRequest=0;
-let recording, pausedMusic;
+let recording, pausedMusic, manuallyPaused=false;
 const playCounts=new Map(), recentTracks=[];
 export const musicTracks=[
   {file:'resignation-king.mp3',title:'퇴사킹'},
@@ -72,8 +72,9 @@ const duckedCues=new Set(['turn','bids','bid-confirm','round','round-end','win',
 export const musicVolume=()=>musicLevel;
 function publishMusic(){
  musicListener?.({
-  currentFile:playingMusic?.track.file,
-  title:musicLevel?playingMusic?.track.title:null,
+  paused:manuallyPaused,
+  currentFile:(playingMusic??pausedMusic)?.track.file,
+  title:musicLevel?(playingMusic??pausedMusic)?.track.title:null,
   canSkip:!!(musicLevel&&playingMusic&&!loadingMusic),
   muted:!musicLevel
  });
@@ -88,7 +89,20 @@ export function nextMusic(){
 export async function selectMusic(file){
  const track=musicTracks.find(item=>item.file===file);
  if(!track||!musicLevel||recording||!await prepareAudio())return false;
+ manuallyPaused=false;
  return syncMusic(true,track);
+}
+export async function toggleMusicPause(){
+ manuallyPaused=!manuallyPaused;
+ if(manuallyPaused){
+  pausePlayingMusic();
+  ++musicRequest;
+  loadingMusic=false;
+  publishMusic();
+  return;
+ }
+ publishMusic();
+ if(musicLevel&&!recording&&await prepareAudio())syncMusic();
 }
 export function setMusicVolume(value){
  musicLevel=Math.min(100,Math.max(0,value));
@@ -143,7 +157,7 @@ async function loadNextTrack(request){
  return null;
 }
 async function syncMusic(advance=false,selected){
- if(recording||!musicGain||!musicLevel||(!selected&&loadingMusic)||(!advance&&playingMusic))return false;
+ if(manuallyPaused||recording||!musicGain||!musicLevel||(!selected&&loadingMusic)||(!advance&&playingMusic))return false;
  const request=++musicRequest;
  if(selected){pausedMusic=undefined;stopMusic()}
  loadingMusic=true;
@@ -194,20 +208,22 @@ function stopMusic(){
  playingMusic=null;
  current?.source.stop();
 }
+function pausePlayingMusic(){
+ if(!playingMusic)return;
+ const {track,source,startedAt,offset}=playingMusic;
+ const position=offset+Math.max(0,context.currentTime-startedAt);
+ if(position<source.buffer.duration)pausedMusic={track,buffer:source.buffer,offset:position};
+ stopMusic();
+}
 export function toggleEmployeeRecording(onChange){
  if(recording){recording.stop();return}
  const clip=new Audio(new URL('./audio/employee-recording.mp3',import.meta.url));
  clip.volume=.65;
  recording={stop:()=>finish()};
  const active=recording;
- if(playingMusic&&musicLevel){
-  const {track,source,startedAt,offset}=playingMusic;
-  const position=offset+Math.max(0,context.currentTime-startedAt);
-  if(position<source.buffer.duration)pausedMusic={track,buffer:source.buffer,offset:position};
- }
+ pausePlayingMusic();
  ++musicRequest;
  loadingMusic=false;
- stopMusic();
  publishMusic();
  function finish(error=false){
   if(recording!==active)return;
