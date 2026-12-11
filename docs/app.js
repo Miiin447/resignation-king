@@ -150,13 +150,17 @@ const raceSpecialEffects={
  3:'일반 카드에 집니다. 내면 스트레스 −1.',
  4:'일반 카드에 집니다. 이 트릭에서 지고 비딩을 맞히면 라운드 정산에서 스트레스 −1. 패배형 카드만 나오면 먼저 낸 카드가 이길 수 있어요.',
  8:'패배형 카드예요. 이 트릭에서 지면 스트레스 −1, 이기면 스트레스 +1.',
- 9:'이 트릭에서는 반드시 집니다. 라운드 정산 때 나를 제외한 재직자 모두에게 스트레스 −2. 비딩 결과와 무관하며 최저 0칸이에요.'
 };
 const raceEventText=new Map();
 const usesPressure=()=>!s||!!s.carryPressure;
 const showingRace=()=>!s||s.exitRace;
 function specialEffect(index,race){
  if(index===3&&(!s||s.noEscapePenalty))return '일반 카드에 집니다. 패배형 카드만 나오면 먼저 낸 카드가 이길 수 있어요.';
+ if(index===9){
+  const reduced=!s||s.phase==='lobby'||s.rebalancedBlessing;
+  const effect='이 트릭에서는 반드시 집니다. 라운드 정산 때 나를 제외한 재직자 모두에게 스트레스 '+(reduced?'−1':'−2')+'. 비딩 결과와 무관하며 최저 0칸이에요.';
+  return reduced?effect+' 라운드마다 50% 확률로 덱에 들어가요.':effect;
+ }
  if(index===8 && race && (!s||s.teamsLossBonus))return '패배형 카드예요. 이 트릭에서 지면 나에게 스트레스 +1. 비딩 적중 시 정산에 반영해요. 이기면 추가 효과가 없어요.';
  return (race&&raceSpecialEffects[index])||specialRules[index];
 }
@@ -973,7 +977,6 @@ const specialRules = [
  '이미 나온 가장 강한 일반 카드 한 장을 승리 후보에서 제외해요. 선도 수트는 유지돼요. 앞에 일반 카드가 없으면 효과 없이 내는 패배형 카드예요.',
  '이번 트릭의 선도 수트 14가 돼요. 먼저 내면 뒤에 처음 나온 일반 카드의 수트를 따르고, 끝까지 일반 카드가 없으면 패배형이에요. 낮은 숫자가 이기는 규칙도 적용돼요.',
  '패배형 카드예요. 이 트릭에서 지면 스트레스 −2, 이기면 스트레스 +1이에요.',
- '이 트릭에서는 반드시 집니다. 라운드 정산 때 나를 제외한 재직자 모두에게 스트레스 −2. 최저 0이에요.',
 ];
 const eventImages=new Map();
 function eventTitle(tag,id,title){

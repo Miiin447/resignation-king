@@ -63,6 +63,7 @@ export const legacyRaceEvents={
  26:'이번 라운드에서 비딩 오차가 가장 큰 직원 모두 스트레스 −1. 전원 적중하면 효과가 없어요.'
 };
 export const deck = Array.from({length:KWON_BLESSING_CARD+1},(_,i)=>i).filter(c=>c!==53 && c!==54);
+const deckWithoutBlessing=deck.filter(c=>c!==KWON_BLESSING_CARD);
 export const suit = c => c < 52 ? Math.floor(c/13) : -1;
 const kind = c => c<52 ? -1 : c<55 ? 0 : c<57 ? 1 : c<59 ? 2 : c-56;
 export const label = c => c<52 ? suits[suit(c)]+' '+(c%13+1) : specials[kind(c)];
@@ -117,7 +118,8 @@ function deal(s){
  delete s.scoreConfirmed;
  delete s.bidRevisionUntil;
  s.round++;
- const cards=shuffle(s.blessingCard?deck:deck.filter(c=>c!==KWON_BLESSING_CARD)), players=active(s);
+ const includeBlessing=s.blessingCard&&(!s.rebalancedBlessing||crypto.getRandomValues(new Uint8Array(1))[0]<128);
+ const cards=shuffle(includeBlessing?deck:deckWithoutBlessing), players=active(s);
  s.event=drawEvent(s);
  for(const p of players){
   Object.assign(p,{hand:cards.splice(0,handSize(s)),points:0,bid:null,choice:null,delta:0});
@@ -336,7 +338,8 @@ function play(s,p,c,now){
   }
   if(e===20 && kind(t.card)===0 && t.seat!==win.seat)applyStress(t.seat,1);
   if(t.card===KWON_BLESSING_CARD){
-   for(const other of active(s))if(other.seat!==t.seat&&!other.left)stressEffects.push({seat:other.seat,amount:-2,card:t.card});
+   const amount=s.rebalancedBlessing?-1:-2;
+   for(const other of active(s))if(other.seat!==t.seat&&!other.left)stressEffects.push({seat:other.seat,amount,card:t.card});
   }
  }
  const result={winner:w.seat,table:s.table,stressEffects};
@@ -439,7 +442,10 @@ function move(s,p,a,now){
   const supportsQuoteEvents=a.value==='round-hand-ai-events-v5';
   const supportsBlessingCard=supportsQuoteEvents||a.value==='round-hand-ai-events-v4';
   const supportsSameOpener=supportsBlessingCard||a.value==='round-hand-ai-events-v3';
-  if(supportsBlessingCard)s.blessingCard=true;
+  if(supportsBlessingCard){
+   s.blessingCard=true;
+   s.rebalancedBlessing=true;
+  }
   const supportsAiEvents=supportsSameOpener||a.value==='round-hand-ai-events-v2';
   if(!supportsSameOpener)s.remaining=s.remaining.filter(id=>id!==SAME_OPENER_EVENT);
   if(!supportsAiEvents)s.remaining=s.remaining.filter(id=>id!==BID_FEEDBACK_EVENT && id!==AI_INDEPENDENCE_EVENT);
@@ -495,6 +501,7 @@ export function view(s,uid,spectating=false){
   ...(s.quoteEvents?{quoteEvents:true}:{}),
   ...(s.bidBeforeTransfer?{bidBeforeTransfer:true}:{}),
   ...(s.noEscapePenalty?{noEscapePenalty:true}:{}),
+  ...(s.rebalancedBlessing?{rebalancedBlessing:true}:{}),
   ...(s.rankGroups?{rankGroups:s.rankGroups}:{}),
   me:me?.seat??null,hand:me?.hand??[],legal:me&&phase==='play'&&turn===me.seat?legal(s,me):[],myBid:me?.bid??null,
   firstTrickLead:['choose','bid'].includes(phase)
