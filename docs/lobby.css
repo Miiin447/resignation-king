@@ -1407,11 +1407,15 @@ body header .music-player :is(#music-pause,#music-next) {
  #game[data-stage=match] > .round-action { overflow-y:auto; overscroll-behavior:contain; }
 }
 
-#game[data-stage=match] #round-players .person:has(.resignation-stamp) { grid-template-columns:58px minmax(0,1fr); }
-#game[data-stage=match] #round-players .player-avatar:has(.resignation-stamp) { display:block; width:58px; height:58px; }
-@media(max-width:760px) {
- #game[data-stage=match] #round-players .resignation-stamp { font-size:10px; }
+#game[data-stage=match] #round-players .resignation-stamp {
+ left:50%; top:58%; translate:-50% -50%; width:max-content;
+ max-width:calc(100% - 4px); padding:0; box-sizing:border-box;
+ white-space:normal; word-break:keep-all; font-size:8.5px; line-height:1.05;
 }
 
 .employee-avatar-stamp { border-color:#284664; color:#284664; background:#eff3f9; }
-#game .player-board .candidate-avatar-stamp { left:50%; padding-inline:0; border:3px double #752125; color:#752125; background:#fae9e5; }
+#game .player-board .candidate-avatar-stamp { border:3px double #246041; color:#246041; background:#e9f4e9; }
+@media(max-width:760px) {
+ #game[data-stage=match] #round-players .resignation-stamp { top:50%; max-width:calc(100% - 5px); padding:0; border-width:1px; font-size:8px; }
+ #game[data-stage=match] #round-players .candidate-avatar-stamp { border-width:2px; }
+}
