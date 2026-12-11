@@ -79,7 +79,7 @@ export function finalRankLabels(state){
  for(const player of state.players){
   if(player.left||player.timedOut)continue;
   const seat=player.seat;
-  const title=player.out?'퇴사 성공':executives.has(seat)?'임원진':leads.has(seat)?'팀장 진급':'만년 PM';
+  const title=player.out?'퇴사 성공':executives.has(seat)?'임원 등기':leads.has(seat)?'팀장 진급':'만년 PM';
   labels.set(seat,title);
  }
  return labels;
