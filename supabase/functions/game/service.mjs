@@ -45,12 +45,13 @@ function snapshot(code,version,state,uid,now){
  }):[];
  return {code,version,...result,spectators:Object.values(state.spectators??{}).map(entry=>entry.name),spectating:!!spectator,chat:todayMessages(state.chat??[],now).map(({sentAt,...message})=>message),serverNow:now,waiting};
 }
-export async function sweep(store, now=Date.now){
- const rooms=await store.list();
+export async function sweep(store, now=Date.now,roomRelease){
+ const rooms=await store.list(roomRelease);
  const results=await Promise.allSettled(rooms.map(async({code})=>{
   for(let i=0;i<12;i++){
    const record=await store.get(code);
    if(!record)return;
+   if(roomRelease!==undefined&&record.state.roomRelease!==roomRelease)return;
    const time=now();
    const expired=expire(record.state,time);
    const revised=advanceRevisionDeadline(record.state,time);
@@ -84,12 +85,18 @@ async function lobbyChat(store,uid,request,now){
  }
  throw Error('채팅이 지연되고 있어요. 다시 보내 주세요.');
 }
-export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot){
+export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRelease){
  function respond(code,version,state,viewer,now){
   const result=snapshot(code,version,state,viewer,now);
   return addPeerSnapshot?addPeerSnapshot(result,state,view,a):result;
  }
  if(!uid || !a || typeof a!=='object')throw Error('요청 정보를 확인하세요.');
+ if(roomRelease!==undefined&&['create','join','spectate','lobby-chat-send','feedback-submit'].includes(a.type)){
+  if(a.roomRelease!==roomRelease)throw Error('게임이 업데이트됐어요. 새로고침한 뒤 다시 이용해 주세요.');
+  const name=typeof a.confirmedNickname==='string'?a.confirmedNickname.trim():'';
+  if(!name||name.length>12||(a.type!=='feedback-submit'&&(typeof a.name!=='string'||name!==a.name.trim())))
+   throw Error('게임 별명을 입력하고 확인해 주세요.');
+ }
  if(a.type==='lobby-chat-read'||a.type==='lobby-chat-send')return lobbyChat(store,uid,a,clock());
  if(a.type==='feedback-status')return {submitted:await store.hasFeedback(uid)};
  if(a.type==='feedback-list')return {notes:await store.listFeedback(30)};
@@ -101,15 +108,16 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot){
   await store.saveFeedback(uid,note,a.publish===true,submissionId);
   return {submitted:true};
  }
- if(a.type==='list')return {rooms:await store.list()};
+ if(a.type==='list')return {rooms:await store.list(roomRelease)};
  if(a.type==='race-guide')return {events:a.legacyPressure===true?legacyRaceEvents:raceEvents};
  if(a.type==='create'){
   if(a.mode!==undefined&&!['standard','short'].includes(a.mode))throw Error('게임 모드를 확인하세요.');
   const requestId=a.createRequestId;
   if(requestId!==undefined&&(typeof requestId!=='string'||!requestIdPattern.test(requestId)))throw Error('방 생성 요청을 확인하세요.');
-  const seed=requestId&&new TextEncoder().encode(JSON.stringify([uid,requestId]));
+  const seed=requestId&&new TextEncoder().encode(JSON.stringify(roomRelease===undefined?[uid,requestId]:[uid,requestId,roomRelease]));
   const candidates=seed&&new Uint8Array(await crypto.subtle.digest('SHA-384',seed));
   const state=room(a.mode,true,true);
+  if(roomRelease!==undefined)state.roomRelease=roomRelease;
   state.teamsLossBonus=true;
   if(a.quoteEvents===true)state.quoteEvents=true;
   if(requestId)state.createRequest={uid,id:requestId};
@@ -126,7 +134,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot){
    const previous=existing?.state.createRequest;
    if(previous?.uid!==uid||previous.id!==requestId)continue;
    if(!existing.state.players.some(p=>p.uid===uid&&!p.left&&!p.out))return {createExpired:true};
-   const result=await dispatch(store,uid,{...a,type:'pulse',code:key},clock,addPeerSnapshot);
+   const result=await dispatch(store,uid,{...a,type:'pulse',code:key},clock,addPeerSnapshot,roomRelease);
    return result.timedOut?{createExpired:true}:result;
   }
   throw Error('방 생성이 지연되고 있습니다.');
@@ -138,6 +146,10 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot){
   const {state,version}=record;
   const now=clock();
   const me=state.players.find(p=>p.uid===uid);
+  if(roomRelease!==undefined&&open(state)&&state.roomRelease!==roomRelease){
+   if(me||state.spectators?.[uid])return {code:a.code,version,roomAccessExpired:true,roomReset:true};
+   throw Error('업데이트로 닫힌 방이에요. 새로고침한 뒤 새 방에 입장해 주세요.');
+  }
   const expired=expire(state,now);
   const revised=advanceRevisionDeadline(state,now);
   if(advanceSettlement(state,now)||expired||revised){

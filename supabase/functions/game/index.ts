@@ -1,5 +1,6 @@
 import {dispatch,sweep} from './service.mjs';
 import {peerSnapshots} from './peer-snapshot.mjs';
+const roomRelease=2;
 const url=Deno.env.get('SUPABASE_URL')!;
 const service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const headers={apikey:service,Authorization:'Bearer '+service,'Content-Type':'application/json'};
@@ -56,24 +57,27 @@ const store={
   if(!rows[0])throw Error('이벤트 그림을 찾을 수 없습니다.');
   return rows[0].image;
  },
- async list(){
+ async list(currentRelease?:number){
   const rooms=[];
   const directory=url+'/rest/v1/office_directory';
   let cursor='';
   for(;;){
    const batch=await database('?select=code,count,waiting,mode,createdAt:created_at_ms&order=code.asc&limit=100'+cursor,{},directory);
-   const details=batch.filter((room:{waiting:boolean;mode:string})=>room.waiting||room.mode==='short');
+   const details=batch.filter((room:{waiting:boolean;mode:string})=>currentRelease!==undefined||room.waiting||room.mode==='short');
    const limits=new Map<string,number>();
    const names=new Map<string,string>();
+   const currentRooms=new Set<string>();
    if(details.length){
     const codes=details.map((room:{code:string})=>encodeURIComponent(room.code)).join(',');
-    const rows=await database('?select=code,maxRounds:state->>maxRounds,phase:state->>phase,publicHostName:state->players->0->>publicRoomAlias&code=in.('+codes+')');
+    const rows=await database('?select=code,maxRounds:state->>maxRounds,phase:state->>phase,publicHostName:state->players->0->>publicRoomAlias,roomRelease:state->>roomRelease&code=in.('+codes+')');
     for(const row of rows){
      limits.set(row.code,Number(row.maxRounds)||3);
      if(row.phase==='lobby'&&row.publicHostName)names.set(row.code,row.publicHostName);
+     if(Number(row.roomRelease)===currentRelease)currentRooms.add(row.code);
     }
    }
    for(const room of batch){
+    if(currentRelease!==undefined&&!currentRooms.has(room.code))continue;
     const name=room.waiting?names.get(room.code):undefined;
     rooms.push({...room,maxRounds:room.mode==='short'?(room.waiting?5:limits.get(room.code)??3):10,...(name?{publicHostName:name}:{})});
    }
@@ -104,7 +108,7 @@ Deno.serve(async req=>{
    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(supplied))),b=>b.toString(16).padStart(2,'0')).join('');
    const [match]=await database('?select=name&name=eq.sweep&secret_hash=eq.'+hash,{},url+'/rest/v1/office_jobs');
    if(!match)return reply({error:'접근이 제한됩니다.'},403);
-   await sweep(store);
+   await sweep(store,Date.now,roomRelease);
    return reply({ok:true},200);
   }
   if(payload?.type==='session'){
@@ -118,7 +122,7 @@ Deno.serve(async req=>{
      metrics.every(value=>Number.isInteger(value)&&value>=0&&value<=128)&&metrics.some(Boolean)){
    console.log('RK_PEER_V1 '+metrics.join(' '));
   }
-  const result=await dispatch(store,id,payload,Date.now,addPeerSnapshot);
+  const result=await dispatch(store,id,payload,Date.now,addPeerSnapshot,roomRelease);
   if('hand' in result)return reply({...result,signalTopic:'office-'+await sign('office-room:'+result.code)},200);
   return reply(result,200);
  }catch(e){return reply({error:e instanceof Error?e.message:'요청 실패'},400)}

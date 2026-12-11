@@ -184,10 +184,9 @@ function publicAliasPreference(){
 }
 function showAliasNotice(){
  const disclosure='입력한 별명은 로비 접속 목록에 공개됩니다.';
- aliasNotice.textContent=!sharedAlias&&gameAlias(nickInput.value)?disclosure+' 기존 별명은 Enter로 확인해 주세요.':disclosure;
+ aliasNotice.textContent=confirmedNickname()?disclosure+' 별명 확인 완료.':disclosure+' 게임을 하려면 별명을 입력하고 확인해 주세요.';
 }
 let sharedAlias=gameAlias(publicAliasPreference());
-let editedAlias;
 let roomInAnotherTab=false;
 if(sharedAlias)nickInput.value=sharedAlias;
 showAliasNotice();
@@ -207,13 +206,21 @@ function publishPresence(){
   updatePresence('playing');
  }
 }
-function setAlias(value){
- editedAlias=undefined;
- if(!value&&!sharedAlias)return;
+function confirmedNickname(){
+ const name=gameAlias(nickInput.value);
+ return name&&name===sharedAlias?name:'';
+}
+function confirmNickname(){
+ const value=gameAlias(nickInput.value);
+ if(!value){
+  error('게임 별명을 1~12자로 입력해 주세요.');
+  nickInput.focus();
+  return;
+ }
  try{
-  // An empty saved value is the previous opt-out marker. A cleared input is still editable.
-  localStorage.setItem(aliasKey,value||' ');
+  localStorage.setItem(aliasKey,value);
   sharedAlias=value;
+  error('');
  }catch{
   sharedAlias='';
   error('공개 별명 설정을 저장하지 못했어요. 브라우저 저장소를 확인해 주세요.');
@@ -222,21 +229,15 @@ function setAlias(value){
  publishPresence();
  if(s?.phase==='lobby'&&s.me===0)startHeartbeat();
 }
-nickInput.addEventListener('input',event=>{
- if(!event.isComposing&&event.inputType&&event.inputType!=='insertReplacementText'){
-  editedAlias=gameAlias(nickInput.value);
- }
-});
-nickInput.addEventListener('compositionend',()=>{editedAlias=gameAlias(nickInput.value)});
-nickInput.addEventListener('change',()=>setAlias(gameAlias(nickInput.value)));
+$('confirm-nick').onclick=confirmNickname;
+nickInput.addEventListener('input',showAliasNotice);
 nickInput.addEventListener('keydown',event=>{
  if(event.key!=='Enter'||event.isComposing||event.keyCode===229)return;
  event.preventDefault();
- setAlias(gameAlias(nickInput.value));
+ confirmNickname();
 });
 window.addEventListener('storage',event=>{
  if(event.key===aliasKey||event.key===null){
-  editedAlias=undefined;
   sharedAlias=event.key===null?'':gameAlias(event.newValue);
   if(sharedAlias)nickInput.value=sharedAlias;
   showAliasNotice();
@@ -346,6 +347,8 @@ function measureSkippedRead(version){
 }
 const roomChanges=new Set(['start','bid','revise-bid','choose','play','next','chat']);
 async function request(a){
+ if(['create','join','spectate','lobby-chat-send','feedback-submit'].includes(a.type))
+  a={...a,roomRelease:2,confirmedNickname:confirmedNickname()};
  if(a.type==='pulse'||a.type==='spectate')a={...a,presenceV2:true,...(a.type==='pulse'?{publicRoomAlias:sharedAlias}:{})};
  if(client){
   if(peerSyncAvailable&&(a.code||a.type==='create')){
@@ -624,9 +627,9 @@ async function refreshLobbyChat(immediate=false){
 $('lobby-chat-form').onsubmit=async event=>{
  event.preventDefault();
  const input=$('lobby-chat-input'),button=event.currentTarget.querySelector('button');
- const alert=$('lobby-chat-error'),name=$('nick').value.trim(),text=input.value.trim();
+ const alert=$('lobby-chat-error'),name=confirmedNickname(),text=input.value.trim();
  if(!text||button.disabled)return;
- if(!name){playSound('blocked');alert.textContent='먼저 게임 별명을 입력하세요.';$('nick').focus();return;}
+ if(!name){playSound('blocked');alert.textContent='먼저 게임 별명을 입력하고 확인해 주세요.';nickInput.focus();return;}
  button.disabled=true;alert.textContent='';
  try{
   await ready;
@@ -710,8 +713,8 @@ function accept(next,sentChat=false){
  if(s&&s.code===next.code&&(s.version>next.version||
   (s.version===next.version&&s.serverNow>next.serverNow)))return;
  if(next.timedOut||next.roomAccessExpired){
-  s=next;sessionStorage.setItem(key+'-notice',next.timedOut?'재접속 시간이 지나 이 경기에서 탈락했어요.':'방 접속 시간이 지나 로비로 돌아왔어요.');
-  returnToEntrance();return;
+  s=next;sessionStorage.setItem(key+'-notice',next.roomReset?'업데이트로 기존 방이 닫혔어요. 새 방에 입장해 주세요.':next.timedOut?'재접속 시간이 지나 이 경기에서 탈락했어요.':'방 접속 시간이 지나 로비로 돌아왔어요.');
+  returnToEntrance(next.roomReset);return;
  }
  const {peerKey,peerTag:nextTag,peerProof,...state}=next;
  if(peerProof)roomPeers?.publish(next);
@@ -795,7 +798,7 @@ async function action(type,value){
  if((type==='choose'||type==='next')&&!next.timedOut)playSound('confirm');
  accept(next);
 }
-function returnToEntrance(){
+function returnToEntrance(roomReset=false){
  if(localStorage.getItem(roomKey)===s?.code)localStorage.removeItem(roomKey);
  sessionStorage.setItem(roomKey,'');
  updatePresence?.('hidden');
@@ -803,7 +806,7 @@ function returnToEntrance(){
  clearTimeout(peerRefreshTimer);
  heartbeat?.terminate();
  s=null;
- location.replace(location.pathname);
+ location.replace(location.pathname+(roomReset?'?updated='+Date.now():''));
 }
 async function leaveRoom(){
  const {code,phase}=s;
@@ -1620,10 +1623,9 @@ async function listRooms(){
  }
 }
 async function enter(type,code){
- const name=$('nick').value.trim();
- if(!name){$('nick').focus();throw Error('게임 별명을 입력하세요.')}
+ const name=confirmedNickname();
+ if(!name){nickInput.focus();throw Error('게임 별명을 입력하고 확인해 주세요.')}
 
- if(type!=='spectate'&&editedAlias===name)setAlias(name);
  localStorage.setItem(key+'-name',name);await ready;
  const mode=type==='create'?document.querySelector('input[name=mode]:checked').value:undefined;
  const avatar=type==='spectate'?undefined:chosenAvatar;
@@ -1682,6 +1684,7 @@ if(!previewOnly)ready.then(()=>setFeedbackLocked(false)).catch(()=>{
 $('game-feedback').onsubmit=async event=>{
  event.preventDefault();
  if(feedbackSend.disabled)return;
+ if(!confirmedNickname()){feedbackStatus.textContent='게임 별명을 입력하고 확인해 주세요.';nickInput.focus();return}
  const value=feedbackNote.value.trim();
  if(!value){feedbackStatus.textContent='의견을 한 줄로 입력해 주세요.';feedbackNote.focus();return}
  setFeedbackLocked(true);
