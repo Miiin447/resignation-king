@@ -624,6 +624,7 @@ main:has(#entrance:not([hidden])) > #error:empty { display:none; }
 #entrance .cover-copy h1 { font-size:clamp(40px,8.5dvh,104px); margin:3px 0 5px; }
 #entrance .cover-spec { margin-top:7px; }
 #entrance .lobby-controls { min-height:0; margin:0; display:grid; grid-template-rows:auto auto minmax(0,1fr); }
+#entrance .lobby-controls:has(#lobby-notification-prompt:not([hidden])) { grid-template-rows:auto auto auto minmax(0,1fr); }
 #entrance .lobby-identity { grid-template-columns:auto minmax(110px,270px) repeat(3,auto); padding-block:8px; gap:6px 9px; }
 #entrance .lobby-identity button { min-height:34px; padding:6px 9px; }
 .lobby-tabs { display:none; }
@@ -708,6 +709,7 @@ main:has(#entrance:not([hidden])) > #error:empty { display:none; }
  #entrance:not([hidden]):not([data-lobby-view=rooms]) { grid-template-rows:minmax(0,1fr); }
  #entrance:not([data-lobby-view=rooms]) .lobby-cover { display:none; }
  #entrance .lobby-controls { grid-template-rows:auto auto auto minmax(0,1fr); }
+ #entrance .lobby-controls:has(#lobby-notification-prompt:not([hidden])) { grid-template-rows:auto auto auto auto minmax(0,1fr); }
  .lobby-tabs { display:flex; gap:5px; padding:5px 8px; border-bottom:1px solid var(--line); }
  .lobby-tabs button { flex:1; padding:6px 3px; min-width:0; font-size:13px; }
  .lobby-tabs button[aria-pressed=true] { background:#215e49; color:white; border-color:#215e49; }
@@ -820,6 +822,10 @@ main:has(#entrance:not([hidden])) > #error:empty { display:none; }
  flex:none; margin:0; padding:2px 7px; min-height:24px; border:1px solid var(--line);
  border-radius:5px; background:#f4f6f1; color:#355448; font:inherit; font-size:12px; white-space:nowrap;
 }
+#lobby-notification-prompt:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 10px; padding:4px 8px; background:#eff2ed; color:#263b32; border-radius:8px; font-size:12px; }
+#lobby-notification-prompt small { display:block; font-size:inherit; }
+#lobby-notification-prompt > div { display:flex; gap:4px; }
+#lobby-notification-prompt button { margin:0; padding:4px 8px; font-size:12px; min-height:30px; }
 #entrance button.lobby-presence { margin:0; background:transparent; text-align:start; border:0; }
 #presence-dialog { box-sizing:border-box; width:min(340px,calc(100vw - 24px)); padding:14px; border:1px solid var(--line); border-radius:12px; color:#263b32; background:#fffdf7; }
 #presence-dialog::backdrop { background:#18251f80; }
