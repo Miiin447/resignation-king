@@ -48,3 +48,13 @@ test('server signs public room updates without sharing any private cards or play
  const legacy=await call('fixture-viewer',{code:roomCode,type:'read'});
  assert.equal(Object.hasOwn(legacy,'peerTag'),false);
 });
+
+test('a handoff changes the private peer tag even with identical cards and bids',async()=>{
+ const sign=value=>createHmac('sha256','test-key').update(value).digest('hex');
+ const snapshot=peerSnapshots(sign);
+ const view={code:'AAAAAA',me:0,hand:[1],legal:[1],myBid:0};
+ const options={peerSync:true};
+ const before=await snapshot(view,{players:[{uid:'old'}]},null,options);
+ const after=await snapshot(view,{players:[{uid:'new'}]},null,options);
+ assert.notEqual(before.peerTag,after.peerTag);
+});

@@ -11,15 +11,15 @@ export function peerSnapshots(sign){
   return {privateKey,publicKey:x};
  }
 
- async function tag(code,seat,{hand,legal,myBid}){
-  return (await sign('peer-private:v1:'+JSON.stringify([code,seat,hand,legal,myBid]))).slice(0,32);
+ async function tag(code,seat,uid,{hand,legal,myBid}){
+  return (await sign('peer-private:v1:'+JSON.stringify([code,seat,uid,hand,legal,myBid]))).slice(0,32);
  }
 
  return async (result,state,view,options)=>{
   if(!options?.peerSync||!('hand' in result))return result;
   try{
    const {hand,legal,myBid,me,spectating,...shared}=result;
-   const selfTag=me===null?null:await tag(result.code,me,result);
+   const selfTag=me===null?null:await tag(result.code,me,state.players[me].uid,result);
    let peerKey,peerProof;
    // Reveal cards only in the authenticated room response for each active player.
    const share=options.peerPublish===true&&result.event?.id!==13;
@@ -30,7 +30,7 @@ export function peerSnapshots(sign){
     if(share){
      const tags={};
      for(const player of state.players){
-      if(!player.left)tags[player.seat]=await tag(result.code,player.seat,view(state,player.uid));
+      if(!player.left)tags[player.seat]=await tag(result.code,player.seat,player.uid,view(state,player.uid));
      }
      const signature=await crypto.subtle.sign('Ed25519',privateKey,utf8.encode(JSON.stringify([shared,tags])));
      peerProof=[tags,base64(signature)];

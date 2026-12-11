@@ -162,6 +162,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   throw Error('방 생성이 지연되고 있습니다.');
  }
  if(!/^[A-Z2-9]{6}$/.test(a.code))throw Error('방 코드를 확인하세요.');
+ let recoveryOwner;
  for(let i=0;i<12;i++){
   const record=await store.get(a.code);
   if(!record)throw Error('방을 찾을 수 없습니다.');
@@ -188,11 +189,13 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
    if(matches.length>1)throw Error('같은 별명이 여러 자리에 있어 이어할 수 없어요.');
    const seat=matches[0];
    if(seat){
+    if(a.type==='join')throw Error('같은 별명의 자리가 있어요. 방 목록에서 이어하기를 눌러 주세요.');
     const lastSeen=state.presence?.[seat.uid];
     if(me||seat.bot||!tracked(seat)||lastSeen===undefined||now>=deadline(lastSeen))
      throw Error('이 별명의 자리를 이어받을 수 없어요. 재접속 시간이 지났거나 이미 종료된 자리예요.');
-    if(now<lastSeen+silenceMs)throw Error('같은 별명의 참가자가 연결 중이에요. 연결이 끊긴 뒤 다시 시도해 주세요.');
     const previous=seat.uid;
+    if(recoveryOwner!==undefined&&recoveryOwner!==previous)throw Error('다른 기기가 먼저 이어받았어요. 방 목록을 확인해 주세요.');
+    recoveryOwner=previous;
     seat.uid=uid;
     delete state.presence[previous];
     state.presence[uid]=now;
@@ -263,6 +266,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
    if(!await store.save(a.code,version,state))continue;
    return respond(a.code,version+1,state,uid,now);
   }
+  if(a.type==='read'&&a.presenceV2===true&&!member&&!spectator)return {code:a.code,version,roomAccessExpired:true};
   if(a.type==='read'||a.type==='pulse'||(a.type==='join'&&member)){
    const titleChanged=a.type==='pulse'&&member&&me.seat===0&&state.phase==='lobby'&&updatePublicRoomAlias(me,a.publicRoomAlias);
    if(a.type==='pulse'&&a.presenceV2===true){
