@@ -187,6 +187,7 @@ function showAliasNotice(){
  aliasNotice.textContent=!sharedAlias&&gameAlias(nickInput.value)?disclosure+' 기존 별명은 Enter로 확인해 주세요.':disclosure;
 }
 let sharedAlias=gameAlias(publicAliasPreference());
+let editedAlias;
 let roomInAnotherTab=false;
 if(sharedAlias)nickInput.value=sharedAlias;
 showAliasNotice();
@@ -207,6 +208,7 @@ function publishPresence(){
  }
 }
 function setAlias(value){
+ editedAlias=undefined;
  if(!value&&!sharedAlias)return;
  try{
   // An empty saved value is the previous opt-out marker. A cleared input is still editable.
@@ -219,6 +221,12 @@ function setAlias(value){
  showAliasNotice();
  publishPresence();
 }
+nickInput.addEventListener('input',event=>{
+ if(!event.isComposing&&event.inputType&&event.inputType!=='insertReplacementText'){
+  editedAlias=gameAlias(nickInput.value);
+ }
+});
+nickInput.addEventListener('compositionend',()=>{editedAlias=gameAlias(nickInput.value)});
 nickInput.addEventListener('change',()=>setAlias(gameAlias(nickInput.value)));
 nickInput.addEventListener('keydown',event=>{
  if(event.key!=='Enter'||event.isComposing||event.keyCode===229)return;
@@ -227,6 +235,7 @@ nickInput.addEventListener('keydown',event=>{
 });
 window.addEventListener('storage',event=>{
  if(event.key===aliasKey||event.key===null){
+  editedAlias=undefined;
   sharedAlias=event.key===null?'':gameAlias(event.newValue);
   if(sharedAlias)nickInput.value=sharedAlias;
   showAliasNotice();
@@ -1593,6 +1602,7 @@ async function enter(type,code){
  const name=$('nick').value.trim();
  if(!name){$('nick').focus();throw Error('게임 별명을 입력하세요.')}
 
+ if(type!=='spectate'&&editedAlias===name)setAlias(name);
  localStorage.setItem(key+'-name',name);await ready;
  const mode=type==='create'?document.querySelector('input[name=mode]:checked').value:undefined;
  const avatar=type==='spectate'?undefined:chosenAvatar;
