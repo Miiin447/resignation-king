@@ -63,6 +63,10 @@ export const rebalancedRaceEvents={
  5:'0보다 큰 비딩을 맞히면 정산 때 스트레스 −1을 보정해요.',
  26:'비딩 오차가 가장 큰 직원 모두 스트레스 −1 예약. 바로 다음 라운드에 비딩을 맞히면 반영해요. 전원 적중하면 효과가 없어요.'
 };
+export const fullBidRewardRaceEvents={
+ 14:'마지막 트릭 승자가 비딩을 맞히면 기본 스트레스 증가량에 +1을 보정해요.',
+ 31:'마지막 트릭을 시작한 사람이 비딩을 맞히면 스트레스 +1 보정. 0 비딩은 라운드 번호만큼까지 올라요.'
+};
 export const bidRewardRaceEvents={
  14:'마지막 트릭 승자가 비딩을 맞히면 스트레스 +1 보정. 일반 비딩은 한 라운드에 최대 +3칸이에요.',
  31:'마지막 트릭을 시작한 사람이 비딩을 맞히면 스트레스 +1 보정. 일반 비딩은 최대 +3칸, 0 비딩은 라운드 번호만큼만 올라요.'
@@ -265,7 +269,7 @@ function settleRace(s,players){
  for(const p of players){
   const error=errorFor(p);
   const miss=s.bidErrorPenaltyV1?(p.bid===0?-s.round:-error):(s.allBidMissV1||p.bid===0?-1:0);
-  const reward=s.bidRewardV1?(p.bid===0?s.round:Math.min(3,p.bid)):p.bid===0?2:1;
+  const reward=s.bidRewardV1?(p.bid===0?s.round:s.fullBidRewardV1?p.bid:Math.min(3,p.bid)):p.bid===0?2:1;
   const base=error?miss:reward;
   const missedEvent=(s.event===4&&!accuracyBonus)||(s.event===21&&p.points>p.bid)||(highestError>0&&error===highestError);
   const carried=s.carryPressure&&p.pendingPressure?(p.pendingPressure===-1?-1:1):0;
@@ -274,7 +278,7 @@ function settleRace(s,players){
    (p.bid>0&&!error&&p.stress===appeasedStress?-1:0):s.rebalancedEvents?(p.bid>0?-1:0):1;
   const correction=Math.sign(p.delta+carried+appeasement+Number(eventBonus));
   const legacyMissPenalty=!s.carryPressure&&missedEvent;
-  const gainLimit=s.bidRewardV1?(p.bid===0?s.round:3):2;
+  const gainLimit=s.bidRewardV1?(p.bid===0?s.round:s.fullBidRewardV1?Infinity:3):2;
   const combined=error?Math.min(base,legacyMissPenalty?-1:0):Math.min(gainLimit,base+correction);
   if(s.carryPressure){
    const reserve=error>0&&missedEvent&&s.round<roundLimit(s);
@@ -582,7 +586,7 @@ export function view(s,uid,spectating=false){
  const me=s.players.find(p=>p.uid===uid && !p.left);requireRule(me||spectating,'참가자만 접근할 수 있습니다.');
  const {phase,round,event,trick,turn,table,history,winners}=s;
  const roundRaceEvents=s.carryPressure?raceEvents:legacyRaceEvents;
- let eventText=(s.bidRewardV1?bidRewardRaceEvents[event]:null)??(s.balanceRulesV1?balanceRaceEvents[event]:null)??(s.rebalancedEvents?rebalancedRaceEvents[event]:null)??roundRaceEvents[event];
+ let eventText=(s.fullBidRewardV1?fullBidRewardRaceEvents[event]:null)??(s.bidRewardV1?bidRewardRaceEvents[event]:null)??(s.balanceRulesV1?balanceRaceEvents[event]:null)??(s.rebalancedEvents?rebalancedRaceEvents[event]:null)??roundRaceEvents[event];
  if(s.carryPressure&&event===4&&!s.immediateAccuracyBonus)eventText='비딩에 실패한 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 스트레스에 반영해요.';
  if(s.carryPressure&&event===21&&!s.redistributionPenalty)eventText='비딩보다 많이 이긴 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 스트레스에 반영해요.';
  const finalPressureText=s.cardRulesV2&&!s.forfeitEnd&&round>=roundLimit(s)?lastRoundPressureEvents[event]:undefined;
@@ -607,6 +611,7 @@ export function view(s,uid,spectating=false){
   ...(s.allBidMissV1?{allBidMissV1:true}:{}),
   ...(s.bidErrorPenaltyV1?{bidErrorPenaltyV1:true}:{}),
   ...(s.bidRewardV1?{bidRewardV1:true}:{}),
+  ...(s.fullBidRewardV1?{fullBidRewardV1:true}:{}),
   ...(s.rankGroups?{rankGroups:s.rankGroups}:{}),
   me:me?.seat??null,hand:me?.hand??[],legal:me&&phase==='play'&&turn===me.seat?legal(s,me):[],myBid:me?.bid??null,
   firstTrickLead:['choose','bid'].includes(phase)

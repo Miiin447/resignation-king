@@ -2,8 +2,8 @@ import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=peaceful-trip1';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=hair-mask1';
-import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents,cardRulesV2Catalog,balanceRulesCatalog,bidRewardCatalog} from './catalog-events.js?v=bid-reward1';
-import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels,stressValue,negativeStressStamp} from './race-summary.mjs?v=bid-reward1';
+import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents,cardRulesV2Catalog,balanceRulesCatalog,bidRewardCatalog,fullBidRewardCatalog} from './catalog-events.js?v=full-bid-reward1';
+import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels,stressValue,negativeStressStamp} from './race-summary.mjs?v=full-bid-reward1';
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
@@ -227,7 +227,7 @@ function showCatalogGroup(){
  for(let i=0;i<count;i++){
   const card=Number(group)*13+i;
   const title=isEvent?events[i][0]:isSpecial?special[i]:playedLabel(card);
-  const revisedText=((!s||s.bidRewardV1)?bidRewardCatalog[i]:null)??((!s||s.balanceRulesV1)?balanceRulesCatalog[i]:null)??((!s||s.cardRulesV2)?cardRulesV2Catalog[i]:null)??((!s||s.rebalancedEvents)?rebalancedRaceEvents[i]:null);
+  const revisedText=((!s||s.fullBidRewardV1)?fullBidRewardCatalog[i]:null)??((!s||s.bidRewardV1)?bidRewardCatalog[i]:null)??((!s||s.balanceRulesV1)?balanceRulesCatalog[i]:null)??((!s||s.cardRulesV2)?cardRulesV2Catalog[i]:null)??((!s||s.rebalancedEvents)?rebalancedRaceEvents[i]:null);
   const effect=isEvent?((s?.event?.id===i?s.event.text:null)||revisedText||(showingRace()&&(raceEventText.get(usesPressure())??(usesPressure()?raceEvents:legacyRaceEvents))[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
   const item=el('article'),img=el('img');img.alt='';img.loading='lazy';
   img.src=isEvent?'./events/'+i+'.webp?v='+(i===32?'leave-empty-seats1':'leave-laptop1'):cardArt[isSpecial?52+i:card];
@@ -435,7 +435,7 @@ function measureSkippedRead(version){
 }
 const roomChanges=new Set(['start','bid','revise-bid','choose','play','next','chat','retirement-open','retirement-vote']);
 async function request(a){
- a={...a,cardRulesV2:true,balanceRulesV1:true,agreedRetirementV1:true,allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true};
+ a={...a,cardRulesV2:true,balanceRulesV1:true,agreedRetirementV1:true,allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true};
  if(['create','join','recover'].includes(a.type))a={...a,lobbyIdleV1:true};
  if(['create','join','recover','spectate','lobby-chat-send','feedback-submit'].includes(a.type))
   a={...a,roomRelease:2,confirmedNickname:confirmedNickname()};
@@ -457,8 +457,9 @@ async function request(a){
  const data=await r.json();if(!r.ok)throw Error(data.error);return data;
 }
 const modeName=mode=>mode==='short'?'단축':'정식';
-function updateGuideGoal(race,pressure,allBidMiss=true,rebalancedBlessing=true,bidErrorPenalty=true,bidReward=true){
- $('guide-race-bid-reward').hidden=!bidReward;
+function updateGuideGoal(race,pressure,allBidMiss=true,rebalancedBlessing=true,bidErrorPenalty=true,bidReward=true,fullBidReward=true){
+ $('guide-race-full-bid-reward').hidden=!fullBidReward;
+ $('guide-race-bid-reward').hidden=!bidReward||fullBidReward;
  $('guide-race-legacy-cap').hidden=bidReward;
  $('guide-blessing-amount').textContent=rebalancedBlessing?'1':'2';
  $('guide-race-bid-error').hidden=!bidErrorPenalty||bidReward;
@@ -471,7 +472,7 @@ function updateGuideGoal(race,pressure,allBidMiss=true,rebalancedBlessing=true,b
  $('guide-score-intro').textContent=race?'3~6명이 플레이해요. 스트레스는 라운드 정산에서 바뀌어요.':'3~6명이 플레이해요. 스트레스는 라운드 정산에서 적용돼요.';
 }
 function updateRoomGuide(state){
- updateGuideGoal(state.exitRace,state.carryPressure,state.allBidMissV1===true,state.phase==='lobby'||state.rebalancedBlessing===true,state.bidErrorPenaltyV1===true,state.bidRewardV1===true);
+ updateGuideGoal(state.exitRace,state.carryPressure,state.allBidMissV1===true,state.phase==='lobby'||state.rebalancedBlessing===true,state.bidErrorPenaltyV1===true,state.bidRewardV1===true,state.fullBidRewardV1===true);
  const rounds=state.maxRounds??(state.mode==='short'?5:10);
  const stress=state.stressLimit??(state.round>0?10:state.mode==='short'?3:5);
  $('guide-mode-options').hidden=true;
@@ -567,7 +568,7 @@ function updateCountdown(){
  }
 }
 function startHeartbeat(){
- heartbeat??=new Worker(new URL('./heartbeat.js?v=bid-reward1',import.meta.url));
+ heartbeat??=new Worker(new URL('./heartbeat.js?v=full-bid-reward1',import.meta.url));
  heartbeat.onmessage=({data})=>{if(s?.code===data.code)accept(data)};
  const endpoint=client?url+'/functions/v1/game':new URL('./api/game',location.href).href;
  const headers={'Content-Type':'application/json',...(client?{apikey:publishableKey,'x-office-session':token}:{Authorization:'Bearer '+token})};
@@ -1532,7 +1533,7 @@ let handObserver, bidDraft, settlementKey;
 function bidOutcomes(state){
  if(state.exitRace){
   const panel=el('div',undefined,'bid-outcomes');
-  const regularReward=state.bidRewardV1?'1 적중 +1, 2 적중 +2, 3 이상 적중 +3':'적중 +1';
+  const regularReward=state.fullBidRewardV1?'적중 시 비딩한 수만큼 증가':state.bidRewardV1?'1 적중 +1, 2 적중 +2, 3 이상 적중 +3':'적중 +1';
   const zeroReward=state.bidRewardV1?'적중 +'+state.round:'적중 +2';
   for(const [title,good,bad] of [['일반 비딩',regularReward,state.bidErrorPenaltyV1?'실패 시 오차만큼 감소':state.allBidMissV1?'실패 −1':'실패 기본 0'],['0 비딩',zeroReward,state.bidErrorPenaltyV1?'실패 −'+state.round:'실패 −1']]){
    const item=el('div',undefined,'bid-outcome');
@@ -1540,7 +1541,7 @@ function bidOutcomes(state){
    panel.append(item);
   }
   panel.append(el('p','적중 시 카드·이벤트로 최대 1칸을 보정해요. '+(state.bidRewardV1?
-   '이번 라운드 증가 상한은 일반 비딩 +3, 0 비딩 +'+state.round+'이에요.':'라운드당 최대 +2칸이에요.'),'bid-event-note'));
+   (state.fullBidRewardV1?'0 비딩은 이번 라운드에 최대 +'+state.round+'까지 올라요.':'이번 라운드 증가 상한은 일반 비딩 +3, 0 비딩 +'+state.round+'이에요.'):'라운드당 최대 +2칸이에요.'),'bid-event-note'));
   if(state.balanceRulesV1)panel.append(el('p',(state.allBidMissV1?'비딩 실패로':'0 비딩 실패로')+' 스트레스가 −5칸까지 내려가요. 은총과 이벤트의 감소는 0 이하에서 적용되지 않아요.','bid-event-note'));
   const pending=state.players[state.me]?.pendingPressure;
   if(pending)panel.append(el('p','이번 비딩을 맞히면 지난 예약 효과를 적용해요. '+stressEffect(pending===-1?-1:1),'bid-event-note'));
