@@ -367,27 +367,16 @@ export async function playInteractionSound(cue){
 export async function playTurnCall(isCurrent){
  if(!enabled||!volume||!await prepareAudio())return false;
  try{
+  // Two tones exported from ChipTone (CC0): https://sfbgames.itch.io/chiptone
+  const buffer=await loadAudio('turn-call-chiptone.wav');
   if(!enabled||!volume||!isCurrent())return false;
   const at=context.currentTime+.012;
-  const notes=[
-   {frequency:660,offset:0,duration:.098,level:.15},
-   {frequency:784,offset:.108,duration:.112,level:.13}
-  ];
-  for(const {frequency,offset,duration,level} of notes){
-   const start=at+offset, end=start+duration;
-   const source=context.createOscillator(), gain=context.createGain();
-   source.type='sine';
-   source.frequency.value=frequency;
-   gain.gain.setValueAtTime(0,start);
-   gain.gain.linearRampToValueAtTime(level,start+.012);
-   gain.gain.exponentialRampToValueAtTime(.001,end-.008);
-   gain.gain.linearRampToValueAtTime(0,end);
-   source.connect(gain).connect(master);
-   source.onended=()=>{source.disconnect();gain.disconnect()};
-   source.start(start);
-   source.stop(end);
-  }
-  duckMusic(at,.22);
+  const source=context.createBufferSource();
+  source.buffer=buffer;
+  source.connect(master);
+  source.onended=()=>source.disconnect();
+  source.start(at);
+  duckMusic(at,buffer.duration);
   return true;
  }catch{return false}
 }

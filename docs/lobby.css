@@ -1351,3 +1351,7 @@ body header .music-player :is(#music-pause,#music-next) {
 
 .pm-badge { background:#e7ebe3; color:#44554a; }
 .retired-badge { background:#f5e3b2; color:#684910; }
+.profile-result-badge { width:fit-content; max-width:100%; margin-inline-start:0; padding:1px 4px; font-size:clamp(10px,1.2dvh,12px); line-height:1.2; word-break:keep-all; }
+@media(max-width:760px) {
+ #game[data-phase=end] #round-players > .player-board { max-height:min(24dvh,150px); }
+}
