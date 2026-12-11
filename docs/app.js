@@ -856,6 +856,10 @@ const notificationPermission=$('call-notification-permission');
 const notificationKey=key+'-call-notifications';
 const canNotify=window.isSecureContext&&typeof Notification!=='undefined';
 let notificationWorker;
+function initializeCallNotifications(storage, key, permission){
+ if(storage.getItem(key)===null)storage.setItem(key,permission==='granted'?'off':'on');
+}
+initializeCallNotifications(localStorage,notificationKey,canNotify?Notification.permission:undefined);
 function callNotificationsEnabled(){
  return localStorage.getItem(notificationKey)!=='off';
 }

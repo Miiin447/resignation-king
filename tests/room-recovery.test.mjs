@@ -215,3 +215,15 @@ test('waiting room does not create duplicate seats and preserves configured game
   assert.equal(state.stressLimit,state.maxRounds);
  }
 });
+
+test('call notification migration preserves legacy opt-outs and new settings',()=>{
+ const initialize=runInNewContext(section('function initializeCallNotifications','initializeCallNotifications(localStorage')+'\ninitializeCallNotifications');
+ for(const [saved,permission,expected] of [[null,'granted','off'],[null,'default','on'],[null,'denied','on'],[null,undefined,'on'],['on','granted','on'],['off','granted','off'],['off','default','off']]){
+  let value=saved;
+  const storage={getItem:()=>value,setItem:(_,next)=>{value=next}};
+  initialize(storage,'calls',permission);
+  assert.equal(value,expected);
+  initialize(storage,'calls','granted');
+  assert.equal(value,expected);
+ }
+});
