@@ -6,11 +6,19 @@ import {raceBreakdown,preventedRetirement,settlementRanks,executiveSeats} from '
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement2';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,setMusicScene} from './sound.js?v=transfer-after-bid1';
+import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,setMusicScene,onMusicChange,nextMusic} from './sound.js?v=random-bgm1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
 const musicInput=$('music-volume'), musicValue=$('music-value');
+const musicTrack=$('music-track'), musicNext=$('music-next');
+onMusicChange(({title,canSkip,muted})=>{
+ const label=title??(muted?'음악 꺼짐':'재생 대기');
+ if(musicTrack.textContent!==label)musicTrack.textContent=label;
+ musicTrack.title=label;
+ musicNext.setAttribute('aria-disabled',String(!canSkip));
+});
+musicNext.onclick=nextMusic;
 musicInput.value=musicVolume();
 musicValue.textContent=musicVolume()+'%';
 musicInput.oninput=()=>{
