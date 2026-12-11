@@ -1,3 +1,4 @@
+import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=flavor1';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=room-order1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
@@ -142,7 +143,7 @@ const showingRace=()=>!s||s.exitRace;
 function specialEffect(index,race){
  if(index===3&&(!s||s.noEscapePenalty))return '일반 카드에 집니다. 패배형 카드만 나오면 먼저 낸 카드가 이길 수 있어요.';
  if(index===8 && race && (!s||s.teamsLossBonus))return '패배형 카드예요. 이 트릭에서 지면 나에게 스트레스 +1. 비딩 적중 시 정산에 반영해요. 이기면 추가 효과가 없어요.';
- return (race&&raceSpecialEffects[index])||specialNotes[index][1];
+ return (race&&raceSpecialEffects[index])||specialRules[index];
 }
 function showCatalogGroup(){
  const group=$('catalog-group').value;
@@ -160,7 +161,9 @@ function showCatalogGroup(){
   const effect=isEvent?((s?.event?.id===i?s.event.text:null)||(showingRace()&&(raceEventText.get(usesPressure())??(usesPressure()?raceEvents:legacyRaceEvents))[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
   const item=el('article'),img=el('img');img.alt='';img.loading='lazy';
   img.src=isEvent?'./events/'+i+'.webp?v='+(i===32?'leave-empty-seats1':'leave-laptop1'):cardArt[isSpecial?52+i:card];
-  item.append(img,isEvent?eventTitle('h3',i,title):el('h3',title),el('p',stressText(effect)));grid.append(item);
+  item.append(img,isEvent?eventTitle('h3',i,title):el('h3',title));
+  if(isEvent||isSpecial)item.append(el('p',isEvent?eventFlavor[i]:specialFlavor[i],'card-flavor'));
+  item.append(el('p',stressText(effect)));grid.append(item);
  }
 }
 $('catalog-group').querySelector('option[value="event"]').textContent='회사 이벤트 · '+events.length+'종';
@@ -847,24 +850,19 @@ async function leaveRoom(){
 window.addEventListener('storage',e=>{
  if(s && e.key===roomKey && e.oldValue===s.code && e.newValue===null)returnToEntrance();
 });
-const specialNotes = [
- ['찾으시는 분은 오늘 연차입니다.','일반 카드에 집니다.'],
- ['잠깐, 제 자리로 와 보세요.','모든 일반 카드를 이깁니다. 같은 트릭에 업무 지시 캡처가 나오면 캡처가 이깁니다.'],
- ['어제 이렇게 말씀하셨는데요.','같은 트릭에 대표 직통 호출이 있으면 호출을 이깁니다. 호출이 없으면 일반 카드에 집니다.'],
- ['파란 계단을 내려와 유리문을 엽니다.','일반 카드에 집니다. 내면 라운드 정산 때 스트레스 −1.'],
- ['제가요?','일반 카드에 집니다. 이 트릭에서 지면 라운드 정산 때 스트레스 −1.'],
- ['제발 이번이 진짜 최종이길…','바로 앞 일반 카드의 수트와 숫자를 복사해요. 원본과 공동 1위면 이 카드가 이겨요. 복사할 수 없으면 낼 수 없지만, 마지막 한 장이면 효과 없이 냅니다.'],
- ['잠깐, 그 건은 보류할게요.','이미 나온 가장 강한 일반 카드 한 장을 승리 후보에서 제외해요. 선도 수트는 유지돼요. 앞에 일반 카드가 없으면 효과 없이 내는 패배형 카드예요.'],
- ['네, 저희 회사가 하겠습니다.','이번 트릭의 선도 수트 14가 돼요. 먼저 내면 뒤에 처음 나온 일반 카드의 수트를 따르고, 끝까지 일반 카드가 없으면 패배형이에요. 낮은 숫자가 이기는 규칙도 적용돼요.'],
- ['제발 읽기만이라도…','패배형 카드예요. 이 트릭에서 지면 스트레스 −2, 이기면 스트레스 +1이에요.'],
- ['선생님, 그것만은 제발…','이 트릭에서는 반드시 집니다. 라운드 정산 때 나를 제외한 재직자 모두에게 스트레스 −2. 최저 0이에요.']
+const specialRules = [
+ '일반 카드에 집니다.',
+ '모든 일반 카드를 이깁니다. 같은 트릭에 업무 지시 캡처가 나오면 캡처가 이깁니다.',
+ '같은 트릭에 대표 직통 호출이 있으면 호출을 이깁니다. 호출이 없으면 일반 카드에 집니다.',
+ '일반 카드에 집니다. 내면 라운드 정산 때 스트레스 −1.',
+ '일반 카드에 집니다. 이 트릭에서 지면 라운드 정산 때 스트레스 −1.',
+ '바로 앞 일반 카드의 수트와 숫자를 복사해요. 원본과 공동 1위면 이 카드가 이겨요. 복사할 수 없으면 낼 수 없지만, 마지막 한 장이면 효과 없이 냅니다.',
+ '이미 나온 가장 강한 일반 카드 한 장을 승리 후보에서 제외해요. 선도 수트는 유지돼요. 앞에 일반 카드가 없으면 효과 없이 내는 패배형 카드예요.',
+ '이번 트릭의 선도 수트 14가 돼요. 먼저 내면 뒤에 처음 나온 일반 카드의 수트를 따르고, 끝까지 일반 카드가 없으면 패배형이에요. 낮은 숫자가 이기는 규칙도 적용돼요.',
+ '패배형 카드예요. 이 트릭에서 지면 스트레스 −2, 이기면 스트레스 +1이에요.',
+ '이 트릭에서는 반드시 집니다. 라운드 정산 때 나를 제외한 재직자 모두에게 스트레스 −2. 최저 0이에요.',
 ];
 const eventImages=new Map();
-const directorEventFlavor={
- 31:'노트북은 닫혔지만 고객 연락은 아직 퇴근하지 않았어요.',
- 32:'휴가 달력에서 빈칸을 찾는 일이 오늘의 업무가 됐어요.',
- 33:'서류 더미 사이에서 선풍기만 한가하게 돌아가요.'
-};
 function eventTitle(tag,id,title){
  const heading=el(tag);
  if(id===31){
@@ -874,7 +872,7 @@ function eventTitle(tag,id,title){
  return heading;
 }
 async function loadEventArt(id,image){
- if(directorEventFlavor[id]){
+ if(id>=31){
   image.src='./events/'+id+'.webp'+(id===32?'?v=leave-empty-seats1':'');
   image.hidden=false;
   return;
@@ -895,20 +893,61 @@ function eventPanel(id, title, rule, round){
  const img=el('img');img.alt='';img.decoding='async';img.hidden=true;
  loadEventArt(id,img);
  const text=el('div',undefined,'comic-caption');
- const label=([20,28,30].includes(id)?'팀장':id<16||id===25||id===26||id===29||directorEventFlavor[id]?'대표':'부대표')+' 이벤트';
+ const label=([20,28,30].includes(id)?'팀장':id<16||id===25||id===26||id===29||id>=31?'대표':'부대표')+' 이벤트';
  text.append(el('small',round?round+'라운드 · '+label:label),
   eventTitle(round?'h2':'strong',id,title));
- const flavor=directorEventFlavor[id]||(id===2?'대표가 쿠팡 간식 구매를 흔쾌히 승인합니다.':
-  id===4&&rule===raceEvents[4]?'예상대로 됐네요. 그럼 다음 건도 맡아주세요.':
-  id===5?'대표가 신세계 상품권 10만 원을 건넵니다.':
-  id===24?'“저는 들어갔을 때부터 그랬는데요.”':id===25?'설명을 끝내기도 전에 대표가 ‘대충’이라는 한마디를 문제 삼아요.':
-  id===20?'팀장은 노트북 화면만 보고, 연차 신청서는 책상에 쌓여요.':
-  id===26?'대표가 정산표에서 가장 큰 비딩 오차를 지적해요.':
-  id===18?'간식은 남이 먹었는데, 일 잘한 사람이 치워요.':
-  id===27?'공용 스테이플러를 썼으면 오른쪽 자리로 넘겨주세요.':'');
- if(flavor)text.append(el('p',flavor,'event-flavor'));
+ text.append(el('p',eventFlavor[id],'event-flavor'));
  text.append(el('p',stressText(rule)));
  card.append(img,text);return card;
+}
+const eventPreview=$('current-round-event'), eventDetails=$('round-event-details');
+function closeEventDetails(){
+ if(eventDetails.matches(':popover-open'))eventDetails.hidePopover();
+ eventPreview.querySelector('.event-summary-trigger')?.setAttribute('aria-expanded','false');
+}
+function openEventDetails(){
+ if(!s?.event||eventDetails.matches(':popover-open'))return;
+ if(!eventDetails.firstChild)eventDetails.append(eventPanel(s.event.id,s.event.title,s.event.text,s.round));
+ eventDetails.showPopover();
+ eventPreview.querySelector('.event-summary-trigger')?.setAttribute('aria-expanded','true');
+}
+eventPreview.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')openEventDetails()});
+eventPreview.addEventListener('pointerleave',event=>{if(event.pointerType==='mouse')closeEventDetails()});
+eventPreview.addEventListener('focusin',event=>{if(event.target.matches(':focus-visible'))openEventDetails()});
+eventPreview.addEventListener('focusout',event=>{if(!eventPreview.contains(event.relatedTarget))closeEventDetails()});
+eventPreview.addEventListener('click',event=>{
+ if(event.detail===0){openEventDetails();return}
+ if(event.pointerType!=='touch'&&!matchMedia('(hover: none)').matches)return;
+ if(eventDetails.matches(':popover-open'))closeEventDetails();
+ else openEventDetails();
+});
+document.addEventListener('pointerdown',event=>{
+ if(!eventPreview.contains(event.target)&&!eventDetails.contains(event.target))closeEventDetails();
+});
+document.addEventListener('keydown',event=>{if(event.key==='Escape')closeEventDetails()});
+function updateEventPreview(event,round,code){
+ const key=event?code+':'+round+':'+event.id:'';
+ if(eventPreview.dataset.eventKey===key)return;
+ closeEventDetails();
+ eventPreview.dataset.eventKey=key;
+ eventDetails.replaceChildren();
+ eventPreview.replaceChildren();
+ eventPreview.hidden=!event;
+ if(!event)return;
+ const image=el('img',undefined,'event-preview-image');
+ image.alt='';image.decoding='async';image.hidden=true;
+ image.addEventListener('load',()=>{
+  if(!document.hidden)image.classList.add('event-art-arrival');
+ },{once:true});
+ image.addEventListener('error',()=>{image.hidden=true},{once:true});
+ loadEventArt(event.id,image);
+ const caption=el('div',undefined,'event-preview-caption');
+ const title=el('button',event.title,'event-summary-trigger');
+ title.type='button';title.dataset.sound='none';
+ title.setAttribute('aria-controls',eventDetails.id);
+ title.setAttribute('aria-expanded','false');
+ caption.append(title,el('p',stressText(roundEventSummary(event))));
+ eventPreview.append(image,caption);
 }
 function trumpSuit(event,trick,trickCount=5){
  return event<4?event:event===22?2:event===8?(trick<=Math.ceil(trickCount/2)?0:1):-1;
@@ -1057,7 +1096,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeNote()});
 function withCardNote(card,node){
  if(card<52)return node;
  const index=faceIndexFor(card)-52;
- const [flavor]=specialNotes[index], effect=specialEffect(index,s.exitRace), event=s.event.id;
+ const flavor=specialFlavor[index], effect=specialEffect(index,s.exitRace), event=s.event.id;
 
  const wrap=el('span',undefined,'special-card');
  const tip=el('span',undefined,'card-note');tip.hidden=true;
@@ -1346,34 +1385,7 @@ function render(motion={}){
  game.dataset.stage=s.phase==='lobby'?'lobby':'match';
  game.dataset.phase=s.phase;
  const eventKey=s.event?s.code+':'+s.round+':'+s.event.id:null;
- const eventDialog=$('round-event'), eventBody=$('round-event-body');
- const eventPreview=$('current-round-event');
- if(eventDialog.dataset.eventKey!==(eventKey??'')){
-  if(eventDialog.open)eventDialog.close();
-  eventDialog.dataset.eventKey=eventKey??'';
-  eventBody.replaceChildren();
-  eventPreview.replaceChildren();
-  eventPreview.hidden=!eventKey;
-  if(eventKey){
-   const image=el('img',undefined,'event-preview-image');
-   image.alt='';image.decoding='async';image.hidden=true;
-   image.addEventListener('load',()=>{
-    if(!document.hidden)image.classList.add('event-art-arrival');
-   },{once:true});
-   image.addEventListener('error',()=>{image.hidden=true},{once:true});
-   loadEventArt(s.event.id,image);
-   const caption=el('div',undefined,'event-preview-caption');
-   const detail=btn(s.event.title,()=>{
-    if(!eventBody.firstChild)eventBody.append(eventPanel(s.event.id,s.event.title,s.event.text,s.round));
-    eventDialog.showModal();
-   },false,'open');
-   detail.className='event-summary-trigger';
-   detail.setAttribute('aria-haspopup','dialog');
-   detail.setAttribute('aria-controls',eventDialog.id);
-   caption.append(detail,el('p',stressText(roundEventSummary(s.event))));
-   eventPreview.append(image,caption);
-  }
- }
+ updateEventPreview(s.event,s.round,s.code);
  const arriving=[], seatSources=new Map();
  const sidebar=$('round-sidebar'), roster=$('round-players');
  const previousRoster=roster.firstElementChild;
@@ -1440,7 +1452,7 @@ function render(motion={}){
     settings.close();$('open-lobby-guide').click();
    },false,'open'),leaveControl);
    const hint=roundHint(s);
-   if(hint)contents.append(el('p',hint,'match-hint'));
+   if(hint&&s.phase!=='play')contents.append(el('p',hint,'match-hint'));
    contents.append(el('p',roomTitle.lastChild.textContent,'match-hint'));
    if(s.spectators?.length)contents.append(el('p','관전자 · '+s.spectators.join(', '),'match-hint'));
    settings.showModal();
@@ -1557,7 +1569,7 @@ function render(motion={}){
     s.table.length?'승리 후보 대기 · 은총은 이 트릭에서 져요.':'첫 카드 대기';
    const leaderStatus=el('span',standing);leaderStatus.title=standing;
    status.append(leaderStatus);
-   box.append(status);
+   box.append(status,el('p',trickHint(s),'trick-rule'));
   }
   tableArea.append(el('h3','테이블','table-heading'));
   arena.append(tableArea);
@@ -1637,8 +1649,8 @@ function render(motion={}){
  if(s.phase==='play'){
   const progress=el('div',undefined,'hand-progress');
   const gap=me.bid-me.points;
-  const status=gap>0?gap+'번 더 필요':gap===0?'남은 트릭을 모두 지면 적중':(-gap)+'번 초과';
-  progress.append(el('strong','내 예측 '+me.bid+'번 · 현재 획득 '+me.points+'번'),el('span',status));
+  const status=gap>0?gap+'번 더 필요':gap===0?'더 안 이기면 적중':(-gap)+'번 초과';
+  progress.append(el('strong','비딩 '+me.bid+'번 · 현재 '+me.points+'승'),el('span',status));
   handArea.append(progress);
  }
  const handClass=s.phase==='bid'?'cards hand-cards bid-hand':'cards hand-cards';
