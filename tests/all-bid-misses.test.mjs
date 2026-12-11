@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {settle,view} from '../supabase/functions/game/rules.mjs';
+import {dispatch} from '../supabase/functions/game/service.mjs';
+import {raceBreakdown} from '../docs/race-summary.mjs';
+
+function fixture(event,bids,points,stress,extra={}){
+ const order=bids.map((_,i)=>i);
+ return {exitRace:true,cardRulesV2:true,balanceRulesV1:true,allBidMissV1:true,carryPressure:true,noEscapePenalty:true,
+  rebalancedEvents:true,redistributionPenalty:true,phase:'play',round:3,maxRounds:4,stressLimit:4,mode:'short',
+  zeroBidRisk:true,handGrowth:true,event,order,trick:3,turn:0,table:[],history:[],winners:[],
+  players:bids.map((bid,seat)=>({uid:'p'+seat,seat,name:'P'+seat,bid,points:points[seat],stress:stress[seat],delta:0,hand:[],out:false})),
+  ...extra};
+}
+
+test('positive overshoots and undershoots use the same −1 as a zero miss, with the prior hit rewards',()=>{
+ const s=fixture(23,[1,2,0,1,0],[2,1,1,1,0],[0,0,0,0,0]);
+ settle(s);
+ assert.deepEqual(s.players.map(p=>p.stress),[-1,-1,-1,1,2]);
+ assert.deepEqual(s.players.map(p=>p.raceScore.base),[-1,-1,-1,1,2]);
+ const v=view(s,'p0');
+ assert.equal(v.allBidMissV1,true);
+ assert.match(raceBreakdown(v,v.players[0]),/실제 스트레스 변화 −1/);
+ const old=fixture(23,[1,2,0],[2,1,1],[0,0,0],{allBidMissV1:false});
+ settle(old);
+ assert.deepEqual(old.players.map(p=>p.stress),[0,0,-1]);
+ assert.equal(view(old,'p0').allBidMissV1,undefined);
+});
+
+test('any miss can reach the −5 floor and positive and zero hits still recover normally',()=>{
+ const s=fixture(23,[1,2,0,2,0],[0,1,1,2,0],[-4,-5,-4,-3,-3]);
+ settle(s);
+ assert.deepEqual(s.players.map(p=>p.stress),[-5,-5,-5,-2,-1]);
+ const v=view(s,'p1');
+ assert.equal(v.players[1].raceScore.stressFloorApplied,-5);
+ assert.match(raceBreakdown(v,v.players[1]),/최저 −5칸 적용/);
+});
+
+test('a valid rescued overshoot counts as a hit; winning or voiding that trick cannot rescue it',()=>{
+ for(const [name,history,expected] of [
+  ['loss',{winner:1,table:[{seat:0,card:60},{seat:1,card:12}]},1],
+  ['win',{winner:0,table:[{seat:0,card:60},{seat:1,card:52}]},-1],
+  ['void',{winner:null,voided:true,table:[{seat:0,card:60},{seat:1,card:59}]},-1]
+ ]){
+  const s=fixture(23,[1,1,0],[2,1,0],[0,0,0],{history:[history]});
+  settle(s);
+  assert.equal(s.players[0].stress,expected,name);
+  assert.equal(!!s.players[0].raceScore.excused,expected===1,name);
+ }
+});
+
+test('last-round pressure and blessing cannot deepen negative stress or lift it to zero',()=>{
+ const s=fixture(26,[3,3,3,1],[0,0,0,1],[0,3,-5,-2],{round:4,trick:4});
+ s.history=[{winner:1,table:[{seat:1,card:12},{seat:3,card:65}],stressEffects:[{seat:0,amount:-1,card:65}]}];
+ settle(s);
+ assert.deepEqual(s.players.map(p=>p.stress),[-1,1,-5,-1]);
+ assert.equal(s.players[0].raceScore.finalPressureApplied,0);
+ assert.equal(s.players[0].raceScore.blessingRecovery,undefined);
+ assert.equal(s.players[1].raceScore.finalPressureApplied,-1);
+ assert.deepEqual(s.rankGroups,[[1],[0,3],[2]]);
+});
+
+test('the rule and 6/4 retirement thresholds are fixed at room creation',async()=>{
+ const records=new Map();
+ const store={
+  async create(code,state){if(records.has(code))return false;records.set(code,{version:1,state:structuredClone(state)});return true;},
+  async get(code){return structuredClone(records.get(code));},
+  async save(code,version,state){if(records.get(code)?.version!==version)return false;records.set(code,{version:version+1,state:structuredClone(state)});return true;}
+ };
+ const common={cardRulesV2:true,balanceRulesV1:true,agreedRetirementV1:true};
+ const send=(uid,arg)=>dispatch(store,uid,{...common,...arg},()=>1000);
+ const old=await send('old',{type:'create',name:'Old'});
+ const full=await send('full',{type:'create',name:'Full',allBidMissV1:true});
+ const short=await send('short',{type:'create',name:'Short',allBidMissV1:true,mode:'short'});
+ assert.equal(old.allBidMissV1,undefined);
+ assert.deepEqual([full.allBidMissV1,full.maxRounds,full.stressLimit],[true,7,6]);
+ assert.deepEqual([short.allBidMissV1,short.maxRounds,short.stressLimit],[true,4,4]);
+ await assert.rejects(send('old',{type:'join',name:'Old',code:full.code}),/새로고침/);
+ assert.equal((await send('old',{type:'pulse',code:old.code,allBidMissV1:true})).allBidMissV1,undefined);
+ assert.equal((await send('full',{type:'pulse',code:full.code,allBidMissV1:true})).allBidMissV1,true);
+});
