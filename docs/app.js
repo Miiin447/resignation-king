@@ -4,7 +4,7 @@ import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=room-order1'
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
 import {events,raceEvents,legacyRaceEvents} from './catalog-events.js?v=round-rules2';
 import {raceBreakdown,preventedRetirement,settlementRanks,executiveSeats} from './race-summary.mjs?v=stress-clarity1';
-import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement2';
+import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
 import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,setMusicScene,onMusicChange,nextMusic} from './sound.js?v=random-bgm1';
@@ -1363,7 +1363,12 @@ function announceTurn(delay=0){
  const turnKey=s.code+':'+s.round+':'+s.trick+':'+s.me;
  if(announcedTurn!==turnKey&&playSound('turn',delay))announcedTurn=turnKey;
 }
+let activeCardFlights=new Map();
 function render(motion={}){
+ const animateCards=!document.hidden&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const ownArrival=animateCards&&(motion.arrivals?.live.includes(s.me)?s.table:
+  motion.arrivals?.completed.includes(s.me)?s.history.at(-1)?.table:undefined)?.find(entry=>entry.seat===s.me);
+ const ownOrigin=ownArrival&&game.querySelector('.hand-cards [data-card="'+ownArrival.card+'"]')?.getBoundingClientRect();
  closeNote();noteId=0;
  handObserver?.disconnect();
  clearTimeout(trickRevealTimer);
@@ -1386,7 +1391,10 @@ function render(motion={}){
  game.dataset.phase=s.phase;
  const eventKey=s.event?s.code+':'+s.round+':'+s.event.id:null;
  updateEventPreview(s.event,s.round,s.code);
- const arriving=[], seatSources=new Map();
+ const tableCards=[], seatSources=new Map();
+ const trackFlight=(entry,element,trick,fresh)=>{
+  if(animateCards)tableCards.push({entry,element,fresh,key:[s.code,s.round,trick,entry.seat,entry.card].join(':')});
+ };
  const sidebar=$('round-sidebar'), roster=$('round-players');
  const previousRoster=roster.firstElementChild;
  const rosterScroll=previousRoster?.scrollTop??0;
@@ -1589,7 +1597,7 @@ function render(motion={}){
     if(s.table.some(entry=>entry.holds===t.seat))played.append(el('strong','보류','hold-stamp'));
     played.append(withCardNote(t.card,card),caption);
     table.append(played);
-    if(motion.arrivals?.live.includes(t.seat))arriving.push([t.seat,card]);
+    trackFlight(t,card,s.trick,motion.arrivals?.live.includes(t.seat));
    }
    tableArea.append(table);
   }
@@ -1632,7 +1640,7 @@ function render(motion={}){
     caption.title=caption.textContent;
     item.append(card,caption);
     cards.append(item);
-    if(motion.arrivals?.completed.includes(entry.seat))arriving.push([entry.seat,card]);
+    trackFlight(entry,card,s.history.length,motion.arrivals?.completed.includes(entry.seat));
    }
    result.append(cards);
    tableArea.append(result);
@@ -1670,6 +1678,7 @@ function render(motion={}){
     :lead===undefined?'지금은 낼 수 없는 카드예요.':symbols[Math.floor(lead/13)]+' 카드가 있어서 지금은 낼 수 없어요.';
   },!allowed&&!choosingCard,'none');
   cardFace(b,c);
+  b.dataset.card=c;
   if(choosingCard){
    b.classList.add(allowed?'can-play':'cannot-play');
    if(!allowed){b.setAttribute('aria-disabled','true');b.setAttribute('aria-describedby','card-play-warning')}
@@ -1744,21 +1753,30 @@ function render(motion={}){
  roster.append(board);
  if(rosterFocused)board.focus({preventScroll:true});
  board.scrollTop=rosterScroll;
- if(arriving.length&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
-  const mySeat=s.me;
-  requestAnimationFrame(()=>{
-   if(document.hidden)return;
-   // Read positions before animating so the effect cannot move or block the UI.
-   const flights=arriving.flatMap(([seat,card],index)=>{
-    if(!card.isConnected||typeof card.animate!=='function')return [];
-    const own=seat===mySeat, from=own?handArea.querySelector('.hand-cards')??seatSources.get(seat):seatSources.get(seat);
-    const dest=card.getBoundingClientRect();
-    if(!dest.width||!dest.height)return [];
-    return [[card,cardFlight(from?.getBoundingClientRect(),dest,own,index)]];
-   });
-   for(const [card,{frames,options}] of flights)card.animate(frames,options);
-  });
+ const now=performance.now(), nextFlights=new Map(), flights=[];
+ for(const [index,{entry,element,fresh,key}] of tableCards.entries()){
+  const running=activeCardFlights.get(key);
+  if(typeof element.animate!=='function')continue;
+  if(running){
+   const elapsed=now-running.started;
+   if(elapsed<running.options.duration+running.options.delay)flights.push({key,element,flight:running,elapsed});
+   continue;
+  }
+  if(!fresh)continue;
+  const own=entry.seat===s.me;
+  const from=own?(ownOrigin??handArea.querySelector('.hand-cards')?.getBoundingClientRect()):seatSources.get(entry.seat)?.getBoundingClientRect();
+  const dest=element.getBoundingClientRect();
+  if(dest.width&&dest.height)flights.push({key,element,flight:{started:now,...cardFlight(from,dest,own,index)},elapsed:0});
  }
+ for(const {animation} of activeCardFlights.values()){
+  if(animation.playState==='running'||animation.pending)animation.cancel();
+ }
+ for(const {key,element,flight,elapsed} of flights){
+  const animation=element.animate(flight.frames,flight.options);
+  if(elapsed)animation.currentTime=elapsed;
+  nextFlights.set(key,{...flight,animation});
+ }
+ activeCardFlights=nextFlights;
 }
 let listing=false, directoryState=null, knownRooms=new Set();
 let directoryRefreshTimer, refreshAfterListing=false;

@@ -23,6 +23,6 @@ export function cardFlight(source,dest,own,index=0){
    {offset:.74,translate:'0px 0px',rotate:'0deg',scale:'1.035',opacity:1,boxShadow:'0 0 0 3px rgba(53,148,149,.65)'},
    {translate:'0px 0px',rotate:'0deg',scale:'1',opacity:1,boxShadow:'0 0 0 0 transparent'}
   ],
-  options:{duration:230,delay:Math.min(index,3)*28,easing:'cubic-bezier(.18,.76,.32,1)',fill:'backwards'}
+  options:{duration:320,delay:Math.min(index,3)*28,easing:'cubic-bezier(.18,.76,.32,1)',fill:'backwards'}
  };
 }
