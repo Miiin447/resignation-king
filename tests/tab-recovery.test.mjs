@@ -24,7 +24,7 @@ function browser(shared,invite,tab=new Map()){
   roomInAnotherTab:false,updatePresence:undefined,peerRefreshTimer:undefined,clearTimeout,
   location:{pathname:'/resignation-king/',replace:path=>navigations.push(path)},
   document:{hidden:false},performance:{now:()=>1},entrance:{hidden:false},roomPlayerCount:()=>1,
-  setMusicScene:noop,soundForUpdate:noop,announceLobbyReady:noop,soundEnabled:()=>false,
+  setMusicScene:noop,soundForUpdate:noop,receiveTurnCall:noop,announceLobbyReady:noop,soundEnabled:()=>false,
   publishPresence:noop,updateRoomGuide:noop,renderChat:noop,cardArrivals:previous=>{arrivalSources.push(previous);return {live:[]}},render:noop,
   updateCountdown:noop,updateSettlementProgress:noop,updateBidRevisionProgress:noop,startHeartbeat:noop,
   run:fn=>fn(),request:async ({type,code})=>{sent.push([type,code]);return snapshot(code,9)}

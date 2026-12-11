@@ -34,6 +34,12 @@ function expire(state,now){
  expireSeats(state,seats,disconnected,now);
  return seats.length>0||expiredSpectators.length>0;
 }
+const turnCallIntervalMs=15_000;
+function activeTurnCall(state,now){
+ const call=state.turnCall;
+ return state.phase==='play'&&call?.seat===state.turn&&call.round===state.round&&call.trick===state.trick
+  &&now-call.at<turnCallIntervalMs?call:undefined;
+}
 function snapshot(code,version,state,uid,now){
  const me=state.players.find(p=>p.uid===uid);
  if(me?.timedOut)return {code,version,timedOut:true};
@@ -43,7 +49,8 @@ function snapshot(code,version,state,uid,now){
   const last=state.presence?.[p.uid];
   return tracked(p)&&last!==undefined&&last+silenceMs<=now?[{seat:p.seat,until:deadline(last)}]:[];
  }):[];
- return {code,version,...result,spectators:Object.values(state.spectators??{}).map(entry=>entry.name),spectating:!!spectator,chat:todayMessages(state.chat??[],now).map(({sentAt,...message})=>message),serverNow:now,waiting};
+ const turnCall=activeTurnCall(state,now);
+ return {code,version,...result,...(turnCall?{turnCall}:{}),spectators:Object.values(state.spectators??{}).map(entry=>entry.name),spectating:!!spectator,chat:todayMessages(state.chat??[],now).map(({sentAt,...message})=>message),serverNow:now,waiting};
 }
 export async function sweep(store, now=Date.now,roomRelease){
  const rooms=await store.list(roomRelease);
@@ -178,6 +185,16 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
    delete state.lastChat?.[uid];
    if(!await store.save(a.code,version,state))continue;
    return {left:true};
+  }
+  if(a.type==='call-turn'){
+   const target=state.players[state.turn];
+   if(!member||!tracked(me)||a.phase!=='play'||state.phase!=='play'||a.round!==state.round||
+      a.trick!==state.trick||a.value!==state.turn||a.value===me.seat||!target||!tracked(target))
+    throw Error('현재 차례인 다른 참가자만 호출할 수 있어요.');
+   if(activeTurnCall(state,now))throw Error('이미 호출했어요. 잠시 후에 다시 시도해 주세요.');
+   state.turnCall={id:version+1,seat:target.seat,round:state.round,trick:state.trick,at:now};
+   if(!await store.save(a.code,version,state))continue;
+   return respond(a.code,version+1,state,uid,now);
   }
   if(a.type==='chat'){
    if(!member&&!spectator)throw Error('방에 입장한 사람만 채팅할 수 있습니다.');
