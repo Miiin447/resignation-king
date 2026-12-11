@@ -7,7 +7,7 @@ import {raceBreakdown,preventedRetirement,settlementRanks,executiveSeats} from '
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=music-pause1';
+import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=music-exclusions1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -41,7 +41,12 @@ const musicChoices=musicTracks.map(track=>{
    musicListStatus.hidden=false;
   }
  };
- row.append(button);$('music-list').append(row);
+ const label=el('label',undefined,'music-exclude');
+ const exclude=el('input');exclude.type='checkbox';exclude.checked=musicExcluded(track.file);
+ exclude.setAttribute('aria-label',track.title+' 랜덤 재생에서 제외');
+ exclude.onchange=()=>setMusicExcluded(track.file,exclude.checked);
+ label.append(exclude,el('span','랜덤 재생에서 제외'));
+ row.append(button,label);$('music-list').append(row);
  return {file:track.file,button};
 });
 musicListOpen.onclick=()=>{
@@ -51,16 +56,16 @@ musicListOpen.onclick=()=>{
 };
 musicDialog.onclose=()=>musicListOpen.focus({preventScroll:true});
 musicPause.onclick=toggleMusicPause;
-onMusicChange(({title,canSkip,muted,currentFile,paused})=>{
+onMusicChange(({title,canSkip,muted,currentFile,paused,autoUnavailable})=>{
  const action=paused?'배경음악 계속 재생':'배경음악 일시정지';
- musicPause.textContent=paused?'▶':'Ⅱ';
+ musicPause.dataset.paused=String(paused);
  musicPause.title=action;
  musicPause.setAttribute('aria-label',action);
  for(const {file,button} of musicChoices){
   if(file===currentFile)button.setAttribute('aria-current','true');
   else button.removeAttribute('aria-current');
  }
- const label=title??(muted?'음악 꺼짐':'재생 대기');
+ const label=title??(muted?'음악 꺼짐':autoUnavailable?'랜덤 재생할 곡 없음':'재생 대기');
  if(musicTrack.textContent!==label)musicTrack.textContent=label;
  musicTrack.title=label;
  musicNext.setAttribute('aria-disabled',String(!canSkip));
