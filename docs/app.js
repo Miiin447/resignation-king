@@ -132,6 +132,7 @@ const raceEventText=new Map();
 const usesPressure=()=>!s||!!s.carryPressure;
 const showingRace=()=>!s||s.exitRace;
 function specialEffect(index,race){
+ if(index===3&&(!s||s.noEscapePenalty))return '일반 카드에 집니다. 패배형 카드만 나오면 먼저 낸 카드가 이길 수 있어요.';
  if(index===8 && race && (!s||s.teamsLossBonus))return '패배형 카드예요. 이 트릭에서 지면 나에게 스트레스 +1. 비딩 적중 시 정산에 반영해요. 이기면 추가 효과가 없어요.';
  return (race&&raceSpecialEffects[index])||specialNotes[index][1];
 }
@@ -878,9 +879,8 @@ async function loadEventArt(id,image){
   }));
  }
  const source=await eventImages.get(key);
- if(source){
-  image.src=source;image.hidden=false;
- }
+ image.src=source||'./events/'+id+'.webp';
+ image.hidden=false;
 }
 function eventPanel(id, title, rule, round){
  const card=el('article',undefined,'comic-event');
@@ -1063,14 +1063,20 @@ function withCardNote(card,node){
   if(pin)openNote.pinned=true;
   tip.hidden=false;info.setAttribute('aria-expanded','true');
   const bounds=wrap.getBoundingClientRect();
-  tip.style.left=Math.min(0,document.documentElement.clientWidth-12-bounds.left-tip.offsetWidth)+'px';
+  const viewport=document.documentElement;
+  const margin=8;
+  const left=Math.min(Math.max(bounds.left,margin),viewport.clientWidth-tip.offsetWidth-margin);
+  const below=bounds.bottom+tip.offsetHeight+4<=viewport.clientHeight-margin;
+  const top=below?bounds.bottom+4:Math.max(margin,bounds.top-tip.offsetHeight-4);
+  tip.style.left=(left-bounds.left)+'px';
+  tip.style.top=(top-bounds.top)+'px';
  }
  wrap.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')show()});
  wrap.addEventListener('pointerleave',()=>{if(openNote?.wrap===wrap&&!openNote.pinned&&!wrap.contains(document.activeElement))closeNote()});
  wrap.addEventListener('focusin',()=>show());
  wrap.addEventListener('focusout',e=>{if(openNote?.wrap===wrap&&!wrap.contains(e.relatedTarget))closeNote()});
  info.onclick=()=>{if(openNote?.wrap===wrap&&openNote.pinned)closeNote();else show(true)};
- wrap.append(node,info,tip);return wrap;
+ wrap.append(info,node,tip);return wrap;
 }
 let noteId=0;
 let handObserver, bidDraft, settlementKey;
@@ -1128,7 +1134,7 @@ function scoreCard(state,player,name){
    effects.push('〈'+face(play.card)+'〉 '+stressEffect(change));
    cardDelta+=change;
   }
-  if(play && (play.card===59 || (play.card===60 && trick.winner!==player.seat))){
+  if(play && ((play.card===59&&!state.noEscapePenalty) || (play.card===60 && trick.winner!==player.seat))){
    effects.push('〈'+face(play.card)+'〉 '+stressEffect(-1));
    cardDelta--;
   }
@@ -1315,11 +1321,32 @@ function render(motion={}){
  game.dataset.phase=s.phase;
  const eventKey=s.event?s.code+':'+s.round+':'+s.event.id:null;
  const eventDialog=$('round-event'), eventBody=$('round-event-body');
- if(eventDialog.dataset.eventKey!==eventKey){
+ const eventPreview=$('current-round-event');
+ if(eventDialog.dataset.eventKey!==(eventKey??'')){
   if(eventDialog.open)eventDialog.close();
-  if(eventKey)eventDialog.dataset.eventKey=eventKey;
-  else delete eventDialog.dataset.eventKey;
+  eventDialog.dataset.eventKey=eventKey??'';
   eventBody.replaceChildren();
+  eventPreview.replaceChildren();
+  eventPreview.hidden=!eventKey;
+  if(eventKey){
+   const image=el('img',undefined,'event-preview-image');
+   image.alt='';image.decoding='async';image.hidden=true;
+   image.addEventListener('load',()=>{
+    if(!document.hidden)image.classList.add('event-art-arrival');
+   },{once:true});
+   image.addEventListener('error',()=>{image.hidden=true},{once:true});
+   loadEventArt(s.event.id,image);
+   const caption=el('div',undefined,'event-preview-caption');
+   const detail=btn(s.event.title,()=>{
+    if(!eventBody.firstChild)eventBody.append(eventPanel(s.event.id,s.event.title,s.event.text,s.round));
+    eventDialog.showModal();
+   },false,'open');
+   detail.className='event-summary-trigger';
+   detail.setAttribute('aria-haspopup','dialog');
+   detail.setAttribute('aria-controls',eventDialog.id);
+   caption.append(detail,el('p',stressText(roundEventSummary(s.event))));
+   eventPreview.append(image,caption);
+  }
  }
  const arriving=[], seatSources=new Map();
  game.replaceChildren();const panel=(cls='')=>{const box=el('section',undefined,'panel '+cls);game.append(box);return box};
@@ -1369,19 +1396,6 @@ function render(motion={}){
    button.setAttribute('aria-controls',dialog.id);
    return button;
   };
-  const eventInfo=el('section',undefined,'event-summary');
-  eventInfo.setAttribute('aria-label','이번 라운드 이벤트');
-  const eventTrigger=dialogButton(s.event.title,eventDialog,()=>{
-   if(!eventBody.firstChild){
-    eventBody.classList.add('motion-event');
-    eventBody.append(eventPanel(s.event.id,s.event.title,s.event.text,s.round));
-    eventBody.firstChild.addEventListener('animationend',()=>eventBody.classList.remove('motion-event'),{once:true});
-   }else eventBody.classList.remove('motion-event');
-   eventDialog.showModal();
-  });
-  eventTrigger.classList.add('event-summary-trigger');
-  eventInfo.append(eventTrigger,el('p',stressText(roundEventSummary(s.event))));
-  bar.append(eventInfo);
   if(openCards?.length)controls.append(dialogButton('공개 카드 보기',revealed,()=>{
    renderRevealedCards();revealed.showModal();
   }));
@@ -1522,6 +1536,7 @@ function render(motion={}){
     const played=el('div',undefined,'trick-entry'), card=el('span');
     card.setAttribute('role','img');cardFace(card,t.card);
     const caption=el('small',name(t.seat)+playedEffect(t,s.table),'played-by');
+    caption.title=caption.textContent;
     if(s.tableLeader?.seat===t.seat){
      played.classList.add('table-front-runner');
      caption.prepend(el('span','선두','leader-tag'));
@@ -1568,7 +1583,9 @@ function render(motion={}){
     item.style.setProperty('--pop-delay',(revealRemaining-trickRevealMs)+'ms');
     const card=el('span');card.setAttribute('role','img');cardFace(card,entry.card);
     if(last.table.some(play=>play.holds===entry.seat))item.append(el('strong','보류','hold-stamp'));
-    item.append(card,el('small',s.players[entry.seat].name+playedEffect(entry,last.table)+(winner?' · 승리':''),'played-by'));
+    const caption=el('small',s.players[entry.seat].name+playedEffect(entry,last.table)+(winner?' · 승리':''),'played-by');
+    caption.title=caption.textContent;
+    item.append(card,caption);
     cards.append(item);
     if(motion.arrivals?.completed.includes(entry.seat))arriving.push([entry.seat,card]);
    }

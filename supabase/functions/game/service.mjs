@@ -120,6 +120,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   state.stressLimit=state.mode==='short'?6:10;
   state.bidBeforeTransfer=true;
   state.redistributionPenalty=true;
+  state.noEscapePenalty=true;
   if(roomRelease!==undefined)state.roomRelease=roomRelease;
   state.teamsLossBonus=true;
   if(a.quoteEvents===true)state.quoteEvents=true;
