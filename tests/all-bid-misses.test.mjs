@@ -73,6 +73,11 @@ test('the rule and 6/4 retirement thresholds are fixed at room creation',async()
  const full=await send('full',{type:'create',name:'Full',allBidMissV1:true});
  const short=await send('short',{type:'create',name:'Short',allBidMissV1:true,mode:'short'});
  const latest=await send('latest',{type:'create',name:'Latest',allBidMissV1:true,bidErrorPenaltyV1:true});
+ const rewards=await send('rewards',{type:'create',name:'Rewards',allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true});
+ assert.equal(rewards.bidRewardV1,true);
+ assert.equal(latest.bidRewardV1,undefined);
+ assert.equal((await send('latest',{type:'pulse',code:latest.code,allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true})).bidRewardV1,undefined);
+ await assert.rejects(send('latest',{type:'join',name:'Latest',code:rewards.code,allBidMissV1:true,bidErrorPenaltyV1:true}),/새로고침/);
  assert.equal(latest.bidErrorPenaltyV1,true);
  assert.equal(full.bidErrorPenaltyV1,undefined);
  await assert.rejects(send('full',{type:'join',name:'Full',code:latest.code,allBidMissV1:true}),/새로고침/);
@@ -115,4 +120,57 @@ test('saved rooms still use fixed loss and a valid rescued bid retains its hit r
  settle(current);
  assert.deepEqual(current.players.map(p=>p.stress),[1,-5,2]);
  assert.equal(current.players[0].raceScore.excused,true);
+});
+
+test('positive hit rewards scale through 3 and use the submitted bid on a rescued hit',()=>{
+ for(const [bid,points,reward] of [[1,1,1],[2,2,2],[3,3,3],[4,4,3],[2,3,2]]){
+  const s=fixture(23,[bid,0,1],[points,0,0],[0,0,0],{round:4,bidErrorPenaltyV1:true,bidRewardV1:true});
+  if(bid!==points)s.history=[{winner:1,table:[{seat:0,card:60},{seat:1,card:12}]}];
+  settle(s);
+  assert.equal(s.players[0].raceScore.base,reward);
+  assert.equal(s.players[0].stress,reward);
+  assert.equal(!!s.players[0].raceScore.excused,bid!==points);
+ }
+});
+
+test('zero hit rewards follow the round and can immediately retire at both current limits',()=>{
+ for(const [mode,round,maxRounds,threshold,from,to] of [
+  ['short',1,4,4,0,1],['short',4,4,4,0,4],['standard',6,7,6,0,6],
+  ['standard',7,7,6,-1,6],['standard',7,7,6,-5,2]
+ ]){
+  const s=fixture(23,[0,0,round],[0,0,round],[from,0,0],
+   {round,maxRounds,mode,stressLimit:threshold,bidErrorPenaltyV1:true,bidRewardV1:true});
+  settle(s);
+  assert.equal(s.players[0].raceScore.base,round);
+  assert.equal(s.players[0].stress,to);
+  assert.equal(s.players[0].out,to>=threshold);
+  if(from===0&&to>=threshold)assert.deepEqual(s.rankGroups[0],[0,1]);
+ }
+});
+
+test('PM correction respects the zero cap, regular event correction respects +3 and grace still reduces after the cap',()=>{
+ const s=fixture(31,[0,3,1],[0,3,0],[0,0,0],{round:6,maxRounds:7,stressLimit:6,mode:'standard',bidErrorPenaltyV1:true,bidRewardV1:true});
+ s.players[0].delta=1;
+ s.players[1].delta=1;
+ s.history=[{winner:1,table:[{seat:0,card:0},{seat:1,card:12},{seat:2,card:65}],stressEffects:[
+  {seat:0,amount:1},{seat:0,amount:-1,card:65},{seat:1,amount:1}
+ ]}];
+ settle(s);
+ assert.deepEqual(s.players.map(p=>p.stress),[5,3,-1]);
+ assert.equal(s.players[0].raceScore.blessingRecovery,1);
+ const v=view(s,'p0');
+ assert.match(v.event.text,/일반 비딩은 최대 \+3칸, 0 비딩은 라운드 번호/);
+ assert.match(raceBreakdown(v,v.players[0]),/상한 \+6/);
+ assert.match(raceBreakdown(v,v.players[1]),/상한 \+3/);
+});
+
+test('latest miss losses and −5 floor are preserved, and previous rooms keep their old hit values',()=>{
+ const current=fixture(23,[3,1,0],[1,3,1],[1,1,0],{round:7,maxRounds:7,stressLimit:6,bidErrorPenaltyV1:true,bidRewardV1:true});
+ settle(current);
+ assert.deepEqual(current.players.map(p=>p.raceScore.base),[-2,-2,-7]);
+ assert.deepEqual(current.players.map(p=>p.stress),[-1,-1,-5]);
+ const old=fixture(31,[0,3,1],[0,3,0],[0,0,0],{round:4,bidErrorPenaltyV1:true});
+ settle(old);
+ assert.deepEqual(old.players.map(p=>p.raceScore.base),[2,1,-1]);
+ assert.match(view(old,'p0').event.text,/상한은 \+2칸/);
 });

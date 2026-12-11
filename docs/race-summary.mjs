@@ -31,9 +31,10 @@ export function raceBreakdown(state,p){
    // A last-trick winner cannot hit a zero bid. Only the PM opener can.
    const eventAwarded=state.event.id===31&&last?.table?.[0]?.seat===p.seat&&last.stressEffects?.some(effect=>
     effect.seat===p.seat&&effect.card===undefined&&effect.amount===1);
-   const capped=base+Math.sign(sum)>2;
+   const cap=state.bidRewardV1?(p.bid===0?state.round:3):2;
+   const capped=base+Math.sign(sum)>cap;
    parts.push(inputs.join(', ')+' → 합계 '+signed(sum)+' → 실제 보정 '+signed(modifier)+
-    (capped&&!lastTrickEvent?' (상한 +2)':''));
+    (capped&&(state.bidRewardV1||!lastTrickEvent)?' (상한 +'+cap+')':''));
    // A net +1 means removing this event would drop the signed correction to zero.
    if(eventAwarded&&capped&&sum===1&&modifier===0)parts.push('이벤트 +1 조건 충족 · 라운드 상한으로 추가 없음');
   }else parts.push(inputs.join(', ')+' → 비딩 실패로 미반영');
