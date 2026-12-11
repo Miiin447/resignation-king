@@ -916,8 +916,10 @@ const notificationKey=key+'-call-notifications';
 const notificationPromptKey=key+'-call-notification-prompt-seen';
 const notificationPrompt=$('lobby-notification-prompt');
 const notificationAllow=$('lobby-notification-allow');
+const notificationEnable=$('lobby-notification-enable');
+const notificationLater=$('lobby-notification-later');
 const canNotify=window.isSecureContext&&typeof Notification!=='undefined'&&typeof Notification.requestPermission==='function';
-let notificationWorker;
+let notificationWorker, notificationRequestFailed=false;
 function initializeCallNotifications(storage, key, permission){
  if(storage.getItem(key)===null)storage.setItem(key,permission==='granted'?'off':'on');
 }
@@ -934,12 +936,36 @@ function getNotificationWorker(){
   .then(()=>navigator.serviceWorker.ready).catch(()=>null);
  return notificationWorker;
 }
+function updateLobbyNotification(enabled,permission){
+ let state, title, detail;
+ if(!enabled){state='off';title='호출 알림이 꺼져 있어요.'}
+ else if(permission==='granted')state='active';
+ else if(permission==='denied'){
+  state='blocked';title='브라우저에서 호출 알림을 차단했어요.';
+  detail='다른 탭에서도 받으려면 주소창의 사이트 설정에서 알림을 허용해 주세요.';
+ }else if(!canNotify||notificationRequestFailed){
+  state='unsupported';title='게임 화면에서 호출 알림을 받을 수 있어요.';
+  detail='이 브라우저에서는 다른 탭으로 알림을 보낼 수 없어요.';
+ }else{
+  state='permission';title='게임 알림은 켜져 있지만,';
+  detail='다른 탭에서 받으려면 브라우저 알림을 허용해야 해요.';
+ }
+ notificationPrompt.dataset.state=state;
+ notificationPrompt.hidden=state==='active';
+ const label=$('lobby-notification-label'), description=$('lobby-notification-detail');
+ if(label.textContent!==(title??''))label.textContent=title??'';
+ if(description.textContent!==(detail??''))description.textContent=detail??'';
+ description.hidden=!detail;
+ notificationEnable.hidden=state!=='off';
+ notificationAllow.hidden=state!=='permission';
+ notificationLater.hidden=state!=='permission'||localStorage.getItem(notificationPromptKey)!==null;
+}
 function updateNotificationSetting(){
- const enabled=callNotificationsEnabled();
- notificationPrompt.hidden=!enabled||!canNotify||Notification.permission!=='default'||localStorage.getItem(notificationPromptKey)!==null;
+ const enabled=callNotificationsEnabled(), permission=canNotify?Notification.permission:undefined;
+ updateLobbyNotification(enabled,permission);
  notificationButton.hidden=false;
- const blocked=canNotify&&Notification.permission==='denied';
- notificationPermission.hidden=!enabled||!canNotify||Notification.permission!=='default';
+ const blocked=permission==='denied';
+ notificationPermission.hidden=!enabled||permission!=='default';
  if(!enabled||blocked){
   notificationStatus.textContent=enabled?'주소창의 사이트 설정에서 알림을 허용해 주세요.':'설정에서 언제든 다시 켤 수 있어요.';
   notificationStatus.hidden=false;
@@ -949,12 +975,17 @@ function updateNotificationSetting(){
 }
 updateNotificationSetting();
 if(canShowCallNotification())getNotificationWorker();
-notificationButton.onclick=()=>{
- localStorage.setItem(notificationKey,callNotificationsEnabled()?'off':'on');
+function setCallNotifications(enabled){
+ localStorage.setItem(notificationKey,enabled?'on':'off');
  notificationStatus.textContent='';
  if(!callNotificationsEnabled())$('turn-call-notice').hidden=true;
  if(canShowCallNotification())getNotificationWorker();
  updateNotificationSetting();
+}
+notificationButton.onclick=()=>setCallNotifications(!callNotificationsEnabled());
+notificationEnable.onclick=()=>{
+ setCallNotifications(true);
+ (notificationAllow.hidden?$('nick'):notificationAllow).focus();
 };
 async function requestCallNotificationPermission(){
  if(!canNotify||Notification.permission!=='default'||!callNotificationsEnabled()||notificationPermission.disabled)return;
@@ -962,25 +993,26 @@ async function requestCallNotificationPermission(){
  notificationPermission.disabled=notificationAllow.disabled=true;
  try{
   const permission=await Notification.requestPermission();
+  notificationRequestFailed=false;
   if(permission==='granted')getNotificationWorker();
  }catch{
+  notificationRequestFailed=true;
   notificationStatus.textContent='이 브라우저에서 알림을 허용할 수 없어요.';
   notificationStatus.hidden=false;
  }finally{notificationPermission.disabled=notificationAllow.disabled=false;updateNotificationSetting()}
 }
 notificationPermission.onclick=requestCallNotificationPermission;
-function dismissNotificationPrompt(){
- const restoreFocus=notificationPrompt.contains(document.activeElement);
+notificationAllow.onclick=async()=>{
+ const wasFocused=document.activeElement===notificationAllow;
+ localStorage.setItem(notificationPromptKey,'1');
+ await requestCallNotificationPermission();
+ if(wasFocused&&notificationAllow.hidden&&document.activeElement===document.body)$('nick').focus();
+};
+notificationLater.onclick=()=>{
  localStorage.setItem(notificationPromptKey,'1');
  updateNotificationSetting();
- if(restoreFocus)$('nick').focus();
-}
-notificationAllow.onclick=()=>{
- if(notificationPrompt.hidden||notificationPermission.disabled)return;
- requestCallNotificationPermission();
- dismissNotificationPrompt();
+ notificationAllow.focus();
 };
-$('lobby-notification-later').onclick=dismissNotificationPrompt;
 window.addEventListener('focus',updateNotificationSetting);
 async function showCallNotification(body,isCurrent){
  if(!document.hidden||!canShowCallNotification())return;

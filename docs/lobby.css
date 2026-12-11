@@ -834,10 +834,25 @@ main:has(#entrance:not([hidden])) > #error:empty { display:none; }
  flex:none; margin:0; padding:2px 7px; min-height:24px; border:1px solid var(--line);
  border-radius:5px; background:#f4f6f1; color:#355448; font:inherit; font-size:12px; white-space:nowrap;
 }
-#lobby-notification-prompt:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 10px; padding:4px 8px; background:#eff2ed; color:#263b32; border-radius:8px; font-size:12px; }
-#lobby-notification-prompt small { display:block; font-size:inherit; }
-#lobby-notification-prompt > div { display:flex; gap:4px; }
-#lobby-notification-prompt button { margin:0; padding:4px 8px; font-size:12px; min-height:30px; }
+#lobby-notification-prompt:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:3px 10px; padding:4px 8px; background:#eff2ed; color:#263b32; border-radius:8px; font-size:12px; line-height:1.35; }
+.lobby-notification-copy { min-width:0; overflow-wrap:anywhere; }
+.lobby-notification-copy small:not([hidden]) { display:block; font-size:inherit; }
+.lobby-notification-actions { display:flex; flex-wrap:wrap; gap:4px; }
+.lobby-notification-actions:has(> button:not([hidden])) { padding-block:1px; }
+.lobby-notification-actions button { margin:0; padding:4px 8px; font-size:12px; min-height:30px; }
+#lobby-notification-enable, #lobby-notification-allow { background:#215e49; color:#fff; border-color:#215e49; }
+@media(max-width:400px) {
+ #lobby-notification-prompt:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr) auto; font-size:11px; gap:3px 6px; }
+ .lobby-notification-copy { word-break:keep-all; }
+ .lobby-notification-actions { flex-direction:column; align-items:stretch; gap:2px; }
+ .lobby-notification-actions button { padding:2px 5px; min-height:25px; }
+ #lobby-notification-later { min-height:17px; padding-block:0; background:transparent; border:0; font-size:11px; }
+ #entrance .lobby-controls:has(#lobby-notification-prompt:not([hidden])) .lobby-presence { padding-block:2px; font-size:12px; }
+ #entrance .room-row { padding-block:4px; gap:6px; line-height:1.25; }
+ #entrance .room-row strong { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:13px; }
+ #entrance .room-row small { font-size:11px; }
+ #entrance .directory-actions button { padding:5px 7px; }
+}
 #entrance button.lobby-presence { margin:0; background:transparent; text-align:start; border:0; }
 #presence-dialog { box-sizing:border-box; width:min(340px,calc(100vw - 24px)); padding:14px; border:1px solid var(--line); border-radius:12px; color:#263b32; background:#fffdf7; }
 #presence-dialog::backdrop { background:#18251f80; }
