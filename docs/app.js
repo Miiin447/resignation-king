@@ -1,9 +1,9 @@
-import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=flavor8';
+import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=flavor9';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
 import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents} from './catalog-events.js?v=final-pressure1';
-import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels} from './race-summary.mjs?v=final-labels2';
+import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels} from './race-summary.mjs?v=event-cap1';
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
