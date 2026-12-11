@@ -1322,3 +1322,5 @@ body header .music-player :is(#music-pause,#music-next) {
  padding:6px 10px; border:1px solid var(--line); border-radius:8px;
  background:#fffdf7; color:#315447; font-size:13px;
 }
+
+.team-lead-badge { background:#dcebe2; color:#255342; }

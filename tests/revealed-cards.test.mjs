@@ -3,7 +3,7 @@ import {createHmac} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {room,act,view} from '../supabase/functions/game/rules.mjs';
 import {peerSnapshots} from '../supabase/functions/game/peer-snapshot.mjs';
-import {executiveSeats} from '../docs/race-summary.mjs';
+import {executiveSeats,teamLeadSeats} from '../docs/race-summary.mjs';
 
 test('selected cards appear only for eligible players after everyone chooses',async()=>{
  const session=(state,seat)=>view(state,'p'+seat);
@@ -48,4 +48,17 @@ test('only the lowest officially ranked group in a completed game becomes execut
  assert.deepEqual(executiveSeats({...state,forfeitEnd:true}),[]);
  assert.deepEqual(executiveSeats({...state,rankGroups:undefined}),[]);
  assert.deepEqual(executiveSeats({...state,exitRace:false}),[]);
+});
+
+test('team lead title follows the penultimate ranked group without splitting ties or assigning it to winners',()=>{
+ const state={exitRace:true,phase:'end'};
+ for(const n of [3,4,5,6]){
+  const rankGroups=Array.from({length:n},(_,i)=>[i]);
+  assert.deepEqual(teamLeadSeats({...state,rankGroups}),[n-2]);
+  assert.deepEqual(executiveSeats({...state,rankGroups}),[n-1]);
+ }
+ assert.deepEqual(teamLeadSeats({...state,rankGroups:[[0],[1,2],[3,4]]}),[1,2]);
+ assert.deepEqual(teamLeadSeats({...state,rankGroups:[[0,1],[2,3]]}),[]);
+ assert.deepEqual(teamLeadSeats({...state,phase:'score',rankGroups:[[0],[1],[2]]}),[]);
+ assert.deepEqual(teamLeadSeats({...state,forfeitEnd:true,rankGroups:[[0],[1],[2]]}),[]);
 });
