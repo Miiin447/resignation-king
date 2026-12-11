@@ -1,4 +1,4 @@
-import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=flavor1';
+import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=flavor2';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=room-order1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
