@@ -496,6 +496,8 @@ export function view(s,uid,spectating=false){
   ...(s.bidBeforeTransfer?{bidBeforeTransfer:true}:{}),
   ...(s.rankGroups?{rankGroups:s.rankGroups}:{}),
   me:me?.seat??null,hand:me?.hand??[],legal:me&&phase==='play'&&turn===me.seat?legal(s,me):[],myBid:me?.bid??null,
+  firstTrickLead:['choose','bid'].includes(phase)
+   ?(event===SAME_OPENER_EVENT&&s.players[turn]?.left?firstAvailableOpener(s)??turn:turn):null,
   trickLead:phase==='play'?(table[0]?.seat??turn):null,
   tableLeader:phase==='play'&&table.some(entry=>entry.card!==KWON_BLESSING_CARD)?winning(table,event,trick,handSize(s)):null,
   bidRevision:phase==='bid-revision'?{until:s.bidRevisionUntil}:null,

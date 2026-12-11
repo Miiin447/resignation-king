@@ -1,4 +1,5 @@
 const signed=n=>n>0?'+'+n:String(n);
+const explained=n=>n===0?'0칸':(n>0?'+':'−')+Math.abs(n)+' ('+Math.abs(n)+'칸 '+(n>0?'증가':'감소')+')';
 
 export function revisionReason(state,bid){
  return bid<0||bid>state.trickCount?'이번 라운드의 비딩 범위를 벗어나요.':'';
@@ -21,8 +22,14 @@ export function raceBreakdown(state,p){
    parts.push(inputs.join(', ')+' → 합계 '+signed(sum)+' → 실제 보정 '+signed(modifier)+(base+Math.sign(sum)>2?' (상한 +2)':''));
   }else parts.push(inputs.join(', ')+' → 비딩 실패로 미반영');
  }else if(modifier)parts.push('이벤트 보정 '+signed(modifier));
- if(blessingRecovery)parts.push('은총 −'+blessingRecovery);
- parts.push('이번 라운드 '+signed(change)+'칸');
+ const printedBlessing=(state.history??[]).flatMap(t=>t.stressEffects??[])
+  .filter(e=>e.seat===p.seat&&e.card===65).reduce((sum,e)=>sum-e.amount,0);
+ if(printedBlessing||blessingRecovery){
+  const amount=printedBlessing||blessingRecovery;
+  parts.push('은총 효과 −'+amount+' ('+amount+'칸 감소) · 실제 '+(blessingRecovery?'−'+blessingRecovery:'0'));
+ }
+ if(typeof p.stress==='number'&&p.stress-change+base+modifier<0)parts.push('최저 0칸 적용');
+ parts.push('실제 스트레스 변화 '+explained(change));
  return parts.join(' · ');
 }
 
