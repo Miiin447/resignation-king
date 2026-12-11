@@ -2,7 +2,7 @@ const signed=n=>n>0?'+'+n:String(n);
 export const stressValue=n=>n<0?'−'+Math.abs(n):String(n);
 export function negativeStressStamp(state,player){
  if(!state.balanceRulesV1||['lobby','end'].includes(state.phase)||player.out||player.left||player.stress>=0)return '';
- return player.stress<=-3?'임원 후보':'이달의 우수 직원';
+ return player.stress<=-3?'임원 후보':'우수 직원';
 }
 const explained=n=>n===0?'0칸':(n>0?'+':'−')+Math.abs(n)+' ('+Math.abs(n)+'칸 '+(n>0?'증가':'감소')+')';
 

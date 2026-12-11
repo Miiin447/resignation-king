@@ -20,7 +20,7 @@ test('only the failed zero bid crosses zero and repeat misses stop at −5',()=>
  const s=game(23,[[12],[0],[1]],[0,1,1]);
  play(s,[12,0,1]);
  assert.equal(s.players[0].stress,-1);
- assert.equal(negativeStressStamp(view(s,'p0'),view(s,'p0').players[0]),'이달의 우수 직원');
+ assert.equal(negativeStressStamp(view(s,'p0'),view(s,'p0').players[0]),'우수 직원');
  const old=game(23,[[12],[0],[1]],[0,1,1],{balanceRulesV1:false});
  play(old,[12,0,1]);
  assert.equal(old.players[0].stress,0);
@@ -41,7 +41,7 @@ test('negative stress can recover and other reductions preserve zero and negativ
  assert.equal(s.players[1].raceScore.blessingRecovery,undefined);
  settle(s);
  assert.equal(s.players[1].stress,-1);
- assert.equal(negativeStressStamp(view(s,'p1'),s.players[1]),'이달의 우수 직원');
+ assert.equal(negativeStressStamp(view(s,'p1'),s.players[1]),'우수 직원');
  settle(s);
  assert.equal(s.players[1].stress,0);
  assert.equal(negativeStressStamp(view(s,'p1'),s.players[1]),'');
