@@ -3,7 +3,7 @@ import {createHmac} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {room,act,view} from '../supabase/functions/game/rules.mjs';
 import {peerSnapshots} from '../supabase/functions/game/peer-snapshot.mjs';
-import {executiveSeats,teamLeadSeats,finalRankLabels} from '../docs/race-summary.mjs';
+import {finalRankLabels} from '../docs/race-summary.mjs';
 
 test('selected cards appear only for eligible players after everyone chooses',async()=>{
  const session=(state,seat)=>view(state,'p'+seat);
@@ -40,40 +40,33 @@ test('selected cards appear only for eligible players after everyone chooses',as
  }
 });
 
-test('only the lowest officially ranked group in a completed game becomes executives',()=>{
- const state={exitRace:true,phase:'end',rankGroups:[[0],[1,2]]};
- assert.deepEqual(executiveSeats(state),[1,2]);
- assert.deepEqual(executiveSeats({...state,phase:'score'}),[]);
- assert.deepEqual(executiveSeats({...state,rankGroups:[[0,1,2]]}),[]);
- assert.deepEqual(executiveSeats({...state,forfeitEnd:true}),[]);
- assert.deepEqual(executiveSeats({...state,rankGroups:undefined}),[]);
- assert.deepEqual(executiveSeats({...state,exitRace:false}),[]);
+const finalState={phase:'end',exitRace:true,stressLimit:4,winners:[0]};
+const participant=(seat,stress,flags={})=>({seat,stress,out:stress>=4,...flags});
+
+test('a ranked departure receives the last-place badge after three resignations',()=>{
+ const players=[participant(0,4),participant(1,4),participant(2,4),participant(3,2,{left:true,out:true})];
+ const state={...finalState,players,rankGroups:[[0],[1,2],[3]]};
+ assert.deepEqual([...finalRankLabels(state).values()],['퇴사 성공','퇴사 성공','퇴사 성공','임원 등기']);
+ assert.equal(finalRankLabels({...state,phase:'score'}).size,0);
+ assert.equal(finalRankLabels({...state,exitRace:false}).size,0);
 });
 
-test('team lead title follows the penultimate ranked group without splitting ties or assigning it to winners',()=>{
- const state={exitRace:true,phase:'end'};
+test('final results label three to six participants without splitting ties',()=>{
  for(const n of [3,4,5,6]){
-  const rankGroups=Array.from({length:n},(_,i)=>[i]);
-  assert.deepEqual(teamLeadSeats({...state,rankGroups}),[n-2]);
-  assert.deepEqual(executiveSeats({...state,rankGroups}),[n-1]);
- }
- assert.deepEqual(teamLeadSeats({...state,rankGroups:[[0],[1,2],[3,4]]}),[1,2]);
- assert.deepEqual(teamLeadSeats({...state,rankGroups:[[0,1],[2,3]]}),[]);
- assert.deepEqual(teamLeadSeats({...state,phase:'score',rankGroups:[[0],[1],[2]]}),[]);
- assert.deepEqual(teamLeadSeats({...state,forfeitEnd:true,rankGroups:[[0],[1],[2]]}),[]);
-});
-
-test('final result labels separate resignation from promotions for three to six participants',()=>{
- const state={phase:'end',exitRace:true};
- for(const n of [3,4,5,6]){
-  const players=Array.from({length:n},(_,seat)=>({seat,out:seat===0}));
+  const players=Array.from({length:n},(_,seat)=>participant(seat,seat===0?4:0));
   const rankGroups=players.map(({seat})=>[seat]);
-  assert.deepEqual([...finalRankLabels({...state,players,rankGroups}).values()],
+  assert.deepEqual([...finalRankLabels({...finalState,players,rankGroups}).values()],
    ['퇴사 성공',...Array(n-3).fill('만년 PM'),'팀장 진급','임원 등기']);
  }
- const players=[{seat:0,out:true},{seat:1,out:false},{seat:2,out:true},{seat:3,out:false},{seat:4,out:true,timedOut:true}];
- const rankGroups=[[0],[1,2],[3,4]];
- const labels=finalRankLabels({...state,players,rankGroups});
- assert.deepEqual([...labels.values()],['퇴사 성공','팀장 진급','퇴사 성공','임원 등기']);
- assert.equal(finalRankLabels({...state,phase:'score',players,rankGroups}).size,0);
+ const players=[participant(0,4,{left:true}),participant(1,2),participant(2,2,{left:true,timedOut:true,out:true}),
+  participant(3,1),participant(4,1,{left:true}),participant(5,0,{left:true,timedOut:true})];
+ assert.deepEqual([...finalRankLabels({...finalState,players,rankGroups:[[0],[1,2],[3,4]]}).values()],
+  ['퇴사 성공','팀장 진급','팀장 진급','임원 등기','임원 등기']);
+});
+
+test('forfeit and legacy final rows receive titles from the displayed ranks',()=>{
+ const players=[participant(0,3),participant(1,1,{left:true,out:true})];
+ assert.deepEqual([...finalRankLabels({...finalState,players,rankGroups:[[0]],forfeitEnd:true}).values()],['임원 등기']);
+ const legacy=[participant(0,4),participant(1,2),participant(2,1)];
+ assert.deepEqual([...finalRankLabels({...finalState,players:legacy}).values()],['퇴사 성공','팀장 진급','임원 등기']);
 });

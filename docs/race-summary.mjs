@@ -70,26 +70,18 @@ export function settlementRanks(state){
  return rows;
 }
 
-export function executiveSeats(state){
- if(state.phase!=='end'||!state.exitRace||state.forfeitEnd||(state.rankGroups?.length??0)<2)return [];
- return state.rankGroups.at(-1);
-}
-
-export function teamLeadSeats(state){
- if((state.rankGroups?.length??0)<3||!executiveSeats(state).length)return [];
- return state.rankGroups.at(-2);
-}
-
-export function finalRankLabels(state){
+export function finalRankLabels(state,rows){
  const labels=new Map();
  if(state.phase!=='end'||!state.exitRace)return labels;
- const executives=new Set(executiveSeats(state));
- const leads=new Set(teamLeadSeats(state));
- for(const player of state.players){
-  if(player.left||player.timedOut)continue;
-  const seat=player.seat;
-  const title=player.out?'퇴사 성공':executives.has(seat)?'임원 등기':leads.has(seat)?'팀장 진급':'만년 PM';
-  labels.set(seat,title);
+ rows??=settlementRanks(state);
+ // A departure can also set out, so check the actual retirement threshold.
+ const retired=player=>player.out&&player.stress>=state.stressLimit;
+ const ranks=[...new Set(rows.filter(({player,rank})=>rank!==null&&!retired(player)).map(({rank})=>rank))];
+ const executiveRank=ranks.at(-1);
+ const leadRank=ranks.at(-2);
+ for(const {player,rank} of rows){
+  if(retired(player))labels.set(player.seat,'퇴사 성공');
+  else if(rank!==null)labels.set(player.seat,rank===executiveRank?'임원 등기':rank===leadRank?'팀장 진급':'만년 PM');
  }
  return labels;
 }
