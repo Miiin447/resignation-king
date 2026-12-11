@@ -266,6 +266,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
    if(!await store.save(a.code,version,state))continue;
    return respond(a.code,version+1,state,uid,now);
   }
+  if(a.type==='read'&&a.presenceV2===true&&!member&&!spectator)return {code:a.code,version,roomAccessExpired:true};
   if(a.type==='read'||a.type==='pulse'||(a.type==='join'&&member)){
    const titleChanged=a.type==='pulse'&&member&&me.seat===0&&state.phase==='lobby'&&updatePublicRoomAlias(me,a.publicRoomAlias);
    if(a.type==='pulse'&&a.presenceV2===true){

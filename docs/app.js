@@ -381,7 +381,7 @@ const roomChanges=new Set(['start','bid','revise-bid','choose','play','next','ch
 async function request(a){
  if(['create','join','recover','spectate','lobby-chat-send','feedback-submit'].includes(a.type))
   a={...a,roomRelease:2,confirmedNickname:confirmedNickname()};
- if(a.type==='pulse'||a.type==='spectate')a={...a,presenceV2:true,...(a.type==='pulse'?{publicRoomAlias:sharedAlias}:{})};
+ if(a.type==='pulse'||a.type==='spectate'||a.type==='read')a={...a,presenceV2:true,...(a.type==='pulse'?{publicRoomAlias:sharedAlias}:{})};
  if(client){
   if(peerSyncAvailable&&(a.code||a.type==='create')){
    a={...a,peerSync:true,peerKey:!s,peerPublish:roomPeers?.connected===true&&roomChanges.has(a.type)};
