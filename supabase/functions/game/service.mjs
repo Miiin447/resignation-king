@@ -106,7 +106,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   return addPeerSnapshot?addPeerSnapshot(result,state,view,a):result;
  }
  if(!uid || !a || typeof a!=='object')throw Error('요청 정보를 확인하세요.');
- if(roomRelease!==undefined&&['create','join','spectate','lobby-chat-send','feedback-submit'].includes(a.type)){
+ if(roomRelease!==undefined&&['create','join','recover','spectate','lobby-chat-send','feedback-submit'].includes(a.type)){
   if(a.roomRelease!==roomRelease)throw Error('게임이 업데이트됐어요. 새로고침한 뒤 다시 이용해 주세요.');
   const name=typeof a.confirmedNickname==='string'?a.confirmedNickname.trim():'';
   if(!name||name.length>12||(a.type!=='feedback-submit'&&(typeof a.name!=='string'||name!==a.name.trim())))
@@ -181,6 +181,32 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   }
   const member=me&&!me.left;
   const spectator=state.spectators?.[uid];
+  if((a.type==='join'||a.type==='recover')&&!member){
+   if(!open(state))throw Error('종료된 방이에요.');
+   if(typeof a.name!=='string'||!a.name.trim()||a.name.trim().length>12)throw Error('별명을 1~12자로 입력하세요.');
+   const matches=state.players.filter(p=>p.name===a.name.trim());
+   if(matches.length>1)throw Error('같은 별명이 여러 자리에 있어 이어할 수 없어요.');
+   const seat=matches[0];
+   if(seat){
+    const lastSeen=state.presence?.[seat.uid];
+    if(me||seat.bot||!tracked(seat)||lastSeen===undefined||now>=deadline(lastSeen))
+     throw Error('이 별명의 자리를 이어받을 수 없어요. 재접속 시간이 지났거나 이미 종료된 자리예요.');
+    if(now<lastSeen+silenceMs)throw Error('같은 별명의 참가자가 연결 중이에요. 연결이 끊긴 뒤 다시 시도해 주세요.');
+    const previous=seat.uid;
+    seat.uid=uid;
+    delete state.presence[previous];
+    state.presence[uid]=now;
+    if(spectator)delete state.spectators[uid];
+    if(state.lastChat?.[previous]!==undefined){
+     state.lastChat[uid]=Math.max(state.lastChat[uid]??0,state.lastChat[previous]);
+     delete state.lastChat[previous];
+    }
+    if(!await store.save(a.code,version,state))continue;
+    return respond(a.code,version+1,state,uid,now);
+   }
+   if(a.type==='recover')throw Error('이 방에 같은 별명의 자리가 없어요. 입장할 때 쓴 별명을 확인해 주세요.');
+  }
+  if(a.type==='recover'&&member)return respond(a.code,version,state,uid,now);
   if(a.type==='spectate'){
    if(member||spectator)return respond(a.code,version,state,uid,now);
    if(me || !open(state) || state.phase==='lobby')throw Error('진행 중인 방에 관전으로 입장할 수 있습니다.');

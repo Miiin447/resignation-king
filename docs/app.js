@@ -379,7 +379,7 @@ function measureSkippedRead(version){
 }
 const roomChanges=new Set(['start','bid','revise-bid','choose','play','next','chat']);
 async function request(a){
- if(['create','join','spectate','lobby-chat-send','feedback-submit'].includes(a.type))
+ if(['create','join','recover','spectate','lobby-chat-send','feedback-submit'].includes(a.type))
   a={...a,roomRelease:2,confirmedNickname:confirmedNickname()};
  if(a.type==='pulse'||a.type==='spectate')a={...a,presenceV2:true,...(a.type==='pulse'?{publicRoomAlias:sharedAlias}:{})};
  if(client){
@@ -1943,9 +1943,12 @@ async function listRooms(){
    const row=el('div',undefined,'room-row'),copy=el('div');
    const title=room.title||(room.publicHostName?room.publicHostName+'의 회의실':'회의실 '+(index+1));
    copy.append(el('strong',title),el('small',room.count+' / 6명 · '+modeName(room.mode)+' · 최대 '+(room.maxRounds??(room.mode==='short'?5:10))+'라운드'));
-   const caption=!room.waiting?'관전':room.count===6?'만석':'입장';
+   const caption=!room.waiting?'관전':room.count===6?'이어하기':'입장';
    row.dataset.entry=room.code;
-   row.append(copy,btn(caption,()=>enter(room.waiting?'join':'spectate',room.code),room.waiting&&!joinable(room),'none'));return row;
+   const actions=el('div',undefined,'directory-actions');
+   actions.append(btn(caption,()=>enter(room.waiting?(room.count===6?'recover':'join'):'spectate',room.code),false,'none'));
+   if(!room.waiting)actions.prepend(btn('이어하기',()=>enter('recover',room.code),false,'none'));
+   row.append(copy,actions);return row;
   }),newRoom);
  }catch(e){directoryState=null;roomsPager.update([el('p','방 목록을 불러오지 못했습니다.','meta')])}
  finally{
