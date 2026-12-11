@@ -63,8 +63,9 @@ export function settlementRanks(state){
  const ranked=new Set(groups.flat());
  for(const [index,group] of groups.entries()){
   const rank=rows.length+1;
-  for(const seat of group)rows.push({player:state.players[seat],rank,tied:group.length>1,winner:index===0});
+  for(const seat of group)rows.push({player:state.players[seat],rank,tied:group.length>1,winner:index===0&&!state.agreedRetirement});
  }
+ if(state.agreedRetirement)return rows;
  const remaining=state.players.filter(player=>!player.left&&!ranked.has(player.seat))
   .sort((a,b)=>(state.exitRace?b.stress-a.stress:a.stress-b.stress)||a.seat-b.seat);
  const active=remaining.filter(player=>!player.out);
@@ -90,7 +91,7 @@ export function finalRankLabels(state,rows){
  const leadRank=ranks.at(-2);
  for(const {player,rank} of rows){
   if(retired(player))labels.set(player.seat,'퇴사 성공');
-  else if(rank!==null)labels.set(player.seat,rank===executiveRank?'임원 등기':rank===leadRank?'팀장 진급':'만년 PM');
+  else if(rank!==null&&!state.agreedRetirement)labels.set(player.seat,rank===executiveRank?'임원 등기':rank===leadRank?'팀장 진급':'만년 PM');
  }
  return labels;
 }
