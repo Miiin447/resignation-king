@@ -16,7 +16,7 @@ export const events = [
  ['오전과 오후가 다릅니다','앞 절반(올림)은 AI, 나머지는 수작업이 으뜸패.'],
  ['회의를 위한 회의','회의로 이기면 비딩 정산에서 2번으로 계산해요. 이번 라운드 트릭 수까지만 반영됩니다.'],
  ['자율적으로 하세요','으뜸패 없이 아무 수트나 낼 수 있습니다'],
- ['조직개편','비딩 전 오른쪽 직원에게 한 장 전달'],
+ ['조직개편','모두 비딩을 확정한 뒤 오른쪽 직원에게 카드 한 장을 동시에 전달해요. 비딩은 그대로예요.'],
  ['일찍 끝났으면 이것도','첫 트릭 승자 스트레스 +1'],
  ['선택과 집중','비딩 전에 각자 한 장 공개'],
  ['오늘 안에 해주세요','마지막 트릭 승자 스트레스 +2'],
@@ -41,7 +41,7 @@ export const events = [
  ['숨 쉴 틈이 있으면 일을 안 했다는 겁니다','비딩을 맞힌 재직자 중 트릭을 가장 많이 이긴 사람은 스트레스 +1. 0승은 제외하며, 공동 최다승이면 모두에게 적용해요.']
 ];
 export const raceEvents={
- 4:'비딩에 실패한 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 스트레스에 반영해요.',
+ 4:'비딩을 맞히면 이번 라운드 스트레스 +1.',
  5:'비딩을 맞히면 스트레스 +1.',
  7:'AI로 트릭을 이길 때마다 스트레스 +1.',
  12:'첫 트릭 승자는 스트레스 +1.',
@@ -50,7 +50,7 @@ export const raceEvents={
  18:'다른 직원이 간식을 낸 트릭을 간식 이외의 카드로 이기면 스트레스 +1. 직원마다 라운드에 한 번.',
  19:'첫 트릭과 마지막 트릭 승자는 각각 스트레스 +1. 트릭이 하나면 한 번만 적용돼요.',
  20:'연차로 트릭에서 질 때마다 스트레스 +1.',
- 21:'비딩보다 많이 이긴 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 스트레스에 반영해요.',
+ 21:'비딩보다 많이 이긴 직원은 스트레스 −1 예약. 다음 라운드에 비딩을 맞히면 스트레스에 반영해요.',
  22:'간식이 으뜸패예요. 간식으로 트릭을 이길 때마다 스트레스 +1.',
  24:'두 트릭을 연속으로 이기면 스트레스 +1. 직원마다 라운드에 한 번만 적용돼요.',
  25:'트릭 2위는 스트레스 +1. 직원마다 라운드에 한 번만 적용돼요. 패배형 카드와 보류된 카드는 제외해요.',
@@ -112,6 +112,7 @@ function deal(s){
  s.stressLimit=stressLimit(s);
  s.zeroBidRisk=true;
  s.boundedBids=true;
+ s.immediateAccuracyBonus=true;
  delete s.scoreUntil;
  delete s.scoreConfirmed;
  delete s.bidRevisionUntil;
@@ -129,7 +130,7 @@ function deal(s){
  const i=Math.max(0,first);
  s.order=[...players.slice(i),...players.slice(0,i)].map(p=>p.seat);
  s.leader=s.order[0]; s.turn=s.leader; s.trick=1; s.table=[]; s.history=[]; s.revealed=[];
- s.phase=[11,13].includes(s.event)?'choose':'bid';
+ s.phase=s.event===13||(s.event===11&&!s.bidBeforeTransfer)?'choose':'bid';
 }
 export function legal(s,p){
  const lead=s.table.map(t=>suit(t.card)).find(x=>x>=0);
@@ -200,24 +201,28 @@ function rankRemaining(s,players){
  finishRace(s);
 }
 function settleRace(s,players){
+ const accuracyBonus=s.event===4&&s.carryPressure&&s.immediateAccuracyBonus;
  const highestError=s.event===26?Math.max(0,...players.map(p=>Math.abs(p.bid-p.points))):0;
  const lowestStress=s.event===LEAVE_PRESSURE_EVENT?Math.min(...players.map(p=>p.stress)):null;
  const mostAccurateWins=s.event===EXTRA_WORK_EVENT?Math.max(0,...players.filter(p=>p.bid===p.points).map(p=>p.points)):0;
  for(const p of players){
   const error=Math.abs(p.bid-p.points);
   const base=p.bid===0?(error?-1:2):error?0:1;
-  const missedEvent=s.event===4||(s.event===21&&p.points>p.bid)||(highestError>0&&error===highestError);
-  const carried=Boolean(s.carryPressure&&p.pendingPressure);
-  const eventBonus=!error&&(p.stress===lowestStress||(mostAccurateWins>0&&p.points===mostAccurateWins));
-  const correction=Math.sign(p.delta+Number(carried)+Number(s.event===5)+Number(eventBonus));
+  const missedEvent=(s.event===4&&!accuracyBonus)||(s.event===21&&p.points>p.bid)||(highestError>0&&error===highestError);
+  const carried=s.carryPressure&&p.pendingPressure?(p.pendingPressure===-1?-1:1):0;
+  const eventBonus=!error&&(accuracyBonus||p.stress===lowestStress||(mostAccurateWins>0&&p.points===mostAccurateWins));
+  const correction=Math.sign(p.delta+carried+Number(s.event===5)+Number(eventBonus));
   const legacyMissPenalty=!s.carryPressure&&missedEvent;
   const combined=error?Math.min(base,legacyMissPenalty?-1:0):Math.min(2,base+correction);
-  if(s.carryPressure)p.pendingPressure=error>0&&missedEvent&&s.round<roundLimit(s);
+  if(s.carryPressure){
+   const reserve=error>0&&missedEvent&&s.round<roundLimit(s);
+   p.pendingPressure=reserve&&(s.event===21&&s.redistributionPenalty?-1:true);
+  }
   const before=p.stress;
   const beforeRecovery=Math.max(0,before+combined);
   const recovery=Math.min(beforeRecovery,blessingRecovery(s,p.seat));
   p.stress=beforeRecovery-recovery;
-  p.raceScore={base,modifier:combined-base,change:p.stress-before,...(recovery?{blessingRecovery:recovery}:{}),...(carried?{carried:true}:{}),...(eventBonus?{eventBonus:1}:{})};
+  p.raceScore={base,modifier:combined-base,change:p.stress-before,...(recovery?{blessingRecovery:recovery}:{}),...(carried?{carried:carried===1?true:carried}:{}),...(eventBonus?{eventBonus:1}:{})};
   p.out=p.stress>=stressLimit(s);
  }
  const resigned=players.filter(p=>p.out);
@@ -455,13 +460,15 @@ function move(s,p,a,now){
   if(players.every(x=>x.choice!==null)){
    if(s.event===13)s.revealed=players.map(x=>({seat:x.seat,card:x.choice}));
    else players.forEach((x,i)=>{x.hand[x.hand.indexOf(x.choice)]=players[(i+players.length-1)%players.length].choice});
-   s.phase='bid';
+   s.phase=s.event===11&&s.bidBeforeTransfer?'play':'bid';
   }
   return;
  }
  if(a.type==='bid' && s.phase==='bid' && p.bid===null && Number.isInteger(a.value) && a.value>=0 && a.value<=bidMaximum(s)){
   if(boundedBids(s))s.boundedBids=true;
-  p.bid=a.value;if(players.every(x=>x.bid!==null))s.phase='play';return;
+  p.bid=a.value;
+  if(players.every(x=>x.bid!==null))s.phase=s.event===11&&s.bidBeforeTransfer?'choose':'play';
+  return;
  }
  if(a.type==='revise-bid' && s.phase==='bid-revision' && now<s.bidRevisionUntil && !p.bot && p.bidRevision===undefined && [-1,0,1].includes(a.value)){
   const nextBid=p.bid+a.value;
@@ -476,17 +483,23 @@ function move(s,p,a,now){
 export function view(s,uid,spectating=false){
  const me=s.players.find(p=>p.uid===uid && !p.left);requireRule(me||spectating,'참가자만 접근할 수 있습니다.');
  const {phase,round,event,trick,turn,table,history,winners}=s;
- const visible=['play','bid-revision','score','end'].includes(phase);
- return {phase,round,...(s.exitRace?{exitRace:true,...(s.teamsLossBonus?{teamsLossBonus:true}:{}),...(s.carryPressure?{carryPressure:true}:{})}:{}),stressLimit:stressLimit(s),zeroBidRisk:!!s.zeroBidRisk,mode:s.mode??'standard',maxRounds:roundLimit(s),event:event===undefined?null:{id:event,title:events[event][0],text:event===9&&!boundedBids(s)?'회의로 이기면 비딩 정산에서 2트릭으로 계산':(s.exitRace && (s.carryPressure?raceEvents:legacyRaceEvents)[event])||events[event][1]},trick,turn,history,table,winners,
+ const roundRaceEvents=s.carryPressure?raceEvents:legacyRaceEvents;
+ let eventText=roundRaceEvents[event];
+ if(s.carryPressure&&event===4&&!s.immediateAccuracyBonus)eventText='비딩에 실패한 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 스트레스에 반영해요.';
+ if(s.carryPressure&&event===21&&!s.redistributionPenalty)eventText='비딩보다 많이 이긴 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 스트레스에 반영해요.';
+ const transfer=event===11&&s.bidBeforeTransfer;
+ const visible=['play','bid-revision','score','end'].includes(phase)||(transfer&&phase==='choose');
+ return {phase,round,...(s.exitRace?{exitRace:true,...(s.teamsLossBonus?{teamsLossBonus:true}:{}),...(s.carryPressure?{carryPressure:true}:{})}:{}),stressLimit:stressLimit(s),zeroBidRisk:!!s.zeroBidRisk,mode:s.mode??'standard',maxRounds:roundLimit(s),event:event===undefined?null:{id:event,title:events[event][0],text:event===11&&!transfer?'비딩 전 오른쪽 직원에게 한 장 전달':event===9&&!boundedBids(s)?'회의로 이기면 비딩 정산에서 2트릭으로 계산':(s.exitRace&&eventText)||events[event][1]},trick,turn,history,table,winners,
   ...(event===13&&me&&!spectating&&!me.out&&['bid','play'].includes(phase)&&s.revealed?.length?{revealed:s.revealed}:{}),
   trickCount:round?handSize(s):null,bidMax:round?bidMaximum(s):null,
   ...(s.quoteEvents?{quoteEvents:true}:{}),
+  ...(s.bidBeforeTransfer?{bidBeforeTransfer:true}:{}),
   ...(s.rankGroups?{rankGroups:s.rankGroups}:{}),
   me:me?.seat??null,hand:me?.hand??[],legal:me&&phase==='play'&&turn===me.seat?legal(s,me):[],myBid:me?.bid??null,
   trickLead:phase==='play'?(table[0]?.seat??turn):null,
   tableLeader:phase==='play'&&table.some(entry=>entry.card!==KWON_BLESSING_CARD)?winning(table,event,trick,handSize(s)):null,
   bidRevision:phase==='bid-revision'?{until:s.bidRevisionUntil}:null,
   settlement:phase==='score'?{until:s.scoreUntil,confirmed:(s.scoreConfirmed??[]).filter(seat=>!s.players[seat].out&&!s.players[seat].left),total:active(s).filter(p=>!p.left).length}:null,
-  forfeitEnd:!!s.forfeitEnd,players:s.players.map(p=>({seat:p.seat,name:p.name,avatar:p.avatar??null,out:p.out,left:!!p.left,timedOut:!!p.timedOut,stress:p.stress,points:p.points,delta:p.delta,penalty:p.penalty,...(p.raceScore?{raceScore:p.raceScore}:{}),...(p.pendingPressure?{pendingPressure:true}:{}),
+  forfeitEnd:!!s.forfeitEnd,players:s.players.map(p=>({seat:p.seat,name:p.name,avatar:p.avatar??null,out:p.out,left:!!p.left,timedOut:!!p.timedOut,stress:p.stress,points:p.points,delta:p.delta,penalty:p.penalty,...(p.raceScore?{raceScore:p.raceScore}:{}),...(p.pendingPressure?{pendingPressure:p.pendingPressure}:{}),
    bid:visible?p.bid:null,submitted:phase==='choose'?p.choice!==null:phase==='bid-revision'?p.left||!!p.bot||p.bidRevision!==undefined:p.bid!==null}))};
 }

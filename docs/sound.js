@@ -235,7 +235,7 @@ export function soundForUpdate(previous,next){
  if(cardPlayed)playSound('card');
  const ownBid=previous.phase==='bid'&&previous.myBid==null&&next.myBid!=null;
  if(ownBid)playInteractionSound('bid-confirm');
- if(next.phase==='play'&&previous.phase==='bid')playSound('bids',ownBid ? .43 : 0);
+ if(previous.phase==='bid'&&(next.phase==='play'||next.phase==='choose'&&next.bidBeforeTransfer&&next.event.id===11))playSound('bids',ownBid ? .43 : 0);
  const won=next.phase==='end'&&next.winners.includes(next.me);
  const winCue=next.exitRace&&next.players[next.me]?.out?'resign-win':'win';
  const newSettlement=['score','end'].includes(next.phase)&&!['score','end'].includes(previous.phase)&&newTricks>oldTricks;

@@ -11,12 +11,13 @@ export function raceBreakdown(state,p){
  const effects=(state.history??[]).flatMap(t=>t.stressEffects??[]).filter(e=>e.seat===p.seat&&e.card!==65).map(e=>e.amount);
  const amounts=effects.length?effects:p.delta?[p.delta]:[];
  const inputs=amounts.map(n=>'트릭 '+signed(n));
- if(carried)inputs.push('지난 예약 +1');
+ const carriedAmount=carried===-1?-1:Number(!!carried);
+ if(carriedAmount)inputs.push('지난 이벤트 예약 '+(carriedAmount<0?'−1':'+1'));
  if(hit&&state.event.id===5)inputs.push('유화 정책 +1');
  if(eventBonus)inputs.push('정산 이벤트 '+signed(eventBonus));
  if(inputs.length){
   if(hit){
-   const sum=amounts.reduce((a,b)=>a+b,0)+Number(!!carried)+Number(state.event.id===5)+eventBonus;
+   const sum=amounts.reduce((a,b)=>a+b,0)+carriedAmount+Number(state.event.id===5)+eventBonus;
    parts.push(inputs.join(', ')+' → 합계 '+signed(sum)+' → 실제 보정 '+signed(modifier)+(base+Math.sign(sum)>2?' (상한 +2)':''));
   }else parts.push(inputs.join(', ')+' → 비딩 실패로 미반영');
  }else if(modifier)parts.push('이벤트 보정 '+signed(modifier));

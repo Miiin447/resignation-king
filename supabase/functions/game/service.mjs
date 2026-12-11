@@ -118,6 +118,8 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   const candidates=seed&&new Uint8Array(await crypto.subtle.digest('SHA-384',seed));
   const state=room(a.mode,true,true);
   state.stressLimit=state.mode==='short'?6:10;
+  state.bidBeforeTransfer=true;
+  state.redistributionPenalty=true;
   if(roomRelease!==undefined)state.roomRelease=roomRelease;
   state.teamsLossBonus=true;
   if(a.quoteEvents===true)state.quoteEvents=true;
