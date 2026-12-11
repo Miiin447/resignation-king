@@ -1,3 +1,4 @@
+import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as game from './rules.mjs';
 const eq=(actual,expected,label)=>assert.deepEqual(actual,expected,label);
@@ -29,3 +30,33 @@ game.act(a,'p0',{type:'revise-bid',value:-1},101);
 eq(a.players[0].bidRevision,-1,'zero stress may revise one to zero');
 const b=state(29,[[0],[1,13],[26]]);b.table=[{seat:0,card:0}];
 eq(game.legal(b,b.players[1]),[1,13],'existing AI exception');
+
+test('last or early race settlement clears only future pressure while a continuing round keeps it',()=>{
+ const fixture=(round,stress)=>({
+  exitRace:true,carryPressure:true,rebalancedEvents:true,mode:'short',round,maxRounds:4,stressLimit:4,
+  phase:'play',event:26,history:[],players:stress.map((value,seat)=>({uid:'p'+seat,seat,name:'PM'+seat,stress:value,bid:1,points:seat===2?0:1,delta:0,out:false}))
+ });
+ const early=fixture(2,[3,3,1]);
+ early.players[2].pendingPressure=true;
+ game.settle(early);
+ eq(early.phase,'end','two retire in the same settlement');
+ eq(early.rankGroups,[[0,1],[2]],'final order');
+ eq(early.players.map(p=>p.stress),[4,4,1],'actual stress preserved');
+ eq(early.players[2].raceScore.carried,true,'previous reservation remains in calculation record');
+ eq(early.players.some(p=>'pendingPressure' in p),false,'no future reservation');
+ eq(game.view(early,'p2').event.text,'경기가 끝나 다음 라운드 예약 효과가 없어요.','final event text');
+ const normal=fixture(4,[0,0,1]);
+ game.settle(normal);
+ eq(normal.phase,'end','ordinary final round');
+ eq(normal.players.some(p=>'pendingPressure' in p),false,'normal finish clears all future reservations');
+ const continuing=fixture(2,[3,2,1]);
+ game.settle(continuing);
+ eq(continuing.phase,'score','two players continue');
+ eq(continuing.players[2].pendingPressure,-1,'continuing reservation preserved');
+ continuing.event=23;continuing.round=3;continuing.players[1].points=3;game.settle(continuing);
+ eq(continuing.players[2].pendingPressure,false,'missed next bid consumes old reservation');
+ eq(continuing.players[2].raceScore.change,0,'missed bid does not apply old reservation');
+ continuing.players[2].pendingPressure=-1;
+ game.finishSurvivor(continuing,1);
+ eq(continuing.players.some(p=>'pendingPressure' in p),false,'forfeit clears future reservations');
+});

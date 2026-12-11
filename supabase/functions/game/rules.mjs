@@ -14,7 +14,7 @@ export const events = [
  ['방향성이 바뀌었습니다','낮은 숫자가 높은 숫자를 이깁니다'],
  ['AI 구독 만료','AI로 승리할 때마다 스트레스 +1'],
  ['오전과 오후가 다릅니다','앞 절반(올림)은 AI, 나머지는 수작업이 으뜸패.'],
- ['회의를 위한 회의','회의로 이기면 비딩 정산에서 2번으로 계산해요. 이번 라운드 트릭 수까지만 반영됩니다.'],
+ ['회의를 위한 회의','회의로 이기면 비딩 정산에서 2번으로 계산해요. 각 참가자의 환산 승수는 이번 라운드 전체 트릭 수까지만 인정돼요.'],
  ['자율적으로 하세요','으뜸패 없이 아무 수트나 낼 수 있습니다'],
  ['조직개편','모두 비딩을 확정한 뒤 오른쪽 직원에게 카드 한 장을 동시에 전달해요. 비딩은 그대로예요.'],
  ['일찍 끝났으면 이것도','첫 트릭 승자 스트레스 +1'],
@@ -36,7 +36,7 @@ export const events = [
  ['피드백은 AI로','첫 트릭 후 각자 비딩을 한 번 유지하거나 ±1 수정합니다. 동시에 처리하고, 20초 안에 고르지 않으면 유지합니다.'],
  ['AI에게 끌려다니지 마세요','AI가 선도 수트일 때 AI 카드가 있어도, 라운드에 한 번 다른 일반 수트를 낼 수 있습니다.'],
  ['넵. 넵. 넵.','첫 3트릭은 라운드의 첫 선 플레이어가 시작합니다. 4번째 트릭부터는 직전 트릭 승자가 시작합니다.'],
- ['여러분은 PM입니다. 주인의식을 가지세요.','마지막 트릭을 시작한 사람이 비딩을 맞히면 스트레스 +1.'],
+ ['여러분은 PM입니다. 주인의식을 가지세요.','마지막 트릭을 시작한 사람이 비딩을 맞히면 스트레스 +1 보정. 라운드 스트레스 증가 상한은 +2칸이에요.'],
  ['연차가 너무 많아요','정산 직전 스트레스가 가장 낮은 재직자 중 비딩을 맞힌 사람은 스트레스 +1. 최저치 동률이면 조건을 만족한 모두에게 적용해요.'],
  ['숨 쉴 틈이 있으면 일을 안 했다는 겁니다','비딩을 맞힌 재직자 중 트릭을 가장 많이 이긴 사람은 스트레스 +1. 0승은 제외하며, 공동 최다승이면 모두에게 적용해요.']
 ];
@@ -45,7 +45,7 @@ export const raceEvents={
  5:'비딩을 맞히면 스트레스 +1.',
  7:'AI로 트릭을 이길 때마다 스트레스 +1.',
  12:'첫 트릭 승자는 스트레스 +1.',
- 14:'마지막 트릭 승자는 스트레스 +1.',
+ 14:'마지막 트릭 승자가 비딩을 맞히면 스트레스 +1 보정. 라운드 스트레스 증가 상한은 +2칸이에요.',
  16:'간식으로 트릭을 이길 때마다 스트레스 +1.',
  18:'다른 직원이 간식을 낸 트릭을 간식 이외의 카드로 이기면 스트레스 +1. 직원마다 라운드에 한 번.',
  19:'첫 트릭과 마지막 트릭 승자는 각각 스트레스 +1. 트릭이 하나면 한 번만 적용돼요.',
@@ -195,9 +195,13 @@ export function advanceSettlement(s,now){
 function blessingRecovery(s,seat){
  return (s.history??[]).reduce((sum,trick)=>sum-((trick.stressEffects??[]).find(effect=>effect.card===KWON_BLESSING_CARD&&effect.seat===seat)?.amount??0),0);
 }
+function finishGame(s){
+ for(const player of s.players)delete player.pendingPressure;
+ s.phase='end';
+}
 function finishRace(s){
  s.winners=s.rankGroups?.[0]??[];
- s.phase='end';
+ finishGame(s);
 }
 function rankRemaining(s,players){
  const groups=Map.groupBy(players,p=>p.stress);
@@ -261,7 +265,7 @@ export function settle(s){
  const alive=active(s);
  if(alive.length<=1 || s.round>=roundLimit(s)){
   const pool=alive.length?alive:players, min=Math.min(...pool.map(p=>p.stress));
-  s.winners=pool.filter(p=>p.stress===min).map(p=>p.seat); s.phase='end';
+  s.winners=pool.filter(p=>p.stress===min).map(p=>p.seat); finishGame(s);
  }else s.phase='score';
 }
 export function advanceBidRevision(s,now){
@@ -408,7 +412,7 @@ export function finishSurvivor(state,seat){
   if(seat!==undefined)(state.rankGroups??=[]).push([seat]);
   finishRace(state);
  }else{
-  state.phase='end';
+  finishGame(state);
   state.winners=seat===undefined?[]:[seat];
  }
  state.forfeitEnd=true;
@@ -499,7 +503,7 @@ export function view(s,uid,spectating=false){
  let eventText=(s.rebalancedEvents?rebalancedRaceEvents[event]:null)??roundRaceEvents[event];
  if(s.carryPressure&&event===4&&!s.immediateAccuracyBonus)eventText='비딩에 실패한 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 스트레스에 반영해요.';
  if(s.carryPressure&&event===21&&!s.redistributionPenalty)eventText='비딩보다 많이 이긴 직원은 스트레스 +1 예약. 다음 라운드에 비딩을 맞히면 스트레스에 반영해요.';
- if(round>=roundLimit(s)&&eventText?.includes('예약'))eventText='마지막 라운드라 다음 라운드 효과가 없어요.';
+ if((phase==='end'||round>=roundLimit(s))&&eventText?.includes('예약'))eventText=phase==='end'?'경기가 끝나 다음 라운드 예약 효과가 없어요.':'마지막 라운드라 다음 라운드 효과가 없어요.';
  const transfer=event===11&&s.bidBeforeTransfer;
  const visible=['play','bid-revision','score','end'].includes(phase)||(transfer&&phase==='choose');
  return {phase,round,...(s.exitRace?{exitRace:true,...(s.teamsLossBonus?{teamsLossBonus:true}:{}),...(s.carryPressure?{carryPressure:true}:{})}:{}),stressLimit:stressLimit(s),zeroBidRisk:!!s.zeroBidRisk,mode:s.mode??'standard',maxRounds:roundLimit(s),event:event===undefined?null:{id:event,title:events[event][0],text:event===11&&!transfer?'비딩 전 오른쪽 직원에게 한 장 전달':event===9&&!boundedBids(s)?'회의로 이기면 비딩 정산에서 2트릭으로 계산':(s.exitRace&&eventText)||events[event][1]},trick,turn,history,table,winners,
@@ -518,6 +522,6 @@ export function view(s,uid,spectating=false){
   tableLeader:phase==='play'&&table.some(entry=>entry.card!==KWON_BLESSING_CARD)?winning(table,event,trick,handSize(s)):null,
   bidRevision:phase==='bid-revision'?{until:s.bidRevisionUntil}:null,
   settlement:phase==='score'?{until:s.scoreUntil,confirmed:(s.scoreConfirmed??[]).filter(seat=>!s.players[seat].out&&!s.players[seat].left),total:active(s).filter(p=>!p.left).length}:null,
-  forfeitEnd:!!s.forfeitEnd,players:s.players.map(p=>({seat:p.seat,name:p.name,avatar:p.avatar??null,out:p.out,left:!!p.left,timedOut:!!p.timedOut,stress:p.stress,points:p.points,delta:p.delta,penalty:p.penalty,...(p.raceScore?{raceScore:p.raceScore}:{}),...(p.pendingPressure?{pendingPressure:p.pendingPressure}:{}),
+  forfeitEnd:!!s.forfeitEnd,players:s.players.map(p=>({seat:p.seat,name:p.name,avatar:p.avatar??null,out:p.out,left:!!p.left,timedOut:!!p.timedOut,stress:p.stress,points:p.points,delta:p.delta,penalty:p.penalty,...(p.raceScore?{raceScore:p.raceScore}:{}),...(phase!=='end'&&p.pendingPressure?{pendingPressure:p.pendingPressure}:{}),
    bid:visible?p.bid:null,submitted:phase==='choose'?p.choice!==null:phase==='bid-revision'?p.left||!!p.bot||p.bidRevision!==undefined:p.bid!==null}))};
 }
