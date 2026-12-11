@@ -1,8 +1,8 @@
-import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=flavor2';
+import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=flavor3';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
-import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents} from './catalog-events.js?v=eight-rounds1';
+import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents} from './catalog-events.js?v=final-pressure1';
 import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels} from './race-summary.mjs?v=final-labels2';
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
@@ -1138,7 +1138,7 @@ document.addEventListener('pointerdown',event=>{
 });
 document.addEventListener('keydown',event=>{if(event.key==='Escape')closeEventDetails()});
 function updateEventPreview(event,round,code){
- const key=event?code+':'+round+':'+event.id:'';
+ const key=event?code+':'+round+':'+event.id+':'+event.text:'';
  if(eventPreview.dataset.eventKey===key)return;
  closeEventDetails();
  eventPreview.dataset.eventKey=key;
@@ -1185,7 +1185,7 @@ function roundEventSummary(event){
  const sign=event.text.match(/[+−-]\d+/u)?.[0];
  switch(event.id){
   case 4:return event.text.startsWith('비딩을 맞히면')?'이번 비딩 적중 시 스트레스 +1.':event.text;
-  case 9:return event.text.includes('까지만')?'회의 승리는 2번, 라운드 트릭 수까지만.':event.text;
+  case 9:return event.text.includes('까지만')?'회의 승리는 2번으로 계산해요. 각 참가자의 환산 승수는 라운드 트릭 수까지만.':event.text;
   case 11:return event.text.startsWith('모두')?'비딩 확정 후 오른쪽에 한 장 전달.':'비딩 전 오른쪽에 한 장 전달.';
   case 18:return '상대 간식을 간식 이외로 이기면 한 번 스트레스 '+sign+'.';
   case 21:return sign&&event.text.includes('예약')?'초과 승리 시 다음 적중에 스트레스 '+sign+' 예약.':event.text;
@@ -1196,7 +1196,7 @@ function roundEventSummary(event){
   case 28:return '첫 트릭 후 20초 안에 비딩을 한 번 ±1 수정.';
   case 29:return 'AI가 선도일 때 한 번 다른 일반 수트 가능.';
   case 30:return '첫 3트릭은 같은 참가자가 시작해요.';
-  case 31:return '마지막 트릭을 시작한 사람은 적중 시 스트레스 +1.';
+  case 31:return event.text;
   case 32:return '최저 스트레스 참가자는 적중 시 스트레스 +1.';
   case 33:return '1승 이상 적중자 중 최다승은 스트레스 +1.';
   default:return event.text;
@@ -1477,6 +1477,7 @@ function renderSettlement(state,title,players,freshSettlement){
   $('settlement-kicker').textContent=final?(state.round+'라운드 · '+(resultNames.length>1?'공동 ':'')+(resultNames.length?outcome:'경기 종료')):'퇴사킹';
   const body=$('settlement-breakdown');
   body.replaceChildren();
+  if(final&&state.event?.text.includes('경기가 끝나 다음 라운드 예약'))body.append(el('p',state.event.text,'rule-hint'));
   const saved=players.filter(p=>preventedRetirement(state,p));
   const notice=saved.length?el('p',saved.map(p=>p.name+' · '+(p.stress+p.raceScore.blessingRecovery)+' → '+p.stress+'칸').join(', ')+' · 은총으로 퇴사 목표 '+state.stressLimit+'칸 아래가 됐어요.','blessing-save'):null;
   if(notice)body.append(notice);
