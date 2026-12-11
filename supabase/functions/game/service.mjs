@@ -4,6 +4,7 @@ import {room,act,view,expireSeats,finishSurvivor,advanceSettlement,advanceRevisi
 const silenceMs=30_000;
 const graceMs=60_000;
 const pulseIntervalMs=10_000;
+const lobbyIdleMs=180_000;
 const requestIdPattern=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const dayMs=86_400_000, seoulOffsetMs=9*3_600_000;
 function todayMessages(messages,now){
@@ -21,6 +22,10 @@ function updatePublicRoomAlias(host,value){
  return true;
 }
 function deadline(lastSeen){return lastSeen+silenceMs+graceMs}
+function playerDeadline(state,uid,lastSeen){
+ const activity=state.phase==='lobby'?state.lobbyActivity?.[uid]:undefined;
+ return Number.isFinite(activity)?activity+lobbyIdleMs:deadline(lastSeen??Infinity);
+}
 function expire(state,now){
  if(!open(state))return false;
  const expiredSpectators=Object.entries(state.spectators??{}).filter(([,entry])=>deadline(entry.lastSeen??Infinity)<=now);
@@ -29,7 +34,7 @@ function expire(state,now){
   delete state.lastChat?.[uid];
  }
  if(!state.presence)return expiredSpectators.length>0;
- const seats=state.players.filter(p=>tracked(p)&&deadline(state.presence[p.uid]??Infinity)<=now).map(p=>p.seat);
+ const seats=state.players.filter(p=>tracked(p)&&playerDeadline(state,p.uid,state.presence[p.uid])<=now).map(p=>p.seat);
  const disconnected=state.players.filter(p=>tracked(p)&&(state.presence[p.uid]??Infinity)+silenceMs<=now).map(p=>p.seat);
  expireSeats(state,seats,disconnected,now);
  return seats.length>0||expiredSpectators.length>0;
@@ -55,7 +60,7 @@ function snapshot(code,version,state,uid,now){
  const result=view(state,uid,!!spectator);
  const waiting=open(state)?state.players.flatMap(p=>{
   const last=state.presence?.[p.uid];
-  return tracked(p)&&last!==undefined&&last+silenceMs<=now?[{seat:p.seat,until:deadline(last)}]:[];
+  return tracked(p)&&last!==undefined&&last+silenceMs<=now?[{seat:p.seat,until:playerDeadline(state,p.uid,last)}]:[];
  }):[];
  const turnCall=activeTurnCall(state,now), bidCalls=activeBidCalls(state,now);
  return {code,version,...result,...(turnCall?{turnCall}:{}),...(Object.keys(bidCalls).length?{bidCalls}:{}),spectators:Object.values(state.spectators??{}).map(entry=>entry.name),spectating:!!spectator,chat:todayMessages(state.chat??[],now).map(({sentAt,...message})=>message),serverNow:now,waiting};
@@ -147,6 +152,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   updatePublicRoomAlias(state.players[0],a.publicRoomAlias);
   state.createdAt=clock();
   state.presence={[uid]:state.createdAt};
+  if(a.lobbyIdleV1===true)state.lobbyActivity={[uid]:state.createdAt};
   for(let i=0;i<8;i++){
    const bytes=candidates?.slice(i*6,i*6+6)??crypto.getRandomValues(new Uint8Array(6));
    const key=code(bytes);
@@ -173,11 +179,24 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
    if(me||state.spectators?.[uid])return {code:a.code,version,roomAccessExpired:true,roomReset:true};
    throw Error('업데이트로 닫힌 방이에요. 새로고침한 뒤 새 방에 입장해 주세요.');
   }
+  const lobbyIdleExpired=state.phase==='lobby'&&Number.isFinite(state.lobbyActivity?.[uid])&&now>=state.lobbyActivity[uid]+lobbyIdleMs;
+  let activityChanged=false;
+  if(state.phase==='lobby'&&me&&!me.left&&a.type==='pulse'&&Number.isFinite(a.lobbyIdleAge)&&a.lobbyIdleAge>=0){
+   const last=state.lobbyActivity?.[uid];
+   if(now<playerDeadline(state,uid,state.presence?.[uid])){
+    state.lobbyActivity??={};
+    const reported=now-Math.min(a.lobbyIdleAge,lobbyIdleMs);
+    if(last===undefined||reported-last>=1000){
+     state.lobbyActivity[uid]=reported;
+     activityChanged=true;
+    }
+   }
+  }
   const expired=expire(state,now);
   const revised=advanceRevisionDeadline(state,now);
   if(advanceSettlement(state,now)||expired||revised){
    if(!await store.save(a.code,version,state))continue;
-   if(me&&!state.players.includes(me))return {code:a.code,version:version+1,timedOut:true};
+   if(me&&!state.players.includes(me))return {code:a.code,version:version+1,timedOut:true,...(lobbyIdleExpired?{lobbyIdleExpired:true}:{})};
    continue;
   }
   const member=me&&!me.left;
@@ -191,7 +210,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
    if(seat){
     if(a.type==='join')throw Error('같은 별명의 자리가 있어요. 방 목록에서 이어하기를 눌러 주세요.');
     const lastSeen=state.presence?.[seat.uid];
-    if(me||seat.bot||!tracked(seat)||lastSeen===undefined||now>=deadline(lastSeen))
+    if(me||seat.bot||!tracked(seat)||lastSeen===undefined||now>=playerDeadline(state,seat.uid,lastSeen))
      throw Error('이 별명의 자리를 이어받을 수 없어요. 재접속 시간이 지났거나 이미 종료된 자리예요.');
     const previous=seat.uid;
     if(recoveryOwner!==undefined&&recoveryOwner!==previous)throw Error('다른 기기가 먼저 이어받았어요. 방 목록을 확인해 주세요.');
@@ -199,6 +218,8 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
     seat.uid=uid;
     delete state.presence[previous];
     state.presence[uid]=now;
+    delete state.lobbyActivity?.[previous];
+    if(state.phase==='lobby'&&a.lobbyIdleV1===true){state.lobbyActivity??={};state.lobbyActivity[uid]=now}
     if(spectator)delete state.spectators[uid];
     if(state.lastChat?.[previous]!==undefined){
      state.lastChat[uid]=Math.max(state.lastChat[uid]??0,state.lastChat[previous]);
@@ -260,7 +281,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
    return {image:await store.art(state.event)};
   }
   if(a.type==='leave'&&!member)return {left:true};
-  if(me?.timedOut||(a.type!=='join'&&state.expiredLobby?.includes(uid)))return {code:a.code,version,timedOut:true};
+  if(me?.timedOut||(a.type!=='join'&&state.expiredLobby?.includes(uid)))return {code:a.code,version,timedOut:true,...(a.lobbyIdleAge>=lobbyIdleMs?{lobbyIdleExpired:true}:{})};
   if(member&&state.awaitingSurvivor===me.seat&&['pulse','play','choose','bid','next'].includes(a.type)){
    finishSurvivor(state,me.seat);
    if(!await store.save(a.code,version,state))continue;
@@ -283,7 +304,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
     if(!await store.save(a.code,version,state))continue;
     return respond(a.code,version+1,state,uid,now);
    }
-   if(titleChanged){
+   if(titleChanged||activityChanged){
     if(!await store.save(a.code,version,state))continue;
     return respond(a.code,version+1,state,uid,now);
    }
@@ -294,8 +315,15 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   advanceSettlement(state,now);
   if(a.type==='join'&&state.expiredLobby)state.expiredLobby=state.expiredLobby.filter(id=>id!==uid);
   state.presence??=Object.fromEntries(state.players.filter(tracked).map(p=>[p.uid,now]));
-  if(a.type==='leave'){delete state.presence[uid];delete state.lastChat?.[uid];}
+  if(a.type==='leave'){delete state.presence[uid];delete state.lastChat?.[uid];delete state.lobbyActivity?.[uid];}
   else state.presence[uid]=now;
+  if(a.type==='join'&&a.lobbyIdleV1===true){state.lobbyActivity??={};state.lobbyActivity[uid]=now}
+  if(state.phase!=='lobby'&&state.lobbyActivity){
+   if(a.type==='start')for(const player of state.players){
+    if(tracked(player)&&Number.isFinite(state.lobbyActivity[player.uid]))state.presence[player.uid]=now;
+   }
+   delete state.lobbyActivity;
+  }
   if(await store.save(a.code,version,state))return a.type==='leave'?{left:true}:respond(a.code,version+1,state,uid,now);
  }
  throw Error('동시 요청이 많습니다. 다시 시도하세요.');

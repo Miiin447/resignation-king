@@ -33,7 +33,7 @@ function fixture(){
   const nodes=new Map(),$=id=>{if(!nodes.has(id))nodes.set(id,el(id));return nodes.get(id)};
   $('nick').value=saved.get('test-name')??'';
   const sandbox={
-   $,el,s:null,key:'test',gameAlias,window:{addEventListener(){}},
+   $,el,s:null,idleDisconnected:false,key:'test',gameAlias,window:{addEventListener(){}},
    localStorage:storage(saved),sessionStorage:storage(session),
    chosenAvatar:null,ready:Promise.resolve(),error(){},playSound(){},listRooms:async()=>{},
    request:command=>send(user,command)
