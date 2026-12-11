@@ -3,7 +3,7 @@ import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
 import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents} from './catalog-events.js?v=eight-rounds1';
-import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels} from './race-summary.mjs?v=final-labels1';
+import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels} from './race-summary.mjs?v=final-labels2';
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
@@ -1449,7 +1449,7 @@ function renderRanking(state){
   if(player.seat===state.me)name.append(el('small',' (나)'));
   const badge=labels.get(player.seat);
   if(badge){
-   const badgeStyle={'임원진':'','팀장 진급':' team-lead-badge','만년 PM':' pm-badge','퇴사 성공':' retired-badge'}[badge];
+   const badgeStyle={'임원 등기':'','팀장 진급':' team-lead-badge','만년 PM':' pm-badge','퇴사 성공':' retired-badge'}[badge];
    name.append(el('span',badge,'executive-badge'+badgeStyle));
   }
   const place=rank===null?'퇴사':(tied?'공동 ':'')+rank+'위';

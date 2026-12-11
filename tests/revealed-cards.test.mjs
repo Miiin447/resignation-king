@@ -69,11 +69,11 @@ test('final result labels separate resignation from promotions for three to six 
   const players=Array.from({length:n},(_,seat)=>({seat,out:seat===0}));
   const rankGroups=players.map(({seat})=>[seat]);
   assert.deepEqual([...finalRankLabels({...state,players,rankGroups}).values()],
-   ['퇴사 성공',...Array(n-3).fill('만년 PM'),'팀장 진급','임원진']);
+   ['퇴사 성공',...Array(n-3).fill('만년 PM'),'팀장 진급','임원 등기']);
  }
  const players=[{seat:0,out:true},{seat:1,out:false},{seat:2,out:true},{seat:3,out:false},{seat:4,out:true,timedOut:true}];
  const rankGroups=[[0],[1,2],[3,4]];
  const labels=finalRankLabels({...state,players,rankGroups});
- assert.deepEqual([...labels.values()],['퇴사 성공','팀장 진급','퇴사 성공','임원진']);
+ assert.deepEqual([...labels.values()],['퇴사 성공','팀장 진급','퇴사 성공','임원 등기']);
  assert.equal(finalRankLabels({...state,phase:'score',players,rankGroups}).size,0);
 });
