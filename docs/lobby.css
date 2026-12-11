@@ -1299,3 +1299,6 @@ html[data-game-motion=off] #game .hand-card-slot > .playing-card { transition:no
  background:#f3f6ee; color:#315447; font-size:11px;
 }
 .employee-recording-control button[aria-pressed=true] { background:#235847; color:white; }
+
+.music-player #music-pause { flex:none; min-width:27px; min-height:24px; padding:2px 5px; font-size:12px; }
+@media(max-width:670px) { header .music-player #music-pause { min-height:20px; padding-block:1px; } }

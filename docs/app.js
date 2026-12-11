@@ -7,7 +7,7 @@ import {raceBreakdown,preventedRetirement,settlementRanks,executiveSeats} from '
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,selectMusic,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=employee-recording1';
+import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=music-pause1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -27,7 +27,7 @@ motionSetting.onchange=()=>{
   activeCardFlights.clear();
  }
 };
-const musicTrack=$('music-track'), musicNext=$('music-next');
+const musicTrack=$('music-track'), musicNext=$('music-next'), musicPause=$('music-pause');
 const musicDialog=$('music-list-dialog'), musicListOpen=$('music-list-open'), musicListStatus=$('music-list-status');
 let musicSelection=0;
 const musicChoices=musicTracks.map(track=>{
@@ -50,7 +50,12 @@ musicListOpen.onclick=()=>{
  current.button.focus();
 };
 musicDialog.onclose=()=>musicListOpen.focus({preventScroll:true});
-onMusicChange(({title,canSkip,muted,currentFile})=>{
+musicPause.onclick=toggleMusicPause;
+onMusicChange(({title,canSkip,muted,currentFile,paused})=>{
+ const action=paused?'배경음악 계속 재생':'배경음악 일시정지';
+ musicPause.textContent=paused?'▶':'Ⅱ';
+ musicPause.title=action;
+ musicPause.setAttribute('aria-label',action);
  for(const {file,button} of musicChoices){
   if(file===currentFile)button.setAttribute('aria-current','true');
   else button.removeAttribute('aria-current');
@@ -94,7 +99,7 @@ soundButton.onclick=()=>{
  showSoundSetting();
 };
 function unlockInteractionAudio(event){
- if(event.target.closest?.('#employee-recording'))return;
+ if(event.target.closest?.('#employee-recording,#music-pause'))return;
  unlockSound().then(()=>{announceLobbyReady();announceTurn()});
 }
 document.addEventListener('pointerdown',unlockInteractionAudio);

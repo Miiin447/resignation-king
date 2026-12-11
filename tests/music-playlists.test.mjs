@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 
 test('background music starts with the theme and shuffles the unified playlist without immediate repeats',async t=>{
  const begun=[], fetched=[], titles=[], delayed=new Map();
+ let context;
  const node=()=>({connect(destination){return destination},disconnect(){}});
  const param=()=>({setTargetAtTime(){},setValueAtTime(){},linearRampToValueAtTime(){},cancelAndHoldAtTime(){}});
  class AudioContext {
+  constructor(){context=this}
   state='running';
   currentTime=0;
   destination={};
@@ -13,9 +15,9 @@ test('background music starts with the theme and shuffles the unified playlist w
   createWaveShaper(){return node()}
   createGain(){return {...node(),gain:param()}}
   createBufferSource(){
-   return {...node(),loop:false,start(){begun.push(this)},stop(){this.stopped=true}};
+   return {...node(),loop:false,start(at,offset){this.offset=offset;begun.push(this)},stop(){this.stopped=true}};
   }
-  async decodeAudioData(buffer){return buffer}
+  async decodeAudioData(file){return {file,duration:180}}
  }
  t.mock.method(Math,'random',()=>0);
  t.mock.method(globalThis,'fetch',async url=>{
@@ -41,7 +43,7 @@ test('background music starts with the theme and shuffles the unified playlist w
  });
  const audio=await import('../docs/sound.js');
  const settle=()=>new Promise(setImmediate);
- const actual=()=>begun.at(-1)?.buffer;
+ const actual=()=>begun.at(-1)?.buffer.file;
  audio.onMusicChange(info=>titles.push(info));
  await audio.unlockSound();await settle();
  assert.equal(actual(),'resignation-king.mp3');
@@ -90,6 +92,17 @@ test('background music starts with the theme and shuffles the unified playlist w
  assert.equal(titles.at(-1).currentFile,'pretending-not-to-know.mp3');
  selected.onended();await settle();
  assert.notEqual(actual(),'pretending-not-to-know.mp3');
+ context.currentTime=12;
+ const beforePause=begun.at(-1), pauseCount=begun.length;
+ await audio.toggleMusicPause();
+ assert.equal(beforePause.stopped,true);
+ assert.equal(titles.at(-1).paused,true);
+ await audio.unlockSound();await settle();
+ assert.equal(begun.length,pauseCount);
+ await audio.toggleMusicPause();await settle();
+ assert.equal(titles.at(-1).paused,false);
+ assert.equal(begun.at(-1).buffer,beforePause.buffer);
+ assert.equal(begun.at(-1).offset,12);
  assert.ok(fetched.some(([file,search])=>file==='office-effects.wav'&&!search));
  assert.ok(fetched.filter(([file])=>file.endsWith('.mp3')).every(([,search])=>search==='?v=office-bgm3'));
 });
