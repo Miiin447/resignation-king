@@ -260,7 +260,7 @@ function settleRace(s,players){
  const lastRoundPressure=s.cardRulesV2&&s.round>=roundLimit(s)?lastRoundPressureEvents[s.event]:undefined;
  for(const p of players){
   const error=errorFor(p);
-  const base=p.bid===0?(error?-1:2):error?0:1;
+  const base=error?(s.allBidMissV1||p.bid===0?-1:0):p.bid===0?2:1;
   const missedEvent=(s.event===4&&!accuracyBonus)||(s.event===21&&p.points>p.bid)||(highestError>0&&error===highestError);
   const carried=s.carryPressure&&p.pendingPressure?(p.pendingPressure===-1?-1:1):0;
   const eventBonus=!error&&(accuracyBonus||p.stress===lowestStress||(mostAccurateWins>0&&winsFor(p)===mostAccurateWins));
@@ -277,7 +277,7 @@ function settleRace(s,players){
   const before=p.stress;
   const finalPressure=lastRoundPressure&&error>0&&missedEvent?-1:0;
   const floor=s.balanceRulesV1?
-   (p.bid===0&&error>0?ZERO_BID_STRESS_FLOOR:Math.min(0,before)):finalPressure?Math.min(0,before):0;
+   (error>0&&(s.allBidMissV1||p.bid===0)?ZERO_BID_STRESS_FLOOR:Math.min(0,before)):finalPressure?Math.min(0,before):0;
   const beforeRecovery=Math.max(floor,before+combined);
   const finalPressureApplied=finalPressure&&beforeRecovery>0?-1:0;
   const afterPressure=beforeRecovery+finalPressureApplied;
@@ -597,6 +597,7 @@ export function view(s,uid,spectating=false){
   ...(s.rebalancedEvents?{rebalancedEvents:true}:{}),
   ...(s.cardRulesV2?{cardRulesV2:true,tableVoiding}:{}),
   ...(s.balanceRulesV1?{balanceRulesV1:true,...(pendingSilence?{tableSilencedCall:pendingSilence.seat}:{})}:{}),
+  ...(s.allBidMissV1?{allBidMissV1:true}:{}),
   ...(s.rankGroups?{rankGroups:s.rankGroups}:{}),
   me:me?.seat??null,hand:me?.hand??[],legal:me&&phase==='play'&&turn===me.seat?legal(s,me):[],myBid:me?.bid??null,
   firstTrickLead:['choose','bid'].includes(phase)
