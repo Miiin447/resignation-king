@@ -3,7 +3,7 @@ import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
 import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents} from './catalog-events.js?v=eight-rounds1';
-import {raceBreakdown,preventedRetirement,settlementRanks,executiveSeats,teamLeadSeats} from './race-summary.mjs?v=team-lead1';
+import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels} from './race-summary.mjs?v=final-labels1';
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
@@ -1440,23 +1440,25 @@ function winnerReason(state,player){
 }
 function renderRanking(state){
  const ranking=$('settlement-ranking');
- const rows=settlementRanks(state), executives=new Set(executiveSeats(state)), teamLeads=new Set(teamLeadSeats(state));
+ const rows=settlementRanks(state), labels=finalRankLabels(state);
  const list=el('ol',undefined,'ranking-list');
  for(const {player,rank,tied,winner} of rows){
   const row=el('li',undefined,player.seat===state.me?'ranking-mine':'');
   const name=el('span',player.name,'ranking-name');
   if(winner)row.classList.add('ranking-winner');
   if(player.seat===state.me)name.append(el('small',' (나)'));
-  if(executives.has(player.seat))name.append(el('span','임원진','executive-badge'));
-  if(teamLeads.has(player.seat))name.append(el('span','팀장 진급','executive-badge team-lead-badge'));
+  const badge=labels.get(player.seat);
+  if(badge){
+   const badgeStyle={'임원진':'','팀장 진급':' team-lead-badge','만년 PM':' pm-badge','퇴사 성공':' retired-badge'}[badge];
+   name.append(el('span',badge,'executive-badge'+badgeStyle));
+  }
   const place=rank===null?'퇴사':(tied?'공동 ':'')+rank+'위';
   row.append(el('strong',place,'ranking-place'),name,el('span','스트레스 '+player.stress,'ranking-stress'));
   list.append(row);
  }
  ranking.replaceChildren(el('h3',state.phase==='end'?'최종 순위':'현재 순위'),
   ...rows.filter(row=>row.winner).map(({player})=>el('p',winnerReason(state,player),'ranking-reason')),
-  list.childElementCount?list:el('p','순위를 표시할 참가자가 없어요.'),
-  ...(executives.size?[el('p','마지막 순위는 퇴사에 실패해 임원진이 됐습니다.','ranking-reason')]:[]));
+  list.childElementCount?list:el('p','순위를 표시할 참가자가 없어요.'));
 }
 function renderSettlement(state,title,players,freshSettlement){
  const dialog=$('settlement');

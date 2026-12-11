@@ -70,3 +70,17 @@ export function teamLeadSeats(state){
  if((state.rankGroups?.length??0)<3||!executiveSeats(state).length)return [];
  return state.rankGroups.at(-2);
 }
+
+export function finalRankLabels(state){
+ const labels=new Map();
+ if(state.phase!=='end'||!state.exitRace)return labels;
+ const executives=new Set(executiveSeats(state));
+ const leads=new Set(teamLeadSeats(state));
+ for(const player of state.players){
+  if(player.left||player.timedOut)continue;
+  const seat=player.seat;
+  const title=player.out?'퇴사 성공':executives.has(seat)?'임원진':leads.has(seat)?'팀장 진급':'만년 PM';
+  labels.set(seat,title);
+ }
+ return labels;
+}
