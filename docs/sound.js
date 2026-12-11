@@ -12,6 +12,12 @@ let musicLevel=storedMusic!==null&&Number.isFinite(Number(storedMusic))
 let musicGain, musicDuck, playingMusic, duckUntil=0;
 let loadingMusic=false, musicListener, lastTrack, musicRequest=0;
 let recording, pausedMusic, manuallyPaused=false;
+const exclusionPreference='resignation-king-music-exclusions';
+const excludedTracks=new Set();
+try{
+ const saved=JSON.parse(localStorage.getItem(exclusionPreference)??'[]');
+ if(Array.isArray(saved))for(const file of saved)if(typeof file==='string')excludedTracks.add(file);
+}catch{}
 const playCounts=new Map(), recentTracks=[];
 export const musicTracks=[
   {file:'resignation-king.mp3',title:'퇴사킹'},
@@ -22,7 +28,9 @@ export const musicTracks=[
   {file:'confidential-file-alt.mp3',title:'The Sealed Dossier'},
   {file:'pretending-not-to-know.mp3',title:'모르는 척'},
   {file:'see-you-tomorrow-maybe.mp3',title:'내일 봐요 아마도'},
-  {file:'final-for-real.mp3',title:'최중, 진짜 최종'}
+  {file:'final-for-real.mp3',title:'최중, 진짜 최종'},
+  {file:'innovative-afternoon.mp3',title:'혁신적인 오후'},
+  {file:'ordinary-lunch.mp3',title:'평범한 점심'}
 ];
 const audioBuffers=new Map();
 let effectsBuffer;
@@ -70,12 +78,21 @@ const effects = {
 };
 const duckedCues=new Set(['turn','bids','bid-confirm','round','round-end','win','resign-win']);
 export const musicVolume=()=>musicLevel;
+export const musicExcluded=file=>excludedTracks.has(file);
+const randomCandidates=()=>musicTracks.filter(track=>track!==lastTrack&&!musicExcluded(track.file));
+export function setMusicExcluded(file,excluded){
+ if(excluded)excludedTracks.add(file);else excludedTracks.delete(file);
+ localStorage.setItem(exclusionPreference,JSON.stringify([...excludedTracks]));
+ publishMusic();
+ if(!excluded)syncMusic();
+}
 function publishMusic(){
  musicListener?.({
   paused:manuallyPaused,
   currentFile:(playingMusic??pausedMusic)?.track.file,
   title:musicLevel?(playingMusic??pausedMusic)?.track.title:null,
-  canSkip:!!(musicLevel&&playingMusic&&!loadingMusic),
+  canSkip:!!(musicLevel&&playingMusic&&!loadingMusic&&randomCandidates().length),
+  autoUnavailable:!randomCandidates().length,
   muted:!musicLevel
  });
 }
@@ -144,12 +161,15 @@ function shuffledIndex(tracks){
  return tracks.length-1;
 }
 async function loadNextTrack(request){
- const options=musicTracks.filter(track=>track!==lastTrack);
+ const options=randomCandidates();
+ let first=!lastTrack&&options[0]===musicTracks[0];
  while(request===musicRequest&&options.length){
-  const index=lastTrack||options.length!==musicTracks.length?shuffledIndex(options):0;
+  const index=first?0:shuffledIndex(options);
+  first=false;
   const [track]=options.splice(index,1);
   try{
-   return {track,buffer:await fetchAudio(track.file,'office-bgm3')};
+   const buffer=await fetchAudio(track.file,'office-bgm3');
+   if(!musicExcluded(track.file))return {track,buffer};
   }catch{
    // Try another track if this asset could not be decoded.
   }
@@ -160,6 +180,7 @@ async function syncMusic(advance=false,selected){
  if(manuallyPaused||recording||!musicGain||!musicLevel||(!selected&&loadingMusic)||(!advance&&playingMusic))return false;
  const request=++musicRequest;
  if(selected){pausedMusic=undefined;stopMusic()}
+ if(!selected&&!pausedMusic&&!randomCandidates().length)return false;
  loadingMusic=true;
  publishMusic();
  try{
