@@ -260,7 +260,8 @@ function settleRace(s,players){
  const lastRoundPressure=s.cardRulesV2&&s.round>=roundLimit(s)?lastRoundPressureEvents[s.event]:undefined;
  for(const p of players){
   const error=errorFor(p);
-  const base=error?(s.allBidMissV1||p.bid===0?-1:0):p.bid===0?2:1;
+  const miss=s.bidErrorPenaltyV1?(p.bid===0?-s.round:-error):(s.allBidMissV1||p.bid===0?-1:0);
+  const base=error?miss:p.bid===0?2:1;
   const missedEvent=(s.event===4&&!accuracyBonus)||(s.event===21&&p.points>p.bid)||(highestError>0&&error===highestError);
   const carried=s.carryPressure&&p.pendingPressure?(p.pendingPressure===-1?-1:1):0;
   const eventBonus=!error&&(accuracyBonus||p.stress===lowestStress||(mostAccurateWins>0&&winsFor(p)===mostAccurateWins));
@@ -598,6 +599,7 @@ export function view(s,uid,spectating=false){
   ...(s.cardRulesV2?{cardRulesV2:true,tableVoiding}:{}),
   ...(s.balanceRulesV1?{balanceRulesV1:true,...(pendingSilence?{tableSilencedCall:pendingSilence.seat}:{})}:{}),
   ...(s.allBidMissV1?{allBidMissV1:true}:{}),
+  ...(s.bidErrorPenaltyV1?{bidErrorPenaltyV1:true}:{}),
   ...(s.rankGroups?{rankGroups:s.rankGroups}:{}),
   me:me?.seat??null,hand:me?.hand??[],legal:me&&phase==='play'&&turn===me.seat?legal(s,me):[],myBid:me?.bid??null,
   firstTrickLead:['choose','bid'].includes(phase)
