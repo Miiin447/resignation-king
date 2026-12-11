@@ -20,7 +20,7 @@ function browser(shared,invite,tab=new Map()){
  const sent=[],navigations=[],arrivalSources=[];
  const context={
   url:'https://test.invalid',invite,roomKey,ready:Promise.resolve(),previewOnly:false,localStorage:storage(shared),sessionStorage:storage(tab),
-  s:null,roomPeers:undefined,peerTag:undefined,synchronizedAt:0,skipRoomMotion:false,trickRevealUntil:0,readyCuePending:false,heartbeat:null,client:null,
+  s:null,roomPeers:undefined,peerTag:undefined,synchronizedAt:0,skipRoomMotion:false,roomExitVersion:0,trickRevealUntil:0,readyCuePending:false,heartbeat:null,client:null,
   restoreLobbyView:()=>navigations.push('/resignation-king/'),roomInAnotherTab:false,idleDisconnected:false,updatePresence:undefined,peerRefreshTimer:undefined,clearTimeout,
   location:{pathname:'/resignation-king/',replace:path=>navigations.push(path)},
   document:{hidden:false},performance:{now:()=>1},entrance:{hidden:false},roomPlayerCount:()=>1,
@@ -126,4 +126,23 @@ test('a worker switches rooms even when the previous snapshot body is still load
  await moment();
  assert.deepEqual(seen,['AAA234','BBB234']);
  assert.deepEqual(heartbeat.posted.map(p=>p.code),['BBB234']);
+});
+
+test('a delayed room read cannot repaint the lobby or a newly opened session of the same room',async()=>{
+ for(const current of [null,snapshot('AAA234',2)]){
+  let resolveRead;
+  const accepted=[];
+  const context={
+   s:snapshot('AAA234'),polling:false,roomExitVersion:0,document:{hidden:false},roomUpdatePending:false,
+   request:()=>new Promise(resolve=>{resolveRead=resolve}),accept:next=>accepted.push(next)
+  };
+  const refresh=runInNewContext(section('async function refresh(','const notificationButton=')+'\nrefresh',context);
+  const pending=refresh();
+  context.s=current;
+  context.roomExitVersion++;
+  resolveRead(snapshot('AAA234',3));
+  await pending;
+  assert.deepEqual(accepted,[]);
+  assert.equal(context.polling,false);
+ }
 });

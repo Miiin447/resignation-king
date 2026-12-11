@@ -3,7 +3,7 @@ import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=outfit-frame1';
 import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents} from './catalog-events.js?v=final-pressure1';
-import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels} from './race-summary.mjs?v=event-cap1';
+import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels} from './race-summary.mjs?v=final-rank1';
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
@@ -474,7 +474,7 @@ function updateRoomGuide(state){
  if(!hand.hidden)hand.textContent='이번 라운드 손패 '+state.trickCount+'장';
 }
 const roomPollMs=url?5_000:800, realtimeQuietMs=20_000;
-let skipRoomMotion=false;
+let skipRoomMotion=false, roomExitVersion=0;
 let heartbeat, synchronizedAt=0, roomRealtime=false, roomUpdatePending=false, pendingTurnCallRefresh=false;
 function playerCall(state,seat){
  return state?.phase==='bid'?state.bidCalls?.[seat]:
@@ -768,7 +768,10 @@ $('chat-form').onsubmit=async event=>{
  button.disabled=true;
  $('chat-error').textContent='';
  try{
-  accept(await request({type:'chat',code:s.code,value:text}),true);
+  const exitVersion=roomExitVersion;
+  const next=await request({type:'chat',code:s.code,value:text});
+  if(exitVersion!==roomExitVersion)return;
+  accept(next,true);
   playSound('chat-send');
   if(input.value.trim()===text)input.value='';
  }catch(error){playSound('blocked');$('chat-error').textContent=error.message}
@@ -893,9 +896,9 @@ function pollRoom(){
 }
 async function refresh(forTurnCall=false){
  if(!s||polling||(document.hidden&&!forTurnCall))return;polling=true;
- const code=s.code;
- try{const next=await request({type:'read',code});if(s?.code!==code)return;accept(next);if($('error').dataset.offline){error('');delete $('error').dataset.offline}}
- catch(e){skipRoomMotion=true;error(e.message);$('error').dataset.offline='1'}
+ const code=s.code, exitVersion=roomExitVersion;
+ try{const next=await request({type:'read',code});if(s?.code!==code||exitVersion!==roomExitVersion)return;accept(next);if($('error').dataset.offline){error('');delete $('error').dataset.offline}}
+ catch(e){if(exitVersion===roomExitVersion){skipRoomMotion=true;error(e.message);$('error').dataset.offline='1'}}
  finally{
   polling=false;
   if(roomUpdatePending){
@@ -988,7 +991,9 @@ function receiveTurnCall(state){
  showCallNotification(notice.textContent,isCurrent);
 }
 async function action(type,value){
+ const exitVersion=roomExitVersion;
  const next=await request({type,value,code:s.code,round:s.round,phase:s.phase,trick:s.trick??0});
+ if(exitVersion!==roomExitVersion)return;
  if((type==='choose'||type==='next')&&!next.timedOut)playSound('confirm');
  if(type==='call-turn'&&playerCall(next,value)?.id===next.version){
   playSound('confirm');
@@ -1003,6 +1008,7 @@ function returnToEntrance(roomReset=false){
  roomPeers?.close();
  clearTimeout(peerRefreshTimer);
  heartbeat?.terminate();
+ roomExitVersion++;
  s=null;
  if(roomReset){location.replace(location.pathname+'?updated='+Date.now());return}
  restoreLobbyView();
@@ -1018,6 +1024,13 @@ function restoreLobbyView(){
  trickRevealUntil=0;
  closeNote();
  handObserver?.disconnect();
+ for(const {animation} of activeCardFlights.values())animation.cancel();
+ activeCardFlights.clear();
+ delete game.dataset.stage;
+ delete game.dataset.phase;
+ $('round-sidebar').hidden=true;
+ $('round-players').replaceChildren();
+ updateEventPreview(null);
  for(const child of [...game.children])if(child.id!=='round-sidebar')child.remove();
  for(const id of ['settlement','trick-history','match-settings','mobile-chat','revealed-cards','presence-dialog']){
   const dialog=$(id);if(dialog?.open)dialog.close();
@@ -1039,19 +1052,20 @@ function restoreLobbyView(){
  publishPresence();refreshVisibleLobby();
 }
 async function leaveRoom(){
- const {code,phase}=s;
+ const {code,phase}=s, exitVersion=roomExitVersion;
  const competing=!s.spectating&&!['lobby','end'].includes(phase)&&!s.players[s.me].out;
  if(competing && !window.confirm('경기를 포기하고 나갈까요? 이 경기에는 다시 참가할 수 없습니다.'))return;
  try{
   const result=await request({type:'leave',code,phase,round:s.round,trick:s.trick??0});
   if(result.left){
    if(playSound('leave'))await new Promise(resolve=>setTimeout(resolve,leaveCueMs));
-   returnToEntrance();
+   if(exitVersion===roomExitVersion)returnToEntrance();
   }
  }catch(e){
+  if(exitVersion!==roomExitVersion)return;
   if(phase==='lobby'&&e.message==='게임이 이미 진행되었습니다. 현재 화면을 확인하세요.'){
    const next=await request({type:'read',code});
-   if(s?.code!==code)return;
+   if(s?.code!==code||exitVersion!==roomExitVersion)return;
    accept(next);
    if(s?.code===code&&s.phase!=='lobby')return leaveRoom();
   }
@@ -1440,7 +1454,7 @@ function winnerReason(state,player){
 }
 function renderRanking(state){
  const ranking=$('settlement-ranking');
- const rows=settlementRanks(state), labels=finalRankLabels(state);
+ const rows=settlementRanks(state), labels=finalRankLabels(state,rows);
  const list=el('ol',undefined,'ranking-list');
  for(const {player,rank,tied,winner} of rows){
   const row=el('li',undefined,player.seat===state.me?'ranking-mine':'');

@@ -82,7 +82,7 @@ test('lobby-to-match leave race updates the screen before asking for forfeiture'
   await game.send('host','start',{code,phase:'lobby',round:0,trick:0,value:'round-hand-ai-events-v4'});
   const prompts=[];
   const context={
-   s:stale,
+   s:stale,roomExitVersion:0,
    window:{confirm(){prompts.push(context.s.phase);return consent}},
    request:({type,...payload})=>game.send('P1',type,payload),
    accept(next){context.s=next},
