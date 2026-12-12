@@ -196,10 +196,12 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 @media (max-width:520px), (max-height:530px) {
  .trick-victory-prefix { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 }
-@media (prefers-reduced-motion:no-preference) {
- html[data-game-motion=on] .last-trick .trick-entry { animation:sweep-trick .72s cubic-bezier(.36,0,.72,1) var(--sweep-delay) both; }
- html[data-game-motion=on] .last-trick .trick-victory-fresh .playing-card { animation:winning-pop .48s ease-out; }
- html[data-game-motion=on] .last-trick .trick-victory-fresh .trick-victory-stamp { animation:trick-stamp-hit .26s ease-out; }
+html[data-game-motion=on] .last-trick .trick-victory-fresh > .playing-card {
+ animation:winning-pop .42s ease-out var(--trick-cue-delay,0ms);
+}
+html[data-game-motion=on] .last-trick .trick-victory-fresh:not(.has-zero-bid-seal) .trick-victory-stamp,
+html[data-game-motion=on] .last-trick .word-trap-fresh {
+ animation:trick-stamp-hit .26s ease-out var(--trick-cue-delay,0ms) both;
 }
 @keyframes trick-stamp-hit {
  from { opacity:.35; transform:translateY(-2px); }
@@ -208,14 +210,8 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
 .last-trick { overflow:hidden; }
 #game .trick-result { border-left:3px solid #527f6b; background:#eef4ee; border-radius:4px; }
 @keyframes winning-pop {
- 0% { transform:translateY(0) scale(1); }
- 45% { transform:translateY(-3px) scale(1.03); box-shadow:0 0 8px #64a784; }
- 100% { transform:translateY(0) scale(1); }
-}
-@keyframes sweep-trick {
- 0% { opacity:1; transform:translate(0,0) rotate(0); }
- 55% { opacity:.85; transform:translate(14px,-12px) rotate(5deg); }
- 100% { opacity:0; transform:translate(54px,-24px) rotate(12deg); }
+ 0%,100% { transform:translateY(0); }
+ 42% { transform:translateY(-3px); box-shadow:0 0 8px #64a784; }
 }
 #settlement { width:min(520px,calc(100vw - 24px)); max-height:86dvh; padding:0; border:1px solid #8fa99b; border-radius:16px; background:#fffdf7; color:#263b32; box-shadow:0 18px 72px #17272155; }
 #settlement::backdrop { background:#18251fb0; }
@@ -1439,7 +1435,6 @@ body header .music-player :is(#music-pause,#music-next) {
  #game[data-stage=match] #round-players .resignation-stamp::after { display:none; }
 }
 
-#game[data-phase=teams-review] .last-trick .trick-entry { animation:none; }
 #teams-review-dialog { width:min(680px,calc(100% - 20px)); max-height:calc(100dvh - 20px); box-sizing:border-box; }
 #teams-review-dialog[open] { display:flex; flex-direction:column; gap:8px; overflow:hidden; }
 #teams-review-dialog h2, #teams-review-dialog p { margin:0; }
@@ -1483,11 +1478,23 @@ body header .music-player :is(#music-pause,#music-next) {
  position:absolute; z-index:2; top:20%; left:50%; translate:-50% 0;
  rotate:-8deg; box-sizing:border-box; max-width:calc(100% - 2px);
 }
-html[data-game-motion=on] .zero-bid-fresh { animation:zero-bid-ink .22s ease-out both; }
-@keyframes zero-bid-ink {
- from { opacity:.25; scale:1.14; }
- to { opacity:1; scale:1; }
+html[data-game-motion=on] .zero-bid-fresh {
+ animation:zero-bid-ink .28s cubic-bezier(.2,.8,.35,1) calc(var(--trick-cue-delay,0ms) + 125ms) both;
 }
+@keyframes zero-bid-ink {
+ 0% { opacity:0; scale:1.3; }
+ 52% { opacity:1; scale:.94; }
+ 100% { opacity:1; scale:1; }
+}
+.word-trap-stamp {
+ display:inline-block; max-width:100%; padding:1px 2px; border-radius:2px;
+ color:#6c381b; background:#ffefce; font-size:.9em; font-weight:800;
+ line-height:1.1; white-space:normal; overflow-wrap:anywhere;
+}
+.settled-zero-bid { color:#295a45; font-weight:800; }
+#teams-review-dialog .teams-resolved-trick:not([hidden]) { display:flex; align-items:center; gap:7px; line-height:1.25; }
+.teams-resolved-trick .playing-card { display:block; flex:0 0 32px; width:32px; }
+
 @media(max-width:520px) {
  .playing-card > .zero-bid-seal { display:grid; gap:0; padding:0 1px; }
 }

@@ -4,7 +4,7 @@ import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1'
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=hair-mask1';
 import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents,cardRulesV2Catalog,balanceRulesCatalog,bidRewardCatalog,fullBidRewardCatalog} from './catalog-events.js?v=resignation-outcomes1';
 import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels,stressValue,negativeStressStamp,resignationReason,retirementRecap} from './race-summary.mjs?v=resignation-outcomes1';
-import {cardArrivals,cardFlight,zeroBidBreak} from './card-arrival.mjs?v=zero-bid-ink1';
+import {cardArrivals,cardFlight,zeroBidBreak,wordTrapRecipient} from './card-arrival.mjs?v=trick-result1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
 import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=default-volumes1';
@@ -876,7 +876,10 @@ $('chat-form').onsubmit=async event=>{
  finally{button.disabled=false}
 };
 let trickRevealUntil=0;
+// Preserve the existing reveal window. The slowest arrival is 404ms, leaving
+// more than two seconds with the completed cards readable before the next view.
 const trickRevealMs=2850;
+const trickCardsLandMs=410;
 let trickRevealTimer, zeroBidTimer, zeroBidCue;
 function clearZeroBidCue(){
  clearTimeout(zeroBidTimer);
@@ -890,7 +893,7 @@ function clearZeroBidCue(){
 function showZeroBidCue(cue){
  clearZeroBidCue();
  zeroBidCue=cue;
- zeroBidTimer=setTimeout(clearZeroBidCue,1250);
+ zeroBidTimer=setTimeout(clearZeroBidCue,cue.deferred?1250:trickRevealMs);
 }
 function zeroBidSeal(fresh){
  const stamp=el('span',undefined,'zero-bid-seal'+(fresh?' zero-bid-fresh':''));
@@ -960,7 +963,7 @@ function accept(next,sentChat=false){
  if(broken)showZeroBidCue(broken);
  const previous=s&&Object.fromEntries(Object.entries(s).filter(([field])=>!['version','serverNow','waiting','signalTopic','chat'].includes(field)));
 
- if(s?.code!==next.code || s.round!==next.round || (s.phase==='teams-review'&&next.phase!=='teams-review') || (!freshStep && version!==s?.version))trickRevealUntil=0;
+ if(!sameRound||next.forfeitEnd||next.agreedRetirement||(!freshStep&&version!==s?.version))trickRevealUntil=0;
  else if(freshStep&&historyAdded===1)trickRevealUntil=performance.now()+trickRevealMs;
  const readyLobby=next.phase==='lobby'&&roomPlayerCount(next)>=3;
  if(!readyLobby)readyCuePending=false;
@@ -1659,6 +1662,12 @@ function scoreCard(state,player,name){
  card.append(el('p','예측 '+player.bid+'번 · '+actual+' → '+(excused?'카드 효과로 적중':error?'오차 '+error+'회':'적중')));
  if(state.exitRace){
   if(player.raceScore)card.append(el('p',raceBreakdown(state,player)));
+  if(player.bid===0&&player.points===0&&player.raceScore){
+   const change=player.raceScore.change;
+   const gain=change===0?'스트레스 변동 없음':'스트레스 '+(change>0?'+':'')+stressValue(change)+'칸';
+   const retired=player.out&&!player.left&&player.stress>=state.stressLimit;
+   card.append(el('p','0비딩 적중 · '+gain+(retired?' · 사직 수리':''),'settled-zero-bid'));
+  }
   card.append(el('p','스트레스 '+stressValue(player.stress)+' / '+state.stressLimit));
   if(player.pendingPressure&&state.phase==='score')card.append(el('p','〈'+state.event.title+'〉 다음 라운드 비딩 적중 시 '+stressEffect(player.pendingPressure===-1?-1:1)));
   return card;
@@ -1939,6 +1948,18 @@ function renderTeamsReview(state){
   return;
  }
  if(teamsReviewDialog.open)return;
+ const result=state.history.at(-1);
+ const winner=result?.table.find(entry=>entry.seat===result.winner);
+ const recap=$('teams-resolved-trick');
+ recap.replaceChildren();
+ recap.hidden=!winner;
+ if(winner){
+  const card=el('span');
+  card.setAttribute('role','img');
+  cardFace(card,winner.card);
+  const broken=zeroBidCue?.seat===winner.seat&&zeroBidCue.number===state.history.length;
+  recap.append(card,el('span',state.players[winner.seat].name+' · 트릭 승리'+(broken?' · 0비딩 깨짐':'')));
+ }
  list.replaceChildren(...state.teamsReviewCards.map(card=>{
   const item=el('li');
   const face=el('span');face.setAttribute('role','img');cardFace(face,card);
@@ -1963,6 +1984,7 @@ function render(motion={}){
  const reviewing=s.phase==='teams-review';
  const revealing=!reviewing&&revealRemaining>0;
  const cueOnCard=zeroBidCue&&(revealing||reviewing)&&zeroBidCue.number===s.history.length;
+ const cueDelay=motion.trickResolved&&animateCards?trickCardsLandMs:0;
  if(revealing)trickRevealTimer=setTimeout(()=>{
   const myTurn=s.phase==='play'&&s.turn===s.me;
   render({nextTrick:s.phase==='play',newTurn:myTurn});
@@ -2101,7 +2123,7 @@ function render(motion={}){
  }
  const nameLine=el('div',undefined,'person-heading');
  nameLine.append(playerName);
- const needsCall=s.phase==='bid'?!p.submitted:reviewing?s.teamsReview.pending.includes(p.seat):s.phase==='play'&&p.seat===s.turn;
+ const needsCall=s.phase==='bid'?!p.submitted:reviewing?s.teamsReview.pending.includes(p.seat):s.phase==='play'&&!revealing&&p.seat===s.turn;
  if(needsCall&&p.seat!==s.me&&!p.left&&!p.out&&me&&!me.out&&!me.left){
   const call=btn('호출',()=>action('call-turn',p.seat),!!playerCall(s,p.seat),'none');
   call.className='turn-call-button';
@@ -2247,10 +2269,10 @@ function render(motion={}){
   heading(title);
   const scored=s.forfeitEnd||s.agreedRetirement?[]:s.players.filter(p=>!p.left && p.bid!==null && s.history.some(h=>h.table.some(t=>t.seat===p.seat)));
   renderSettlement(s,title,scored,motion.freshSettlement,{rows:rankingRows,labels:rankLabels});
-  box.append(btn(s.forfeitEnd||s.agreedRetirement?'결과 다시 보기':'정산 다시 보기',()=>$('settlement').showModal()));
+  if(!revealing)box.append(btn(s.forfeitEnd||s.agreedRetirement?'결과 다시 보기':'정산 다시 보기',()=>$('settlement').showModal()));
   if(s.settlement){
    box.append(el('p',undefined,'settlement-progress'));
-   if(s.me!==null&&!me.out){
+   if(!revealing&&s.me!==null&&!me.out){
     const confirm=btn('정산 확인',confirmAndCloseSettlement,false,'none');
     confirm.className='settlement-confirm';
     box.append(confirm);
@@ -2276,21 +2298,30 @@ function render(motion={}){
    const result=el('section',undefined,'last-trick');
    result.append(el('h3',reviewing?'트릭 결과':'직전 트릭'));
    const cards=el('div',undefined,'cards trick-table');
-   for(const [index,entry] of last.table.entries()){
+   const wordTrap=wordTrapRecipient(s,last);
+   for(const entry of last.table){
     const winner=entry.seat===last.winner;
+    const caught=entry.seat===wordTrap;
     const item=el('div',undefined,'trick-entry'+(winner?' winning-card':''));
-    item.style.setProperty('--sweep-delay',(1450+index*100-(trickRevealMs-revealRemaining))+'ms');
+    item.style.setProperty('--trick-cue-delay',cueDelay+'ms');
     const broken=winner&&cueOnCard&&zeroBidCue.seat===entry.seat;
     if(winner&&motion.trickResolved)item.classList.add('trick-victory-fresh');
+    if(broken)item.classList.add('has-zero-bid-seal');
     const card=el('span');card.setAttribute('role','img');cardFace(card,entry.card);
     if(!last.voided&&last.table.some(play=>play.holds===entry.seat))item.append(el('strong','보류','hold-stamp'));
     const playedBy=s.players[entry.seat].name+(last.voided?'':playedEffect(entry,last.table,last.silencedCall));
-    const caption=el('small',winner?undefined:playedBy,'played-by');
-    caption.title=winner?playedBy+' · 트릭 승리':playedBy;
+    const caption=el('small',winner||caught?undefined:playedBy,'played-by');
+    caption.title=winner?playedBy+' · 트릭 승리':caught?playedBy+' · 말꼬리 +1':playedBy;
     if(winner){
      const stamp=el('span',undefined,'trick-victory-stamp');
      stamp.append(el('span','트릭 ','trick-victory-prefix'),'승리');
      caption.append(el('span',playedBy+' · ','trick-victory-player'),stamp);
+    }
+    if(caught){
+     const note=el('span','말꼬리 +1','word-trap-stamp'+(motion.trickResolved?' word-trap-fresh':''));
+     if(motion.trickResolved)note.setAttribute('role','status');
+     note.setAttribute('aria-label',s.players[entry.seat].name+' · 말꼬리 +1'+(s.exitRace?' · 비딩 적중 시 정산에 반영':''));
+     caption.append(note);
     }
     if(broken){
      const seal=zeroBidSeal(motion.freshZeroBid);
