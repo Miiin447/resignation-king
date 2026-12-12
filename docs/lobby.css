@@ -1460,3 +1460,18 @@ body header .music-player :is(#music-pause,#music-next) {
  #teams-review-dialog h2 { font-size:17px; }
  #teams-review-dialog p { font-size:13px; }
 }
+
+.event-text-art { display:grid; place-items:center; padding:6px; border:1px solid #9eb0a5; border-radius:8px; background:#e1ece3; color:#274a39; font-size:clamp(11px,2vw,15px); font-weight:800; text-align:center; word-break:keep-all; }
+#current-round-event .event-text-art { align-self:stretch; }
+#round-event-details .event-text-art { min-height:48px; }
+.public-bid-line, .retirement-projection { display:block; max-width:100%; font-size:clamp(10px,1.3vw,12px); line-height:1.15; word-break:keep-all; overflow-wrap:anywhere; }
+.retirement-projection { width:fit-content; padding:1px 3px; border-radius:4px; background:#f5e3b2; color:#65450c; font-weight:800; }
+.resignation-reasons { margin:8px 0; padding:8px; border-inline-start:2px solid #7b9a86; background:#edf3ed; }
+.resignation-reasons h3, .resignation-reasons p { margin:0 0 4px; }
+.resignation-recap { margin-bottom:5px; }
+.resignation-recap-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(32px,1fr)); gap:4px; padding:0; list-style:none; }
+.resignation-recap-cards li { min-width:0; display:grid; justify-items:center; gap:2px; text-align:center; overflow-wrap:anywhere; }
+.resignation-recap-cards .playing-card { display:block; width:min(100%,56px); }
+.ranking-identity { display:flex; align-items:center; gap:6px; min-width:0; }
+#settlement .ranking-identity .player-avatar { position:relative; flex:0 0 44px; width:44px; height:44px; }
+#settlement .ranking-identity .resignation-stamp { left:50%; top:64%; translate:-50% -50%; width:max-content; max-width:calc(100% - 3px); padding:0 1px; border:0; background:none; color:var(--stamp-ink); font-size:7.5px; line-height:1.05; font-weight:900; paint-order:stroke fill; -webkit-text-stroke:.55px #fff5dc; }

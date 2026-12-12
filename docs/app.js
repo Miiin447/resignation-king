@@ -2,8 +2,8 @@ import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=peaceful-trip1';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js?v=teams-review1';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=hair-mask1';
-import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents,cardRulesV2Catalog,balanceRulesCatalog,bidRewardCatalog,fullBidRewardCatalog} from './catalog-events.js?v=full-bid-reward1';
-import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels,stressValue,negativeStressStamp} from './race-summary.mjs?v=deep-grace1';
+import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents,cardRulesV2Catalog,balanceRulesCatalog,bidRewardCatalog,fullBidRewardCatalog} from './catalog-events.js?v=resignation-outcomes1';
+import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels,stressValue,negativeStressStamp,resignationReason,retirementRecap} from './race-summary.mjs?v=resignation-outcomes1';
 import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
@@ -231,24 +231,30 @@ function showCatalogGroup(){
  const grid=$('collected-cards');
  grid.replaceChildren();
  const isEvent=group==='event',isSpecial=group==='special';
- const stressNote=showingRace()?' 스트레스 효과는 비딩을 맞히면 적용돼요.':'';
+ const stressNote=showingRace()?' 보통 스트레스 효과는 비딩을 맞히면 적용돼요.':'';
  $('catalog-rule').textContent=isEvent?'라운드마다 이벤트 한 장을 공개해요.'+stressNote:
   isSpecial?'특수 카드는 선도 수트와 관계없이 낼 수 있어요.'+(showingRace()?' 보통 스트레스 효과는 비딩 적중 시 반영돼요. 〈권영찬 선생님의 은총〉은 예외예요.':''):
   '보통 선도 수트 중 숫자가 가장 높은 카드가 이겨요. 으뜸패는 다른 수트의 일반 카드를 이겨요. 이벤트에 따라 달라져요.';
- const count=isEvent?events.length:isSpecial?special.length:13;
- for(let i=0;i<count;i++){
+ const count=isEvent?events.length-1:isSpecial?special.length:13;
+ for(let slot=0;slot<count;slot++){
+  const i=isEvent&&slot===14&&(!s||s.outcomesV1)?34:slot;
+  const eventEntry=events[i];
   const card=Number(group)*13+i;
-  const title=isEvent?events[i][0]:isSpecial?special[i]:playedLabel(card);
+  const title=isEvent?eventEntry[0]:isSpecial?special[i]:playedLabel(card);
   const revisedText=((!s||s.fullBidRewardV1)?fullBidRewardCatalog[i]:null)??((!s||s.bidRewardV1)?bidRewardCatalog[i]:null)??((!s||s.balanceRulesV1)?balanceRulesCatalog[i]:null)??((!s||s.cardRulesV2)?cardRulesV2Catalog[i]:null)??((!s||s.rebalancedEvents)?rebalancedRaceEvents[i]:null);
-  const effect=isEvent?((s?.event?.id===i?s.event.text:null)||revisedText||(showingRace()&&(raceEventText.get(usesPressure())??(usesPressure()?raceEvents:legacyRaceEvents))[i])||events[i][1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
-  const item=el('article'),img=el('img');img.alt='';img.loading='lazy';
-  img.src=isEvent?(updatedEventArt[i]||'./events/'+i+'.webp?v='+(i===32?'leave-empty-seats1':'leave-laptop1')):cardArt[isSpecial?52+i:card];
-  item.append(img,isEvent?eventTitle('h3',i,title):el('h3',title));
-  if(isEvent||isSpecial)item.append(el('p',isEvent?eventFlavor[i]:specialFlavor[i],'card-flavor'));
+  const effect=isEvent?((s?.event?.id===i?s.event.text:null)||revisedText||(showingRace()&&(raceEventText.get(usesPressure())??(usesPressure()?raceEvents:legacyRaceEvents))[i])||eventEntry[1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
+  const item=el('article');
+  const art=isEvent&&i===34?eventTextArt():el('img');
+  if(art.tagName==='IMG'){
+   art.alt='';art.loading='lazy';
+   art.src=isEvent?(updatedEventArt[i]||'./events/'+i+'.webp?v='+(i===32?'leave-empty-seats1':'leave-laptop1')):cardArt[isSpecial?52+i:card];
+  }
+  item.append(art,isEvent?eventTitle('h3',i,title):el('h3',title));
+  if((isEvent&&eventFlavor[i])||isSpecial)item.append(el('p',isEvent?eventFlavor[i]:specialFlavor[i],'card-flavor'));
   item.append(el('p',stressText(effect)));grid.append(item);
  }
 }
-$('catalog-group').querySelector('option[value="event"]').textContent='회사 이벤트 · '+events.length+'종';
+$('catalog-group').querySelector('option[value="event"]').textContent='회사 이벤트 · '+(events.length-1)+'종';
 $('catalog-group').querySelector('option[value="special"]').textContent='특수 카드 · '+special.length+'종';
 $('catalog-group').onchange=showCatalogGroup;
 $('open-collection').onclick=async()=>{
@@ -447,7 +453,7 @@ function measureSkippedRead(version){
 }
 const roomChanges=new Set(['start','bid','revise-bid','choose','play','next','chat','retirement-open','retirement-vote','confirm-teams-review']);
 async function request(a){
- a={...a,cardRulesV2:true,balanceRulesV1:true,agreedRetirementV1:true,allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true,deepGraceV1:true,specialCardsV3:true};
+ a={...a,cardRulesV2:true,balanceRulesV1:true,agreedRetirementV1:true,allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true,deepGraceV1:true,specialCardsV3:true,outcomesV1:true};
  if(['create','join','recover'].includes(a.type))a={...a,lobbyIdleV1:true};
  if(['create','join','recover','spectate','lobby-chat-send','feedback-submit'].includes(a.type))
   a={...a,roomRelease:2,confirmedNickname:confirmedNickname()};
@@ -1260,6 +1266,11 @@ const specialRules = [
  '패배형 카드예요. 이 트릭에서 지면 스트레스 −2, 이기면 스트레스 +1이에요.',
 ];
 const eventImages=new Map();
+function eventTextArt(){
+ const art=el('span','업무 담당','event-text-art');
+ art.setAttribute('aria-hidden','true');
+ return art;
+}
 function eventTitle(tag,id,title){
  const heading=el(tag);
  if(id===31){
@@ -1287,8 +1298,8 @@ async function loadEventArt(id,image){
 }
 function eventPanel(id, title, rule, round){
  const card=el('article',undefined,'comic-event');
- const img=el('img');img.alt='';img.decoding='async';img.hidden=true;
- loadEventArt(id,img);
+ const img=id===34?eventTextArt():el('img');
+ if(id!==34){img.alt='';img.decoding='async';img.hidden=true;loadEventArt(id,img)}
  const text=el('div',undefined,'comic-caption');
  const label=([20,28,30].includes(id)?'팀장':id<16||id===25||id===26||id===29||id>=31?'대표':'부대표')+' 이벤트';
  text.append(el('small',round?round+'라운드 · '+label:label),
@@ -1330,19 +1341,23 @@ function updateEventPreview(event,round,code){
  eventPreview.replaceChildren();
  eventPreview.hidden=!event;
  if(!event)return;
- const image=el('img',undefined,'event-preview-image');
- image.alt='';image.decoding='async';image.hidden=true;
- image.addEventListener('load',()=>{
-  if(!document.hidden)image.classList.add('event-art-arrival');
- },{once:true});
- image.addEventListener('error',()=>{image.hidden=true},{once:true});
- loadEventArt(event.id,image);
+ const image=event.id===34?eventTextArt():el('img',undefined,'event-preview-image');
+ if(event.id!==34){
+  image.alt='';image.decoding='async';image.hidden=true;
+  image.addEventListener('load',()=>{
+   if(!document.hidden)image.classList.add('event-art-arrival');
+  },{once:true});
+  image.addEventListener('error',()=>{image.hidden=true},{once:true});
+  loadEventArt(event.id,image);
+ }
  const caption=el('div',undefined,'event-preview-caption');
  const title=el('button',event.title,'event-summary-trigger');
  title.type='button';title.dataset.sound='none';
  title.setAttribute('aria-controls',eventDetails.id);
  title.setAttribute('aria-expanded','false');
- caption.append(title,el('p',eventFlavor[event.id],'card-flavor'),el('p',stressText(roundEventSummary(event))));
+ caption.append(title);
+ if(eventFlavor[event.id])caption.append(el('p',eventFlavor[event.id],'card-flavor'));
+ caption.append(el('p',stressText(roundEventSummary(event))));
  eventPreview.append(image,caption);
 }
 function trumpSuit(event,trick,trickCount=5){
@@ -1604,7 +1619,8 @@ function scoreCard(state,player,name){
   :'실제 '+player.points+'승';
  card.append(el('p','예측 '+player.bid+'번 · '+actual+' → '+(excused?'카드 효과로 적중':error?'오차 '+error+'회':'적중')));
  if(state.exitRace){
-  card.append(el('p',raceBreakdown(state,player)),el('p','스트레스 '+stressValue(player.stress)+' / '+state.stressLimit));
+  if(player.raceScore)card.append(el('p',raceBreakdown(state,player)));
+  card.append(el('p','스트레스 '+stressValue(player.stress)+' / '+state.stressLimit));
   if(player.pendingPressure&&state.phase==='score')card.append(el('p','〈'+state.event.title+'〉 다음 라운드 비딩 적중 시 '+stressEffect(player.pendingPressure===-1?-1:1)));
   return card;
  }
@@ -1639,6 +1655,7 @@ function winnerReason(state,player){
  if(!state.exitRace)return player.name+' · '+(state.players.filter(p=>!p.left&&!p.out).length===1?'마지막까지 생존':'정산 기준 최저 스트레스 '+player.stress);
  if(!player.out)return player.name+' · '+state.round+'라운드 종료, 가장 높은 스트레스 '+stressValue(player.stress)+'칸';
  if(!player.raceScore)return player.name+' · 퇴사 목표 '+state.stressLimit+'칸 도달';
+ if(state.outcomesV1)return player.name+' · '+resignationReason(player)+' → 퇴사 목표 '+state.stressLimit+'칸 도달';
  const bid=player.bid===0?'0 비딩':'비딩';
  return player.name+' · '+bid+' 적중으로 '+player.raceScore.change+'칸 획득 → 퇴사 목표 '+state.stressLimit+'칸 도달';
 }
@@ -1657,12 +1674,45 @@ function renderRanking(state,{rows,labels}){
   const badge=labels.get(player.seat);
   if(badge)name.append(resultBadge(badge));
   const place=rank===null?'퇴사':(tied?'공동 ':'')+rank+'위';
-  row.append(el('strong',place,'ranking-place'),name,el('span','스트레스 '+stressValue(player.stress),'ranking-stress'));
+  const identity=state.outcomesV1&&state.phase==='end'&&badge?el('div',undefined,'ranking-identity'):name;
+  if(identity!==name)identity.append(playerAvatar(player,roomAvatars(state.code)[player.seat],false,state.stressLimit,false,'',badge),name);
+  row.append(el('strong',place,'ranking-place'),identity,el('span','스트레스 '+stressValue(player.stress),'ranking-stress'));
   list.append(row);
  }
  ranking.replaceChildren(el('h3',state.agreedRetirement?'확정된 퇴사 순위':state.phase==='end'?'최종 순위':'현재 순위'),
   ...rows.filter(row=>row.winner).map(({player})=>el('p',winnerReason(state,player),'ranking-reason')),
   list.childElementCount?list:el('p',state.agreedRetirement?'확정된 퇴사 순위가 없어요.':'순위를 표시할 참가자가 없어요.'));
+}
+function renderResignationReasons(state,players){
+ const block=el('section',undefined,'resignation-reasons');
+ block.append(el('h3','퇴사 사유서'));
+ const retired=players.filter(p=>p.out&&!p.left&&p.stress>=state.stressLimit);
+ if(!retired.length){
+  const leader=state.phase==='end'?state.players[state.winners[0]]:undefined;
+  const message=leader&&!leader.out?'최종 최고 스트레스 '+stressValue(leader.stress)+'칸 · 퇴사 목표 '+state.stressLimit+'칸':
+   players.length?'이번 정산에서 퇴사한 참가자가 없어요.':'이 라운드의 상세 정산 기록이 없어요.';
+  block.append(el('p',message));
+  return block;
+ }
+ for(const player of retired){
+  const reason=resignationReason(player);
+  block.append(el('p',player.name+' · '+(reason?reason+' · ':'목표 도달 · ')+
+   '스트레스 '+stressValue(player.stress)+'/'+state.stressLimit));
+  const recap=retirementRecap(state,player);
+  if(!recap)continue;
+  const details=el('details',undefined,'resignation-recap');
+  details.append(el('summary',recap.number+'번째 트릭 다시 보기 · '+recap.label));
+  const cards=el('ul',undefined,'resignation-recap-cards');
+  for(const entry of recap.trick.table){
+   const item=el('li'), face=el('span');
+   face.setAttribute('role','img');cardFace(face,entry.card);
+   item.append(face,el('small',state.players[entry.seat].name+(entry.seat===recap.trick.winner?' · 승리':'')));
+   cards.append(item);
+  }
+  details.append(cards);
+  block.append(details);
+ }
+ return block;
 }
 function renderSettlement(state,title,players,freshSettlement,ranking){
  const dialog=$('settlement');
@@ -1683,6 +1733,7 @@ function renderSettlement(state,title,players,freshSettlement,ranking){
   $('settlement-kicker').textContent=final?(state.round+'라운드 · '+(resultNames.length>1?'공동 ':'')+(resultNames.length?outcome:'경기 종료')):'퇴사킹';
   const body=$('settlement-breakdown');
   body.replaceChildren();
+  if(state.outcomesV1&&state.exitRace&&!state.forfeitEnd&&!state.agreedRetirement)body.append(renderResignationReasons(state,players));
   if(final&&state.event?.text.includes('경기가 끝나 다음 라운드 예약'))body.append(el('p',state.event.text,'rule-hint'));
   const saved=players.filter(p=>preventedRetirement(state,p));
   const notice=saved.length?el('p',saved.map(p=>p.name+' · '+(p.stress+p.raceScore.blessingRecovery)+' → '+p.stress+'칸').join(', ')+' · 은총으로 퇴사 목표 '+state.stressLimit+'칸 아래가 됐어요.','blessing-save'):null;
@@ -1792,7 +1843,7 @@ function roomAvatars(code){
  }
  return portraits;
 }
-function playerAvatar(player,portrait,newDeparture,stressLimit,hasFinalTitle,stressStamp){
+function playerAvatar(player,portrait,newDeparture,stressLimit,hasFinalTitle,stressStamp,finalTitle){
  const avatar=el('div',undefined,'player-avatar');
  const stress=player.stress;
  const [tired,high,critical]=stressLimit===3?[1,2,3]:stressLimit===5?[2,3,4]:stressLimit===6?[2,4,5]:[3,6,9];
@@ -1803,12 +1854,12 @@ function playerAvatar(player,portrait,newDeparture,stressLimit,hasFinalTitle,str
   avatar.append(image);
  }
  avatar.append(el('span',undefined,'eye-shadow'));
- const retired=!hasFinalTitle&&player.out&&stress>=stressLimit;
- const stamp=retired?'사직 수리':stressStamp;
+ const retired=finalTitle==='퇴사 성공'||(!hasFinalTitle&&player.out&&stress>=stressLimit);
+ const stamp=retired?'사직 수리':finalTitle||stressStamp;
  if(stamp){
   const badge=el('strong',stamp,'resignation-stamp');
   if(retired&&newDeparture)badge.classList.add('motion-stamp');
-  if(!retired)badge.classList.add(stressStamp==='임원 후보'?'candidate-avatar-stamp':'employee-avatar-stamp');
+  if(!retired)badge.classList.add(stamp==='임원 후보'||stamp==='임원 등기'?'candidate-avatar-stamp':'employee-avatar-stamp');
   avatar.append(badge);
  }
  return avatar;
@@ -1991,7 +2042,7 @@ function render(motion={}){
  const rankLabels=finalRankLabels(s,rankingRows);
  for(const p of s.players){const item=el('div',undefined,'person'+(p.seat===s.me?' mine':'')), profile=el('div',undefined,'person-copy');
  const rankTitle=rankLabels.get(p.seat);
- const avatar=playerAvatar(p,portraits[p.seat],motion.departures?.has(p.seat),stressLimit,!!rankTitle,negativeStressStamp(s,p));
+ const avatar=playerAvatar(p,portraits[p.seat],motion.departures?.has(p.seat),stressLimit,!!rankTitle,negativeStressStamp(s,p),s.outcomesV1?rankTitle:undefined);
  seatSources.set(p.seat,avatar);
  item.append(avatar,profile);
  const playerName=el('strong',name(p.seat)+(p.seat===s.me?' (나)':''));
@@ -2015,7 +2066,7 @@ function render(motion={}){
   nameLine.append(call);
  }
  profile.append(nameLine);
- if(rankTitle){
+ if(rankTitle&&!s.outcomesV1){
   const badge=resultBadge(rankTitle);
   badge.classList.add('profile-result-badge');
   profile.append(badge);
@@ -2030,7 +2081,19 @@ function render(motion={}){
   roles.append(badge,playerStatus);
   profile.append(roles);
  }else profile.append(playerStatus);
- if(s.phase==='choose'&&s.event?.id===11&&s.bidBeforeTransfer){
+ if(s.outcomesV1&&Number.isInteger(p.bid)){
+  const wins=p.actualWins??p.points;
+  const label=(s.phase==='bid-revision'?'기존 ':'')+p.bid+'비딩 · '+wins+'승'+(wins!==p.points?' (정산 '+p.points+'회)':'');
+  const line=el('small',label,'public-bid-line');line.title=label;profile.append(line);
+  if(p.retirementOnCurrentResult){
+   const oneAway=stressLimit-p.stress===1;
+   const marker=el('small',oneAway?'퇴사까지 한 칸':'적중 시 퇴사','retirement-projection');
+   marker.title='현재 공개된 결과로 정산하고 비딩에 적중하면 퇴사 기준을 충족해요.';
+   marker.setAttribute('aria-label',marker.textContent+' · '+marker.title);
+   profile.append(marker);
+  }
+  if(s.phase==='choose')profile.append(el('small',p.submitted?'전달 선택 완료':'전달 선택 중','bid-tally'));
+ }else if(s.phase==='choose'&&s.event?.id===11&&s.bidBeforeTransfer){
   profile.append(el('small','비딩 '+p.bid,'bid-badge'),el('small',p.submitted?'전달 선택 완료':'전달 선택 중','bid-tally'));
  }else if(s.phase==='choose'||s.phase==='bid')profile.append(el('small',p.out?'':s.phase==='bid'?(p.submitted?'비딩 제출 완료':'비딩 중'):(p.submitted?'카드 선택 완료':'카드 선택 중')));
  else if(Number.isInteger(p.bid)){

@@ -33,7 +33,7 @@ test('only newly opted-in rooms on the capable host enter the full event pool',a
  }
 });
 test('the three titles are fixed and the local artwork is available',()=>{
- assert.deepEqual(events.slice(31).map(event=>event[0]),[
+ assert.deepEqual(events.slice(31,34).map(event=>event[0]),[
   '여러분은 PM입니다. 주인의식을 가지세요.','연차가 너무 많아요','숨 쉴 틈이 있으면 일을 안 했다는 겁니다'
  ]);
  for(const id of quoteIds){
