@@ -1,5 +1,5 @@
 import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=peaceful-trip1';
-import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js';
+import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js?v=teams-review1';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=hair-mask1';
 import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents,cardRulesV2Catalog,balanceRulesCatalog,bidRewardCatalog,fullBidRewardCatalog} from './catalog-events.js?v=full-bid-reward1';
@@ -210,8 +210,10 @@ function specialEffect(index,race){
   const reduced=!s||s.phase==='lobby'||s.rebalancedBlessing;
   const deep=!s||s.deepGraceV1;
   const effect='이 트릭에서는 반드시 집니다. 라운드 정산 때 나를 제외한 재직자 모두에게 스트레스 '+(reduced&&!deep?'−1':'−2')+'. 비딩 결과와 무관하게 적용돼요. '+(deep?'이미 0 이하라도 최저 −6칸까지 내려가요.':s.balanceRulesV1?'이미 0 이하라면 그대로예요.':'최저 0칸이에요.');
+  if(!s||s.specialCardsV3)return effect+' 게임마다 25% 확률로 예정된 라운드 중 한 곳에 한 장만 배분돼요.';
   return reduced?effect+' 라운드마다 50% 확률로 덱에 들어가요.':effect;
  }
+ if(index===8&&(!s||s.specialCardsV3))return '패배형 카드예요. 유효한 트릭에서 지면 이번 라운드에 배분되지 않은 카드 목록을 나만 봐요. 확인하면 게임이 이어져요.';
  if(index===8 && race && (!s||s.teamsLossBonus))return '패배형 카드예요. 이 트릭에서 지면 나에게 스트레스 +1. 비딩 적중 시 정산에 반영해요. 이기면 추가 효과가 없어요.';
  return (race&&raceSpecialEffects[index])||specialRules[index];
 }
@@ -435,9 +437,9 @@ function measureSkippedRead(version){
   measurePeer(2);
  }
 }
-const roomChanges=new Set(['start','bid','revise-bid','choose','play','next','chat','retirement-open','retirement-vote']);
+const roomChanges=new Set(['start','bid','revise-bid','choose','play','next','chat','retirement-open','retirement-vote','confirm-teams-review']);
 async function request(a){
- a={...a,cardRulesV2:true,balanceRulesV1:true,agreedRetirementV1:true,allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true,deepGraceV1:true};
+ a={...a,cardRulesV2:true,balanceRulesV1:true,agreedRetirementV1:true,allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true,deepGraceV1:true,specialCardsV3:true};
  if(['create','join','recover'].includes(a.type))a={...a,lobbyIdleV1:true};
  if(['create','join','recover','spectate','lobby-chat-send','feedback-submit'].includes(a.type))
   a={...a,roomRelease:2,confirmedNickname:confirmedNickname()};
@@ -459,7 +461,8 @@ async function request(a){
  const data=await r.json();if(!r.ok)throw Error(data.error);return data;
 }
 const modeName=mode=>mode==='short'?'단축':'정식';
-function updateGuideGoal(race,pressure,allBidMiss=true,rebalancedBlessing=true,bidErrorPenalty=true,bidReward=true,fullBidReward=true,deepGrace=true){
+function updateGuideGoal(race,pressure,allBidMiss=true,rebalancedBlessing=true,bidErrorPenalty=true,bidReward=true,fullBidReward=true,deepGrace=true,specialCardsV3=true){
+ $('guide-special-cards-v3').hidden=!specialCardsV3;
  $('guide-race-full-bid-reward').hidden=!fullBidReward;
  $('guide-race-bid-reward').hidden=!bidReward||fullBidReward;
  $('guide-race-legacy-cap').hidden=bidReward;
@@ -476,7 +479,7 @@ function updateGuideGoal(race,pressure,allBidMiss=true,rebalancedBlessing=true,b
  $('guide-score-intro').textContent=race?'3~6명이 플레이해요. 스트레스는 라운드 정산에서 바뀌어요.':'3~6명이 플레이해요. 스트레스는 라운드 정산에서 적용돼요.';
 }
 function updateRoomGuide(state){
- updateGuideGoal(state.exitRace,state.carryPressure,state.allBidMissV1===true,state.phase==='lobby'||state.rebalancedBlessing===true,state.bidErrorPenaltyV1===true,state.bidRewardV1===true,state.fullBidRewardV1===true,state.deepGraceV1===true);
+ updateGuideGoal(state.exitRace,state.carryPressure,state.allBidMissV1===true,state.phase==='lobby'||state.rebalancedBlessing===true,state.bidErrorPenaltyV1===true,state.bidRewardV1===true,state.fullBidRewardV1===true,state.deepGraceV1===true,state.specialCardsV3===true);
  const rounds=state.maxRounds??(state.mode==='short'?5:10);
  const stress=state.stressLimit??(state.round>0?10:state.mode==='short'?3:5);
  $('guide-mode-options').hidden=true;
@@ -493,7 +496,7 @@ const roomPollMs=url?5_000:800, realtimeQuietMs=20_000;
 let skipRoomMotion=false, roomExitVersion=0;
 let heartbeat, synchronizedAt=0, roomRealtime=false, roomUpdatePending=false, pendingTurnCallRefresh=false;
 function playerCall(state,seat){
- return state?.phase==='bid'?state.bidCalls?.[seat]:
+ return state?.phase==='bid'?state.bidCalls?.[seat]:state?.phase==='teams-review'?state.teamsReviewCalls?.[seat]:
   state?.phase==='play'&&state.turnCall?.seat===seat?state.turnCall:undefined;
 }
 const agreedRetirementTitle='합의 퇴근으로 게임이 종료됐습니다';
@@ -885,6 +888,8 @@ async function applyPeerSnapshot([shared,tags,signature]){
  if(!Number.isFinite(shared.serverNow)||Math.abs(shared.serverNow-serverTime)>15000)return;
  if(!await verifyPeerSnapshot(shared,tags,signature)||s?.code!==shared.code||s.version>=shared.version)return;
  if(!s.spectating&&(typeof peerTag!=='string'||tags?.[s.me]!==peerTag))return;
+ // Let the existing version-notification refresh fetch the private list for its owner.
+ if(!s.spectating&&shared.teamsReview?.pending.includes(s.me))return;
  peerAppliedVersion=shared.version;
  accept({...shared,me:s.me,hand:s.hand,legal:s.legal,myBid:s.myBid,spectating:s.spectating,signalTopic:s.signalTopic,peerTag});
 }
@@ -898,7 +903,10 @@ function accept(next,sentChat=false){
  }
  const {peerKey,peerTag:nextTag,peerProof,...state}=next;
  if(state.agreedRetirement&&$('match-settings').open)$('match-settings').close();
- if(peerProof)roomPeers?.publish(next);
+ if(peerProof){
+  const {teamsReviewCards,...peerState}=next;
+  roomPeers?.publish(peerState);
+ }
  peerTag=nextTag;
  next=state;
  const first=!s, {version,serverNow,waiting,signalTopic,chat,...screen}=next;
@@ -909,7 +917,7 @@ function accept(next,sentChat=false){
  skipRoomMotion=document.hidden;
  const previous=s&&Object.fromEntries(Object.entries(s).filter(([field])=>!['version','serverNow','waiting','signalTopic','chat'].includes(field)));
 
- if(s?.code!==next.code || s.round!==next.round || (!freshStep && version!==s?.version))trickRevealUntil=0;
+ if(s?.code!==next.code || s.round!==next.round || (s.phase==='teams-review'&&next.phase!=='teams-review') || (!freshStep && version!==s?.version))trickRevealUntil=0;
  else if(freshStep&&historyAdded===1)trickRevealUntil=performance.now()+trickRevealMs;
  const readyLobby=next.phase==='lobby'&&roomPlayerCount(next)>=3;
  if(!readyLobby)readyCuePending=false;
@@ -937,7 +945,7 @@ function accept(next,sentChat=false){
    previous?.players[player.seat]?.out===false).map(player=>player.seat));
   const phaseChanged=previous?.phase!==next.phase;
   const bidSubmitted=previous?.phase==='bid' && next.myBid!=null && previous.myBid==null;
-  render({freshSettlement:freshStep&&previous?.phase==='play',trickResolved:freshStep&&historyAdded===1,newRound,newPlay,placed,arrivals,newTurn,departures,phaseChanged,bidSubmitted});
+  render({freshSettlement:freshStep&&['play','teams-review'].includes(previous?.phase),trickResolved:freshStep&&historyAdded===1,newRound,newPlay,placed,arrivals,newTurn,departures,phaseChanged,bidSubmitted});
  }
  updateCountdown();
  updateSettlementProgress();
@@ -1126,7 +1134,8 @@ function receiveTurnCall(state){
  const storageKey=key+'-last-turn-call';
  if(localStorage.getItem(storageKey)===identity)return;
  localStorage.setItem(storageKey,identity);
- notice.textContent=state.phase==='bid'?'호출이 왔어요. 비딩을 제출해 주세요.':'호출이 왔어요. 내 차례입니다.';
+ notice.textContent=state.phase==='bid'?'호출이 왔어요. 비딩을 제출해 주세요.':
+  state.phase==='teams-review'?'호출이 왔어요. 미배분 카드 목록을 확인해 주세요.':'호출이 왔어요. 내 차례입니다.';
  notice.hidden=false;
  clearTimeout(turnCallTimer);
  turnCallTimer=setTimeout(()=>{notice.hidden=true},6_000);
@@ -1139,7 +1148,7 @@ async function action(type,value){
  const exitVersion=roomExitVersion;
  const next=await request({type,value,code:s.code,round:s.round,phase:s.phase,trick:s.trick??0});
  if(exitVersion!==roomExitVersion)return;
- if((type==='choose'||type==='next')&&!next.timedOut)playSound('confirm');
+ if((type==='choose'||type==='next'||type==='confirm-teams-review')&&!next.timedOut)playSound('confirm');
  if(type==='call-turn'&&playerCall(next,value)?.id===next.version){
   playSound('confirm');
   channel?.send({type:'broadcast',event:'turn-call',payload:{seat:value,version:next.version}});
@@ -1179,9 +1188,11 @@ function restoreLobbyView(){
  $('round-players').replaceChildren();
  updateEventPreview(null);
  for(const child of [...game.children])if(child.id!=='round-sidebar')child.remove();
- for(const id of ['settlement','trick-history','match-settings','mobile-chat','revealed-cards','presence-dialog']){
+ for(const id of ['settlement','trick-history','match-settings','mobile-chat','revealed-cards','teams-review-dialog','presence-dialog']){
   const dialog=$(id);if(dialog?.open)dialog.close();
  }
+ $('teams-review-list').replaceChildren();
+ $('teams-review-error').textContent='';
  $('turn-call-notice').hidden=true;
  $('chat-stack').hidden=true;
  $('room-chat').hidden=true;
@@ -1800,6 +1811,43 @@ function announceTurn(delay=0){
  const turnKey=s.code+':'+s.round+':'+s.trick+':'+s.me;
  if(announcedTurn!==turnKey&&playSound('turn',delay))announcedTurn=turnKey;
 }
+const teamsReviewDialog=$('teams-review-dialog');
+const teamsReviewButton=$('teams-review-confirm');
+teamsReviewDialog.addEventListener('cancel',event=>event.preventDefault());
+teamsReviewButton.onclick=async()=>{
+ if(teamsReviewButton.disabled)return;
+ const exitVersion=roomExitVersion;
+ const failure=$('teams-review-error');
+ failure.textContent='';
+ teamsReviewButton.disabled=true;
+ try{await action('confirm-teams-review')}
+ catch(e){
+  if(exitVersion===roomExitVersion){
+   failure.textContent=e.message;
+   await refresh();
+  }
+ }finally{teamsReviewButton.disabled=false}
+};
+function renderTeamsReview(state){
+ const list=$('teams-review-list');
+ if(!Array.isArray(state.teamsReviewCards)){
+  if(teamsReviewDialog.open)teamsReviewDialog.close();
+  list.replaceChildren();
+  $('teams-review-error').textContent='';
+  return;
+ }
+ if(teamsReviewDialog.open)return;
+ list.replaceChildren(...state.teamsReviewCards.map(card=>{
+  const item=el('li');
+  const face=el('span');face.setAttribute('role','img');cardFace(face,card);
+  item.append(face);
+  return item;
+ }));
+ if(!state.teamsReviewCards.length)list.append(el('li','이번 라운드에 남은 카드가 없어요.'));
+ $('teams-review-count').textContent='미배분 카드 '+state.teamsReviewCards.length+'장';
+ // Keep the settled cards in front until the owner has reviewed their list.
+ teamsReviewDialog.showModal();
+}
 let activeCardFlights=new Map();
 function render(motion={}){
  const animateCards=!document.hidden&&motionSetting.checked&&matchMedia('(prefers-reduced-motion:no-preference)').matches;
@@ -1810,7 +1858,8 @@ function render(motion={}){
  handObserver?.disconnect();
  clearTimeout(trickRevealTimer);
  const revealRemaining=trickRevealUntil-performance.now();
- const revealing=revealRemaining>0;
+ const reviewing=s.phase==='teams-review';
+ const revealing=!reviewing&&revealRemaining>0;
  if(revealing)trickRevealTimer=setTimeout(()=>{
   const myTurn=s.phase==='play'&&s.turn===s.me;
   render({nextTrick:s.phase==='play',newTurn:myTurn});
@@ -1949,12 +1998,12 @@ function render(motion={}){
  }
  const nameLine=el('div',undefined,'person-heading');
  nameLine.append(playerName);
- const needsCall=s.phase==='bid'?!p.submitted:s.phase==='play'&&p.seat===s.turn;
+ const needsCall=s.phase==='bid'?!p.submitted:reviewing?s.teamsReview.pending.includes(p.seat):s.phase==='play'&&p.seat===s.turn;
  if(needsCall&&p.seat!==s.me&&!p.left&&!p.out&&me&&!me.out&&!me.left){
   const call=btn('호출',()=>action('call-turn',p.seat),!!playerCall(s,p.seat),'none');
   call.className='turn-call-button';
   call.dataset.callSeat=p.seat;
-  call.setAttribute('aria-label',p.name+(s.phase==='bid'?'님에게 비딩 알리기':'님에게 차례 알리기'));
+  call.setAttribute('aria-label',p.name+(s.phase==='bid'?'님에게 비딩 알리기':reviewing?'님에게 카드 목록 확인 알리기':'님에게 차례 알리기'));
   nameLine.append(call);
  }
  profile.append(nameLine);
@@ -2025,16 +2074,21 @@ function render(motion={}){
   box.append(el('p','첫 선: '+starter.name+(starter.left?' (자동)':''),'first-lead-note'));
  }
  if(s.phase==='choose')heading(retiredWatching?'다른 참가자가 카드를 고르는 중':s.event.id===11?'오른쪽에 건넬 한 장':'공개할 한 장');
- const arena=s.phase==='play'?el('div',undefined,'play-arena'):null;
+ const arena=s.phase==='play'||reviewing?el('div',undefined,'play-arena'):null;
  const tableArea=arena?el('div',undefined,'table-area'):box;
  const handArea=s.hand.length&&!me.out?el('div',undefined,'hand-area'):box;
- if(s.phase==='play'){
+ if(s.phase==='play'||reviewing){
   const turnHeading=el('h2','트릭 '+s.trick+' / '+(s.trickCount??5),motion.nextTrick?'motion-next-trick':'');
   const mast=el('div',undefined,'trick-mast');
   mast.append(turnHeading);
-  mast.append(el('p',revealing?'트릭 결과를 확인하는 중이에요.':s.turn===s.me?'내 차례입니다. 카드를 한 장 내세요.':name(s.turn)+' 차례입니다.',s.turn===s.me?'turn-banner my-turn'+(motion.newTurn&&!revealing?' motion-turn':''):'turn-banner'));
+  if(reviewing){
+   const names=s.teamsReview.pending.map(seat=>s.players[seat].name).join(', ');
+   const waiting=el('p',names+' 님이 미배분 카드 목록을 확인할 때까지 기다려요.','turn-banner');
+   waiting.setAttribute('role','status');
+   mast.append(waiting);
+  }else mast.append(el('p',revealing?'트릭 결과를 확인하는 중이에요.':s.turn===s.me?'내 차례입니다. 카드를 한 장 내세요.':name(s.turn)+' 차례입니다.',s.turn===s.me?'turn-banner my-turn'+(motion.newTurn&&!revealing?' motion-turn':''):'turn-banner'));
   box.append(mast);
-  if(!revealing){
+  if(!revealing&&!reviewing){
    const leadCard=s.table.find(play=>play.card<52)?.card;
    const lead=leadCard===undefined?null:symbols[Math.floor(leadCard/13)];
    const leader=s.tableLeader;
@@ -2100,11 +2154,11 @@ function render(motion={}){
   const reason=(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1,s.trickCount,s.balanceRulesV1);
   return h.nextLead===undefined?reason:reason+' 스테이플러 수집가 효과로 '+s.players[h.nextLead].name+'님이 다음 트릭을 시작해요.';
  });
- if(results.length && (['play','bid-revision'].includes(s.phase) || (!s.forfeitEnd&&!s.agreedRetirement && ['score','end'].includes(s.phase)))){
+ if(results.length && (['play','teams-review','bid-revision'].includes(s.phase) || (!s.forfeitEnd&&!s.agreedRetirement && ['score','end'].includes(s.phase)))){
   const last=s.history.at(-1);
-  if(revealing){
+  if(revealing||reviewing){
    const result=el('section',undefined,'last-trick');
-   result.append(el('h3','직전 트릭'));
+   result.append(el('h3',reviewing?'트릭 결과':'직전 트릭'));
    const cards=el('div',undefined,'cards trick-table');
    for(const [index,entry] of last.table.entries()){
     const winner=entry.seat===last.winner;
@@ -2219,7 +2273,7 @@ function render(motion={}){
    }
   }
  }
- if(['choose','bid-revision','play','score','end'].includes(s.phase))board.before(actionPanel);
+ if(['choose','bid-revision','play','teams-review','score','end'].includes(s.phase))board.before(actionPanel);
  if(s.phase==='play' && s.turn===s.me && !me.out && s.hand.includes(61) && !(s.table.at(-1)?.card<52)){
   const reason=s.hand.length===1?'마지막 한 장이라 복사 효과 없이 낼 수 있어요.':s.table.length?'바로 앞이 특수 카드라 지금은 복사할 수 없어요.':'첫 카드로는 복사할 대상이 없어요.';
   box.append(el('p','최종_진짜최종 · '+reason,'rule-hint'));
@@ -2274,6 +2328,7 @@ function render(motion={}){
   nextFlights.set(key,{...flight,animation});
  }
  activeCardFlights=nextFlights;
+ renderTeamsReview(s);
 }
 let listing=false, directoryState=null, knownRooms=new Set();
 let directoryRefreshTimer, refreshAfterListing=false;
