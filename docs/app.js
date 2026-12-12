@@ -4,7 +4,7 @@ import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1'
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=hair-mask1';
 import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents,cardRulesV2Catalog,balanceRulesCatalog,bidRewardCatalog,fullBidRewardCatalog} from './catalog-events.js?v=resignation-outcomes1';
 import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels,stressValue,negativeStressStamp,resignationReason,retirementRecap} from './race-summary.mjs?v=resignation-outcomes1';
-import {cardArrivals,cardFlight} from './card-arrival.mjs?v=placement3';
+import {cardArrivals,cardFlight,zeroBidBreak} from './card-arrival.mjs?v=zero-bid-ink1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
 import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=default-volumes1';
@@ -13,20 +13,26 @@ const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
 const musicInput=$('music-volume'), musicValue=$('music-value');
 const motionSetting=$('game-motion');
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const gameMotionAllowed=()=>motionSetting.checked&&!reducedMotion.matches;
 const gameMotionKey='resignation-king-game-motion';
 motionSetting.checked=localStorage.getItem(gameMotionKey)!=='off';
 function updateGameMotion(){
- document.documentElement.dataset.gameMotion=motionSetting.checked?'on':'off';
+ document.documentElement.dataset.gameMotion=gameMotionAllowed()?'on':'off';
 }
 updateGameMotion();
 motionSetting.onchange=()=>{
  localStorage.setItem(gameMotionKey,motionSetting.checked?'on':'off');
+ syncGameMotion();
+};
+function syncGameMotion(){
  updateGameMotion();
- if(!motionSetting.checked){
+ if(!gameMotionAllowed()){
   for(const {animation} of activeCardFlights.values())animation.cancel();
   activeCardFlights.clear();
  }
-};
+}
+reducedMotion.addEventListener('change',syncGameMotion);
 const musicTrack=$('music-track'), musicNext=$('music-next'), musicPause=$('music-pause');
 const musicDialog=$('music-list-dialog'), musicListOpen=$('music-list-open'), musicListStatus=$('music-list-status');
 let musicSelection=0;
@@ -871,7 +877,23 @@ $('chat-form').onsubmit=async event=>{
 };
 let trickRevealUntil=0;
 const trickRevealMs=2850;
-let trickRevealTimer;
+let trickRevealTimer, zeroBidTimer, zeroBidCue;
+function clearZeroBidCue(){
+ clearTimeout(zeroBidTimer);
+ zeroBidCue=undefined;
+ game.querySelectorAll('.zero-bid-seal').forEach(node=>node.remove());
+}
+function showZeroBidCue(cue){
+ clearZeroBidCue();
+ zeroBidCue=cue;
+ zeroBidTimer=setTimeout(clearZeroBidCue,1250);
+}
+function zeroBidSeal(fresh){
+ const stamp=el('span',undefined,'zero-bid-seal'+(fresh?' zero-bid-fresh':''));
+ if(fresh)stamp.setAttribute('role','status');
+ stamp.append(el('span','0비딩'),' ',el('span','깨짐'));
+ return stamp;
+}
 function queueRoomRefresh(forTurnCall=false){
  if(polling){
   roomUpdatePending=true;
@@ -926,9 +948,12 @@ function accept(next,sentChat=false){
  const first=!s, {version,serverNow,waiting,signalTopic,chat,...screen}=next;
  const sameRound=s?.code===next.code && s.round===next.round;
  const historyAdded=(next.history?.length??0)-(s?.history?.length??0);
- const freshStep=sameRound && version>s.version && historyAdded>=0 && historyAdded<=1 &&
-  !skipRoomMotion && !document.hidden && performance.now()-synchronizedAt<realtimeQuietMs+roomPollMs;
+ const freshScene=!!s&&!skipRoomMotion&&!document.hidden&&performance.now()-synchronizedAt<realtimeQuietMs+roomPollMs;
+ const freshStep=sameRound&&freshScene&&version>s.version&&historyAdded>=0&&historyAdded<=1;
  skipRoomMotion=document.hidden;
+ if(!sameRound||document.hidden||(!freshStep&&version!==s?.version))clearZeroBidCue();
+ const broken=freshStep?zeroBidBreak(s,next):null;
+ if(broken)showZeroBidCue(broken);
  const previous=s&&Object.fromEntries(Object.entries(s).filter(([field])=>!['version','serverNow','waiting','signalTopic','chat'].includes(field)));
 
  if(s?.code!==next.code || s.round!==next.round || (s.phase==='teams-review'&&next.phase!=='teams-review') || (!freshStep && version!==s?.version))trickRevealUntil=0;
@@ -950,16 +975,16 @@ function accept(next,sentChat=false){
  updateRoomGuide(next);
  renderChat(chat??[],version,sentChat);
  if(!previous||JSON.stringify(screen)!==JSON.stringify(previous)){
-  const newRound=next.round>0 && (!previous||next.round!==previous.round);
-  const newPlay=next.phase==='play' && previous?.phase!=='play';
+  const newRound=freshScene&&previous?.code===next.code&&next.round===previous.round+1;
+  const newPlay=freshStep&&next.phase==='play'&&previous?.phase!=='play';
   const arrivals=cardArrivals(freshStep?previous:null,next), placed=arrivals.live.length>0;
   const newTurn=next.phase==='play' && next.turn===next.me &&
    (newPlay||next.trick!==previous?.trick||next.turn!==previous?.turn);
-  const departures=new Set(next.players.filter(player=>player.out && player.stress>=(next.stressLimit??10) &&
+  const departures=new Set(next.players.filter(player=>freshStep&&player.out && player.stress>=(next.stressLimit??10) &&
    previous?.players[player.seat]?.out===false).map(player=>player.seat));
-  const phaseChanged=previous?.phase!==next.phase;
+  const phaseChanged=freshScene&&previous?.phase!==next.phase;
   const bidSubmitted=previous?.phase==='bid' && next.myBid!=null && previous.myBid==null;
-  render({freshSettlement:freshStep&&['play','teams-review'].includes(previous?.phase),trickResolved:freshStep&&historyAdded===1,newRound,newPlay,placed,arrivals,newTurn,departures,phaseChanged,bidSubmitted});
+  render({freshZeroBid:!!broken,freshSettlement:freshStep&&['play','teams-review'].includes(previous?.phase),trickResolved:freshStep&&historyAdded===1,newRound,newPlay,placed,arrivals,newTurn,departures,phaseChanged,bidSubmitted});
  }
  updateCountdown();
  updateSettlementProgress();
@@ -1192,6 +1217,7 @@ function restoreLobbyView(){
  $('settlement-retirement-vote').replaceChildren();
  for(const timer of [trickRevealTimer,turnCallTimer])clearTimeout(timer);
  trickRevealUntil=0;
+ clearZeroBidCue();
  closeNote();
  handObserver?.disconnect();
  for(const {animation} of activeCardFlights.values())animation.cancel();
@@ -1279,10 +1305,21 @@ function eventTitle(tag,id,title){
  }else heading.textContent=title;
  return heading;
 }
+function eventIllustration(id,preview=false,animate=false){
+ if(id===34)return eventTextArt();
+ const image=el('img',undefined,preview?'event-preview-image':undefined);
+ image.alt='';image.decoding='async';image.hidden=true;
+ image.addEventListener('load',()=>{
+  image.hidden=false;
+  if(animate&&!document.hidden&&gameMotionAllowed())image.classList.add('event-art-arrival');
+ },{once:true});
+ image.addEventListener('error',()=>image.remove(),{once:true});
+ loadEventArt(id,image);
+ return image;
+}
 async function loadEventArt(id,image){
  if(updatedEventArt[id]||id>=31){
   image.src=updatedEventArt[id]||'./events/'+id+'.webp'+(id===32?'?v=leave-empty-seats1':'');
-  image.hidden=false;
   return;
  }
  const code=s.code, key=code+'-'+id;
@@ -1294,12 +1331,10 @@ async function loadEventArt(id,image){
  }
  const source=await eventImages.get(key);
  image.src=source||'./events/'+id+'.webp';
- image.hidden=false;
 }
 function eventPanel(id, title, rule, round){
  const card=el('article',undefined,'comic-event');
- const img=id===34?eventTextArt():el('img');
- if(id!==34){img.alt='';img.decoding='async';img.hidden=true;loadEventArt(id,img)}
+ const img=eventIllustration(id);
  const text=el('div',undefined,'comic-caption');
  const label=([20,28,30].includes(id)?'팀장':id<16||id===25||id===26||id===29||id>=31?'대표':'부대표')+' 이벤트';
  text.append(el('small',round?round+'라운드 · '+label:label),
@@ -1332,24 +1367,24 @@ document.addEventListener('pointerdown',event=>{
  if(!eventPreview.contains(event.target)&&!eventDetails.contains(event.target))closeEventDetails();
 });
 document.addEventListener('keydown',event=>{if(event.key==='Escape')closeEventDetails()});
-function updateEventPreview(event,round,code){
- const key=event?code+':'+round+':'+event.id+':'+event.text:'';
- if(eventPreview.dataset.eventKey===key)return;
+function updateEventPreview(event,round,code,animate){
+ const key=event?code+':'+round+':'+event.id:'';
+ if(eventPreview.dataset.eventKey===key){
+  if(!event||eventPreview.dataset.eventRule===event.text)return;
+  eventPreview.dataset.eventRule=event.text;
+  closeEventDetails();
+  eventDetails.replaceChildren();
+  eventPreview.querySelector('.event-preview-rule').textContent=stressText(roundEventSummary(event));
+  return;
+ }
  closeEventDetails();
  eventPreview.dataset.eventKey=key;
+ eventPreview.dataset.eventRule=event?.text??'';
  eventDetails.replaceChildren();
  eventPreview.replaceChildren();
  eventPreview.hidden=!event;
  if(!event)return;
- const image=event.id===34?eventTextArt():el('img',undefined,'event-preview-image');
- if(event.id!==34){
-  image.alt='';image.decoding='async';image.hidden=true;
-  image.addEventListener('load',()=>{
-   if(!document.hidden)image.classList.add('event-art-arrival');
-  },{once:true});
-  image.addEventListener('error',()=>{image.hidden=true},{once:true});
-  loadEventArt(event.id,image);
- }
+ const image=eventIllustration(event.id,true,animate);
  const caption=el('div',undefined,'event-preview-caption');
  const title=el('button',event.title,'event-summary-trigger');
  title.type='button';title.dataset.sound='none';
@@ -1357,7 +1392,7 @@ function updateEventPreview(event,round,code){
  title.setAttribute('aria-expanded','false');
  caption.append(title);
  if(eventFlavor[event.id])caption.append(el('p',eventFlavor[event.id],'card-flavor'));
- caption.append(el('p',stressText(roundEventSummary(event))));
+ caption.append(el('p',stressText(roundEventSummary(event)),'event-preview-rule'));
  eventPreview.append(image,caption);
 }
 function trumpSuit(event,trick,trickCount=5){
@@ -1753,7 +1788,7 @@ function renderSettlement(state,title,players,freshSettlement,ranking){
   setTimeout(()=>{
    if(settlementKey===key && !dialog.open && !$('collection').open){
     dialog.showModal();
-    if(freshSettlement && notice && !document.hidden && motionSetting.checked){
+    if(freshSettlement && notice && !document.hidden && gameMotionAllowed()){
      notice.animate([{backgroundColor:'#ffd45c',boxShadow:'inset 0 0 0 2px #b1801c'},{backgroundColor:'#fff2c6',boxShadow:'inset 0 0 0 0 transparent'}],{duration:850,easing:'ease-out'});
     }
    }
@@ -1913,7 +1948,7 @@ function renderTeamsReview(state){
 }
 let activeCardFlights=new Map();
 function render(motion={}){
- const animateCards=!document.hidden&&motionSetting.checked&&matchMedia('(prefers-reduced-motion:no-preference)').matches;
+ const animateCards=!document.hidden&&gameMotionAllowed();
  const ownArrival=animateCards&&(motion.arrivals?.live.includes(s.me)?s.table:
   motion.arrivals?.completed.includes(s.me)?s.history.at(-1)?.table:undefined)?.find(entry=>entry.seat===s.me);
  const ownOrigin=ownArrival&&game.querySelector('.hand-cards [data-card="'+ownArrival.card+'"]')?.getBoundingClientRect();
@@ -1923,6 +1958,7 @@ function render(motion={}){
  const revealRemaining=trickRevealUntil-performance.now();
  const reviewing=s.phase==='teams-review';
  const revealing=!reviewing&&revealRemaining>0;
+ const cueOnCard=zeroBidCue&&(revealing||reviewing)&&zeroBidCue.number===s.history.length;
  if(revealing)trickRevealTimer=setTimeout(()=>{
   const myTurn=s.phase==='play'&&s.turn===s.me;
   render({nextTrick:s.phase==='play',newTurn:myTurn});
@@ -1942,7 +1978,7 @@ function render(motion={}){
  game.dataset.stage=s.phase==='lobby'?'lobby':'match';
  game.dataset.phase=s.phase;
  const eventKey=s.event?s.code+':'+s.round+':'+s.event.id:null;
- updateEventPreview(s.event,s.round,s.code);
+ updateEventPreview(s.event,s.round,s.code,motion.newRound);
  const tableCards=[], seatSources=new Map();
  const trackFlight=(entry,element,trick,fresh)=>{
   if(animateCards)tableCards.push({entry,element,fresh,key:[s.code,s.round,trick,entry.seat,entry.card].join(':')});
@@ -2070,6 +2106,7 @@ function render(motion={}){
   nameLine.append(call);
  }
  profile.append(nameLine);
+ if(zeroBidCue?.deferred&&zeroBidCue.seat===p.seat&&!cueOnCard)profile.append(zeroBidSeal(motion.freshZeroBid));
  if(rankTitle&&!s.outcomesV1){
   const badge=resultBadge(rankTitle);
   badge.classList.add('profile-result-badge');
@@ -2239,6 +2276,7 @@ function render(motion={}){
     const winner=entry.seat===last.winner;
     const item=el('div',undefined,'trick-entry'+(winner?' winning-card':''));
     item.style.setProperty('--sweep-delay',(1450+index*100-(trickRevealMs-revealRemaining))+'ms');
+    const broken=winner&&cueOnCard&&zeroBidCue.seat===entry.seat;
     if(winner&&motion.trickResolved)item.classList.add('trick-victory-fresh');
     const card=el('span');card.setAttribute('role','img');cardFace(card,entry.card);
     if(!last.voided&&last.table.some(play=>play.holds===entry.seat))item.append(el('strong','보류','hold-stamp'));
@@ -2251,6 +2289,7 @@ function render(motion={}){
      caption.append(el('span',playedBy+' · ','trick-victory-player'),stamp);
     }
     item.append(card,caption);
+    if(broken)item.append(zeroBidSeal(motion.freshZeroBid));
     cards.append(item);
     trackFlight(entry,card,s.history.length,motion.arrivals?.completed.includes(entry.seat));
    }

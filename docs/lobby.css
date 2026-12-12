@@ -1471,3 +1471,24 @@ body header .music-player :is(#music-pause,#music-next) {
 .resignation-recap-cards .playing-card { display:block; width:min(100%,56px); }
 .ranking-identity { display:flex; align-items:center; gap:6px; min-width:0; }
 #settlement .ranking-identity .player-avatar { position:relative; flex:0 0 44px; width:44px; height:44px; }
+
+.zero-bid-seal {
+ display:inline-flex; justify-content:center; align-items:center; gap:2px; width:max-content; max-width:100%;
+ padding:1px 2px; border:1px solid #9c3423; border-radius:2px; background:#fff4ddf2;
+ color:#842b1d; font-size:clamp(9px,1.4vw,13px); font-weight:900; line-height:1; white-space:nowrap;
+ pointer-events:none;
+}
+.trick-entry > .zero-bid-seal {
+ position:absolute; z-index:2; top:20%; left:50%; translate:-50% 0;
+ rotate:-8deg; box-sizing:border-box; max-width:calc(100% - 2px);
+}
+html[data-game-motion=on] .zero-bid-fresh { animation:zero-bid-ink .22s ease-out both; }
+@keyframes zero-bid-ink {
+ from { opacity:.25; scale:1.14; }
+ to { opacity:1; scale:1; }
+}
+@media(max-width:520px) {
+ .trick-entry > .zero-bid-seal { display:grid; gap:0; padding:0 1px; }
+}
+html[data-game-motion=on] .motion-bids .public-bid-line { animation:event-enter .38s ease-out both; }
+#round-event-details .comic-event:not(:has(img,.event-text-art)) { grid-template-columns:minmax(0,1fr); }
