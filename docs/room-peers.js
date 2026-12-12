@@ -6,7 +6,7 @@ const utf8=new TextEncoder();
 export const peerSyncAvailable=typeof RTCPeerConnection==='function'&&!!globalThis.crypto?.subtle;
 
 export function publicRoomSnapshot(snapshot){
- const {me,hand,legal,myBid,spectating,peerKey,peerTag,peerProof,signalTopic,...shared}=snapshot;
+ const {me,hand,legal,myBid,spectating,peerKey,peerTag,peerProof,signalTopic,teamsReviewCards,...shared}=snapshot;
  return shared;
 }
 

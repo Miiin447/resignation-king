@@ -1441,3 +1441,22 @@ body header .music-player :is(#music-pause,#music-next) {
 @media(max-width:760px) {
  #game[data-stage=match] #round-players .resignation-stamp { top:56%; max-width:calc(100% - 6px); padding:0 1px; font-size:7.5px; }
 }
+
+#game[data-phase=teams-review] .last-trick .trick-entry { animation:none; }
+#teams-review-dialog { width:min(680px,calc(100% - 20px)); max-height:calc(100dvh - 20px); box-sizing:border-box; }
+#teams-review-dialog[open] { display:flex; flex-direction:column; gap:8px; overflow:hidden; }
+#teams-review-dialog h2, #teams-review-dialog p { margin:0; }
+#teams-review-list {
+ display:grid; grid-template-columns:repeat(auto-fit,minmax(60px,1fr)); gap:8px;
+ min-height:0; overflow:auto; overscroll-behavior:contain; padding:4px; margin:0; list-style:none;
+}
+#teams-review-list .playing-card { display:block; width:100%; max-width:96px; margin-inline:auto; }
+#teams-review-list li { min-width:0; }
+#teams-review-list li:only-child { grid-column:1 / -1; }
+.teams-review-footer { display:grid; gap:6px; }
+#teams-review-error:empty { display:none; }
+@media (max-width:400px){
+ #teams-review-dialog { padding:12px; }
+ #teams-review-dialog h2 { font-size:17px; }
+ #teams-review-dialog p { font-size:13px; }
+}
