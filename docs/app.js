@@ -1857,7 +1857,11 @@ function playerAvatar(player,portrait,newDeparture,stressLimit,hasFinalTitle,str
  const retired=finalTitle==='퇴사 성공'||(!hasFinalTitle&&player.out&&stress>=stressLimit);
  const stamp=retired?'사직 수리':finalTitle||stressStamp;
  if(stamp){
-  const badge=el('strong',stamp,'resignation-stamp');
+  const badge=el('strong',undefined,'resignation-stamp');
+  for(const [i,word] of stamp.split(' ').entries()){
+   if(i)badge.append(' ');
+   badge.append(el('span',word));
+  }
   if(retired&&newDeparture)badge.classList.add('motion-stamp');
   if(!retired)badge.classList.add(stamp==='임원 후보'||stamp==='임원 등기'?'candidate-avatar-stamp':'employee-avatar-stamp');
   avatar.append(badge);
