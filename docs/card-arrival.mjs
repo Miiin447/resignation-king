@@ -26,3 +26,24 @@ export function cardFlight(source,dest,own,index=0){
   options:{duration:320,delay:Math.min(index,3)*28,easing:'cubic-bezier(.18,.76,.32,1)',fill:'backwards'}
  };
 }
+
+// A zero bid can only break on a server-confirmed win and the final public bid.
+export function zeroBidBreak(previous,next){
+ if(!previous||previous.code!==next.code||previous.round!==next.round||
+    (!next.exitRace&&!next.zeroBidRisk)||next.forfeitEnd||next.agreedRetirement)return null;
+ const history=next.history??[], oldCount=previous.history?.length??0;
+ const added=history.length-oldCount;
+ if(added<0||added>1||!['play','teams-review','score','end'].includes(next.phase))return null;
+ const feedback=next.event?.id===28;
+ if(feedback&&history.length===1&&next.phase==='teams-review')return null;
+ // The first win may already be in history when bid revisions are published.
+ const published=feedback&&['bid-revision','teams-review'].includes(previous.phase)&&
+  oldCount===1&&history.length>=1&&next.phase!=='teams-review';
+ const index=published?0:added===1?history.length-1:-1;
+ if(index<0)return null;
+ const result=history[index], seat=result?.winner;
+ if(result?.voided||!Number.isInteger(seat)||!result.table?.some(entry=>entry.seat===seat)||
+    next.players?.[seat]?.bid!==0||next.players[seat].left)return null;
+ if(history.slice(0,index).some(trick=>!trick.voided&&trick.winner===seat))return null;
+ return {seat,number:index+1,deferred:published};
+}
