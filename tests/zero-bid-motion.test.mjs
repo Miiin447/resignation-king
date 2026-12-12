@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {zeroBidBreak} from '../docs/card-arrival.mjs';
+import {wordTrapRecipient,zeroBidBreak} from '../docs/card-arrival.mjs';
 
 const trick=(winner,voided=false)=>({winner,voided,table:[{seat:0,card:1},{seat:1,card:2}]});
 const state=(overrides={})=>({code:'ROOM',round:2,phase:'play',event:{id:23},exitRace:true,
@@ -40,4 +40,15 @@ test('AI revision defers through Teams and uses only the newly published final b
   assert.deepEqual(zeroBidBreak(changedToZero,next),{seat:0,number:1,deferred:true});
   assert.equal(zeroBidBreak(next,next),null);
  }
+});
+
+
+test('word-trap cue requires an actual event award on the resolved table',()=>{
+ const wordTrap=state({event:{id:25}});
+ const result={...trick(0),stressEffects:[{seat:0,card:64,amount:1},{seat:1,amount:1}]};
+ assert.equal(wordTrapRecipient(wordTrap,result),1);
+ assert.equal(wordTrapRecipient(state(),result),undefined);
+ assert.equal(wordTrapRecipient(wordTrap,{...result,voided:true}),undefined);
+ assert.equal(wordTrapRecipient(wordTrap,{...result,stressEffects:result.stressEffects.slice(0,1)}),undefined);
+ assert.equal(wordTrapRecipient(wordTrap,{...result,stressEffects:[{seat:3,amount:1}]}),undefined);
 });
