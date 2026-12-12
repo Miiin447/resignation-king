@@ -5,6 +5,7 @@ import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.j
 import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents,cardRulesV2Catalog,balanceRulesCatalog,bidRewardCatalog,fullBidRewardCatalog} from './catalog-events.js?v=resignation-outcomes1';
 import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels,stressValue,negativeStressStamp,resignationReason,retirementRecap} from './race-summary.mjs?v=resignation-outcomes1';
 import {cardArrivals,cardFlight,zeroBidBreak,wordTrapRecipient} from './card-arrival.mjs?v=trick-result1';
+import {pressStamp,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=physical-press1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
 import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=default-volumes1';
@@ -13,6 +14,10 @@ const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
 const musicInput=$('music-volume'), musicValue=$('music-value');
 const motionSetting=$('game-motion');
+$('settlement').addEventListener('close',()=>{
+ rankingStamps.cancel();
+ stopStampPresses($('settlement'));
+});
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const gameMotionAllowed=()=>motionSetting.checked&&!reducedMotion.matches;
 const gameMotionKey='resignation-king-game-motion';
@@ -30,6 +35,7 @@ function syncGameMotion(){
  if(!gameMotionAllowed()){
   for(const {animation} of activeCardFlights.values())animation.cancel();
   activeCardFlights.clear();
+  cancelStampMotion();
  }
 }
 reducedMotion.addEventListener('change',syncGameMotion);
@@ -881,6 +887,17 @@ let trickRevealUntil=0;
 const trickRevealMs=2850;
 const trickCardsLandMs=410;
 let trickRevealTimer, zeroBidTimer, zeroBidCue;
+const tableStamps=stampTimeline(), avatarStamps=stampTimeline(), rankingStamps=stampTimeline();
+const canPressStamp=()=>!document.hidden&&gameMotionAllowed();
+function cancelStampMotion(){
+ for(const timeline of [tableStamps,avatarStamps,rankingStamps])timeline.cancel();
+ stopStampPresses(document.documentElement);
+}
+function tableStamp(ink,slot,number,seat,fresh,started,body=true){
+ const at=tableStamps.observe(slot+':'+number+':'+seat,true,fresh&&canPressStamp(),started);
+ if(canPressStamp())pressStamp(ink,at,body);
+ return ink;
+}
 function clearZeroBidCue(){
  clearTimeout(zeroBidTimer);
  zeroBidCue=undefined;
@@ -896,7 +913,7 @@ function showZeroBidCue(cue){
  zeroBidTimer=setTimeout(clearZeroBidCue,cue.deferred?1250:trickRevealMs);
 }
 function zeroBidSeal(fresh){
- const stamp=el('span',undefined,'zero-bid-seal'+(fresh?' zero-bid-fresh':''));
+ const stamp=el('span',undefined,'zero-bid-seal');
  if(fresh)stamp.setAttribute('role','status');
  stamp.append(el('span','0비딩'),' ',el('span','깨짐'));
  return stamp;
@@ -958,7 +975,12 @@ function accept(next,sentChat=false){
  const freshScene=!!s&&!skipRoomMotion&&!document.hidden&&performance.now()-synchronizedAt<realtimeQuietMs+roomPollMs;
  const freshStep=sameRound&&freshScene&&version>s.version&&historyAdded>=0&&historyAdded<=1;
  skipRoomMotion=document.hidden;
- if(!sameRound||document.hidden||(!freshStep&&version!==s?.version))clearZeroBidCue();
+ if(!sameRound||document.hidden||(!freshStep&&version!==s?.version)){
+  clearZeroBidCue();
+  tableStamps.clear();
+  cancelStampMotion();
+ }
+ if(s?.code!==next.code){avatarStamps.clear();rankingStamps.clear();}
  const broken=freshStep?zeroBidBreak(s,next):null;
  if(broken)showZeroBidCue(broken);
  const previous=s&&Object.fromEntries(Object.entries(s).filter(([field])=>!['version','serverNow','waiting','signalTopic','chat'].includes(field)));
@@ -987,11 +1009,9 @@ function accept(next,sentChat=false){
   const arrivals=cardArrivals(freshStep?previous:null,next), placed=arrivals.live.length>0;
   const newTurn=next.phase==='play' && next.turn===next.me &&
    (newPlay||next.trick!==previous?.trick||next.turn!==previous?.turn);
-  const departures=new Set(next.players.filter(player=>freshStep&&player.out && player.stress>=(next.stressLimit??10) &&
-   previous?.players[player.seat]?.out===false).map(player=>player.seat));
   const phaseChanged=freshScene&&previous?.phase!==next.phase;
   const bidSubmitted=previous?.phase==='bid' && next.myBid!=null && previous.myBid==null;
-  render({freshZeroBid:!!broken,freshSettlement:freshStep&&['play','teams-review'].includes(previous?.phase),trickResolved:freshStep&&historyAdded===1,newRound,newPlay,placed,arrivals,newTurn,departures,phaseChanged,bidSubmitted});
+  render({freshZeroBid:!!broken,freshSettlement:freshStep&&['play','teams-review'].includes(previous?.phase),trickResolved:freshStep&&historyAdded===1,newRound,newPlay,placed,arrivals,newTurn,freshStamps:freshStep||newRound,phaseChanged,bidSubmitted});
  }
  updateCountdown();
  updateSettlementProgress();
@@ -1225,6 +1245,8 @@ function restoreLobbyView(){
  for(const timer of [trickRevealTimer,turnCallTimer])clearTimeout(timer);
  trickRevealUntil=0;
  clearZeroBidCue();
+ cancelStampMotion();
+ for(const timeline of [tableStamps,avatarStamps,rankingStamps])timeline.clear();
  closeNote();
  handObserver?.disconnect();
  for(const {animation} of activeCardFlights.values())animation.cancel();
@@ -1713,7 +1735,7 @@ function resultBadge(title){
  const color={'임원 등기':'','팀장 진급':' team-lead-badge','만년 PM':' pm-badge','퇴사 성공':' retired-badge'}[title];
  return el('span',title,'executive-badge'+color);
 }
-function renderRanking(state,{rows,labels}){
+function renderRanking(state,{rows,labels},freshStamps,pressAt){
  const ranking=$('settlement-ranking');
  const list=el('ol',undefined,'ranking-list');
  for(const {player,rank,tied,winner} of rows){
@@ -1725,7 +1747,15 @@ function renderRanking(state,{rows,labels}){
   if(badge)name.append(resultBadge(badge));
   const place=rank===null?'퇴사':(tied?'공동 ':'')+rank+'위';
   const identity=state.outcomesV1&&state.phase==='end'&&badge?el('div',undefined,'ranking-identity'):name;
-  if(identity!==name)identity.append(playerAvatar(player,roomAvatars(state.code)[player.seat],false,state.stressLimit,false,'',badge),name);
+  if(identity!==name){
+   const portrait=playerAvatar(player,roomAvatars(state.code)[player.seat],state.stressLimit,false,'',badge);
+   const ink=portrait.querySelector('.resignation-stamp');
+   // A newly retired employee can appear in both surfaces in the same result.
+   const fresh=freshStamps&&(badge!=='퇴사 성공'||avatarStamps.justPressed(player.seat,performance.now()));
+   const at=rankingStamps.observe(player.seat+':'+ink.textContent,ink.textContent,fresh&&canPressStamp(),pressAt);
+   if(canPressStamp())pressStamp(ink,at);
+   identity.append(portrait,name);
+  }
   row.append(el('strong',place,'ranking-place'),identity,el('span','스트레스 '+stressValue(player.stress),'ranking-stress'));
   list.append(row);
  }
@@ -1764,14 +1794,14 @@ function renderResignationReasons(state,players){
  }
  return block;
 }
-function renderSettlement(state,title,players,freshSettlement,ranking){
+function renderSettlement(state,title,players,freshSettlement,ranking,freshStamps){
  const dialog=$('settlement');
  const final=state.phase==='end';
  dialog.classList.toggle('final-result',final);
  const key=state.code+':'+state.round+':'+state.phase;
  const votePanel=retirementVotePanel(state);
  $('settlement-retirement-vote').replaceChildren(...(votePanel?[votePanel]:[]));
- renderRanking(state,ranking);
+ renderRanking(state,ranking,freshStamps,Math.max(performance.now(),trickRevealUntil));
  if(settlementKey!==key){
   settlementKey=key;
   $('settlement-error').textContent='';
@@ -1893,7 +1923,7 @@ function roomAvatars(code){
  }
  return portraits;
 }
-function playerAvatar(player,portrait,newDeparture,stressLimit,hasFinalTitle,stressStamp,finalTitle){
+function playerAvatar(player,portrait,stressLimit,hasFinalTitle,stressStamp,finalTitle){
  const avatar=el('div',undefined,'player-avatar');
  const stress=player.stress;
  const [tired,high,critical]=stressLimit===3?[1,2,3]:stressLimit===5?[2,3,4]:stressLimit===6?[2,4,5]:[3,6,9];
@@ -1912,7 +1942,6 @@ function playerAvatar(player,portrait,newDeparture,stressLimit,hasFinalTitle,str
    if(i)badge.append(' ');
    badge.append(el('span',word));
   }
-  if(retired&&newDeparture)badge.classList.add('motion-stamp');
   if(!retired)badge.classList.add(stamp==='임원 후보'||stamp==='임원 등기'?'candidate-avatar-stamp':'employee-avatar-stamp');
   avatar.append(badge);
  }
@@ -2110,7 +2139,10 @@ function render(motion={}){
  const rankLabels=finalRankLabels(s,rankingRows);
  for(const p of s.players){const item=el('div',undefined,'person'+(p.seat===s.me?' mine':'')), profile=el('div',undefined,'person-copy');
  const rankTitle=rankLabels.get(p.seat);
- const avatar=playerAvatar(p,portraits[p.seat],motion.departures?.has(p.seat),stressLimit,!!rankTitle,negativeStressStamp(s,p),s.outcomesV1?rankTitle:undefined);
+ const avatar=playerAvatar(p,portraits[p.seat],stressLimit,!!rankTitle,negativeStressStamp(s,p),s.outcomesV1?rankTitle:undefined);
+ const ink=avatar.querySelector('.resignation-stamp');
+ const avatarPress=avatarStamps.observe(p.seat,ink?.textContent??'',motion.freshStamps&&animateCards,performance.now());
+ if(ink&&animateCards)pressStamp(ink,avatarPress);
  seatSources.set(p.seat,avatar);
  item.append(avatar,profile);
  const playerName=el('strong',name(p.seat)+(p.seat===s.me?' (나)':''));
@@ -2134,7 +2166,9 @@ function render(motion={}){
   nameLine.append(call);
  }
  profile.append(nameLine);
- if(zeroBidCue?.deferred&&zeroBidCue.seat===p.seat&&!cueOnCard)profile.append(zeroBidSeal(motion.freshZeroBid));
+ if(zeroBidCue?.deferred&&zeroBidCue.seat===p.seat&&!cueOnCard){
+  profile.append(tableStamp(zeroBidSeal(motion.freshZeroBid),'zero',zeroBidCue.number,p.seat,motion.freshZeroBid,performance.now()));
+ }
  if(rankTitle&&!s.outcomesV1){
   const badge=resultBadge(rankTitle);
   badge.classList.add('profile-result-badge');
@@ -2257,7 +2291,10 @@ function render(motion={}){
      played.classList.add('table-front-runner');
      caption.prepend(el('span','선두','leader-tag'));
     }
-    if(!s.tableVoiding&&s.table.some(entry=>entry.holds===t.seat))played.append(el('strong','보류','hold-stamp'));
+    if(!s.tableVoiding&&s.table.some(entry=>entry.holds===t.seat)){
+     played.append(tableStamp(el('strong','보류','hold-stamp'),'hold',s.trick,t.seat,
+      motion.arrivals?.live.length>0,performance.now()+trickCardsLandMs));
+    }
     played.append(withCardNote(t.card,card),caption);
     table.append(played);
     trackFlight(t,card,s.trick,motion.arrivals?.live.includes(t.seat));
@@ -2270,7 +2307,7 @@ function render(motion={}){
   const title=s.agreedRetirement?agreedRetirementTitle:s.phase==='end'?(s.winners.length?resultLabel+' · '+s.winners.map(name).join(', '):'경기 종료'):'라운드 정산';
   heading(title);
   const scored=s.forfeitEnd||s.agreedRetirement?[]:s.players.filter(p=>!p.left && p.bid!==null && s.history.some(h=>h.table.some(t=>t.seat===p.seat)));
-  renderSettlement(s,title,scored,motion.freshSettlement,{rows:rankingRows,labels:rankLabels});
+  renderSettlement(s,title,scored,motion.freshSettlement,{rows:rankingRows,labels:rankLabels},motion.freshStamps);
   if(!revealing)box.append(btn(s.forfeitEnd||s.agreedRetirement?'결과 다시 보기':'정산 다시 보기',()=>$('settlement').showModal()));
   if(s.settlement){
    box.append(el('p',undefined,'settlement-progress'));
@@ -2308,29 +2345,33 @@ function render(motion={}){
     item.style.setProperty('--trick-cue-delay',cueDelay+'ms');
     const broken=winner&&cueOnCard&&zeroBidCue.seat===entry.seat;
     if(winner&&motion.trickResolved)item.classList.add('trick-victory-fresh');
-    if(broken)item.classList.add('has-zero-bid-seal');
     const card=el('span');card.setAttribute('role','img');cardFace(card,entry.card);
-    if(!last.voided&&last.table.some(play=>play.holds===entry.seat))item.append(el('strong','보류','hold-stamp'));
+    const stampAt=performance.now()+cueDelay;
+    const stampTrick=s.history.length;
+    if(!last.voided&&last.table.some(play=>play.holds===entry.seat)){
+     item.append(tableStamp(el('strong','보류','hold-stamp'),'hold',stampTrick,entry.seat,motion.trickResolved,stampAt));
+    }
     const playedBy=s.players[entry.seat].name+(last.voided?'':playedEffect(entry,last.table,last.silencedCall));
     const caption=el('small',winner||caught?undefined:playedBy,'played-by');
     caption.title=winner?playedBy+' · 트릭 승리':caught?playedBy+' · 말꼬리 +1':playedBy;
     if(winner){
      const stamp=el('span',undefined,'trick-victory-stamp');
      stamp.append(el('span','트릭 ','trick-victory-prefix'),'승리');
-     caption.append(el('span',playedBy+' · ','trick-victory-player'),stamp);
+     caption.append(el('span',playedBy+' · ','trick-victory-player'),
+      tableStamp(stamp,'win',stampTrick,entry.seat,motion.trickResolved,stampAt,!broken));
     }
     if(caught){
-     const note=el('span','말꼬리 +1','word-trap-stamp'+(motion.trickResolved?' word-trap-fresh':''));
+     const note=el('span','말꼬리 +1','word-trap-stamp');
      if(motion.trickResolved)note.setAttribute('role','status');
      note.setAttribute('aria-label',s.players[entry.seat].name+' · 말꼬리 +1'+(s.exitRace?' · 비딩 적중 시 정산에 반영':''));
-     caption.append(note);
+     caption.append(tableStamp(note,'word',stampTrick,entry.seat,motion.trickResolved,stampAt));
     }
     if(broken){
      const seal=zeroBidSeal(motion.freshZeroBid);
      seal.removeAttribute('role');
      seal.setAttribute('aria-hidden','true');
      card.setAttribute('aria-label',card.getAttribute('aria-label')+' · 0비딩 깨짐');
-     card.append(seal);
+     card.append(tableStamp(seal,'zero',stampTrick,entry.seat,motion.freshZeroBid,stampAt));
     }
     item.append(card,caption);
     cards.append(item);
@@ -2693,10 +2734,10 @@ refreshVisibleLobby();
 setInterval(pollWhileActive,8000,listRooms);
 setInterval(pollWhileActive,4000,refreshLobbyChat);
 setInterval(()=>{updateCountdown();updateSettlementProgress();updateBidRevisionProgress()},500);
-window.addEventListener('offline',()=>{skipRoomMotion=true});
+window.addEventListener('offline',()=>{skipRoomMotion=true;cancelStampMotion()});
 window.addEventListener('online',()=>{checkLobbyIdle();if(!idleDisconnected&&idleAge()<lobbyIdleMs)heartbeat?.postMessage('pulse')});
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){skipRoomMotion=true;return}
+ if(document.hidden){skipRoomMotion=true;cancelStampMotion();return}
  checkLobbyIdle();
  if(idleDisconnected||idleAge()>=lobbyIdleMs)return;
  heartbeat?.postMessage('pulse');
