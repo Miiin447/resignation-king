@@ -47,3 +47,11 @@ export function zeroBidBreak(previous,next){
  if(history.slice(0,index).some(trick=>!trick.voided&&trick.winner===seat))return null;
  return {seat,number:index+1,deferred:published};
 }
+
+// Event 25 records the once-per-seat award in the public resolved trick.
+// A card modifier or a forecast is not evidence of the event firing.
+export function wordTrapRecipient(state,trick){
+ if(state.event?.id!==25||trick?.voided)return;
+ return trick?.stressEffects?.find(({seat,card,amount})=>
+  card===undefined&&amount===1&&trick.table.some(entry=>entry.seat===seat))?.seat;
+}
