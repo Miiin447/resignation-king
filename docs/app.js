@@ -5,7 +5,7 @@ import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.j
 import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents,cardRulesV2Catalog,balanceRulesCatalog,bidRewardCatalog,fullBidRewardCatalog} from './catalog-events.js?v=resignation-outcomes1';
 import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels,stressValue,negativeStressStamp,resignationReason,retirementRecap} from './race-summary.mjs?v=resignation-outcomes1';
 import {cardArrivals,cardFlight,zeroBidBreak,wordTrapRecipient} from './card-arrival.mjs?v=trick-result1';
-import {pressStamp,stampContacts,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=wood-press1';
+import {pressStamp,stampContacts,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=office-seal1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
 import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=wood-press1';
