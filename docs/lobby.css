@@ -968,6 +968,10 @@ body:has(#game[data-stage=match]) #mobile-chat-toggle { display:none; }
 #game[data-stage=match] > .panel { margin:0; min-width:0; padding:8px 12px; }
 #game[data-stage=match] > .bar { grid-area:room; }
 #game[data-stage=match] > .round-action { grid-area:action; min-height:0; overflow:visible; }
+@media(max-width:760px), (max-height:620px) {
+ #game[data-stage=match] > .round-action { overflow:auto; overscroll-behavior:contain; }
+}
+
 #game[data-stage=match] .player-board { grid-area:players; overflow:visible; margin:0; padding:8px; }
 #game[data-stage=match] .room-controls { gap:4px; }
 #game[data-stage=match] .room-controls button { padding:5px 9px; font-size:13px; }
@@ -1110,6 +1114,11 @@ main #room-layout:has(#game[data-stage=match]) {
 #current-round-event img {
  display:block; width:100%; aspect-ratio:1; object-fit:contain; border-radius:6px;
 }
+/* Reserve the preview artwork slot while it loads. If loading fails, the
+   renderer removes the image and the caption uses the full preview width. */
+#current-round-event > .event-preview-image[hidden] { display:block !important; visibility:hidden; }
+#current-round-event > .event-preview-caption:only-child { grid-column:1/-1; }
+
 .event-preview-caption { min-width:0; }
 .event-preview-caption p { margin:4px 0 0; color:#425d51; font-size:13px; line-height:1.35; overflow-wrap:anywhere; }
 .event-summary-trigger {
@@ -1390,7 +1399,6 @@ body header .music-player :is(#music-pause,#music-next) {
 @media(max-width:360px) and (max-height:520px) {
  #game[data-stage=match] .room-controls { gap:3px; }
  #game[data-stage=match] .room-controls button { padding-inline:5px; font-size:11px; }
- #game[data-stage=match] > .round-action { overflow-y:auto; overscroll-behavior:contain; }
 }
 
 /* Only the ink and its fine outline sit over the portrait. */

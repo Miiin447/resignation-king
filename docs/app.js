@@ -1815,10 +1815,11 @@ function renderSettlement(state,title,players,freshSettlement,ranking,freshStamp
   $('settlement-error').textContent='';
   const mine=players.find(player=>player.seat===state.me);
   const resultNames=state.winners.map(seat=>state.players[seat].name);
-  $('settlement-title').textContent=final&&resultNames.length?resultNames.join(' · '):title;
   const retired=state.exitRace && state.winners.some(seat=>state.players[seat].out);
   const outcome=retired?'퇴사 성공':state.forfeitEnd?'부전승':'우승';
-  $('settlement-kicker').textContent=final?(state.round+'라운드 · '+(resultNames.length>1?'공동 ':'')+(resultNames.length?outcome:'경기 종료')):'퇴사킹';
+  const sharedResult=final&&resultNames.length>1;
+  $('settlement-title').textContent=sharedResult?resultNames.length+'명 공동 '+outcome:final&&resultNames.length?resultNames[0]:title;
+  $('settlement-kicker').textContent=final?(state.round+'라운드'+(sharedResult?'':' · '+(resultNames.length?outcome:'경기 종료'))):'퇴사킹';
   const body=$('settlement-breakdown');
   body.replaceChildren();
   if(state.outcomesV1&&state.exitRace&&!state.forfeitEnd&&!state.agreedRetirement)body.append(renderResignationReasons(state,players));
@@ -2050,6 +2051,9 @@ function render(motion={}){
  };
  const sidebar=$('round-sidebar'), roster=$('round-players');
  const previousRoster=roster.firstElementChild;
+ const previousAction=game.querySelector(':scope > .round-action');
+ const actionKey=[s.code,s.round,s.phase,(revealing||reviewing)?'result-'+s.history.length:s.trick].join(':');
+ const actionScroll=previousAction?.dataset.view===actionKey?previousAction.scrollTop:0;
  const rosterScroll=previousRoster?.scrollTop??0;
  const rosterFocused=document.activeElement===previousRoster;
  sidebar.hidden=s.phase==='lobby';
@@ -2223,6 +2227,7 @@ function render(motion={}){
   board.append(audience);
  }
  const actionPanel=panel('round-action'+(motion.phaseChanged?' motion-phase':''));
+ actionPanel.dataset.view=actionKey;
  const box=el('div',undefined,'round-content'),heading=t=>box.append(el('h2',t));
  actionPanel.append(box);
  if(s.phase==='lobby'){
@@ -2510,6 +2515,7 @@ function render(motion={}){
  roster.append(board);
  if(rosterFocused)board.focus({preventScroll:true});
  board.scrollTop=rosterScroll;
+ if(actionScroll)actionPanel.scrollTop=actionScroll;
  const now=performance.now(), nextFlights=new Map(), flights=[];
  for(const [index,{entry,element,fresh,key}] of tableCards.entries()){
   const running=activeCardFlights.get(key);
