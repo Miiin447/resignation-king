@@ -5,10 +5,10 @@ import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.j
 import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents,cardRulesV2Catalog,balanceRulesCatalog,bidRewardCatalog,fullBidRewardCatalog} from './catalog-events.js?v=resignation-outcomes1';
 import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels,stressValue,negativeStressStamp,resignationReason,retirementRecap} from './race-summary.mjs?v=resignation-outcomes1';
 import {cardArrivals,cardFlight,zeroBidBreak,wordTrapRecipient} from './card-arrival.mjs?v=trick-result1';
-import {pressStamp,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=physical-press1';
+import {pressStamp,stampContacts,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=wood-press1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=default-volumes1';
+import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=wood-press1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -16,6 +16,7 @@ const musicInput=$('music-volume'), musicValue=$('music-value');
 const motionSetting=$('game-motion');
 $('settlement').addEventListener('close',()=>{
  rankingStamps.cancel();
+ contactSounds.cancel();
  stopStampPresses($('settlement'));
 });
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -35,7 +36,7 @@ function syncGameMotion(){
  if(!gameMotionAllowed()){
   for(const {animation} of activeCardFlights.values())animation.cancel();
   activeCardFlights.clear();
-  cancelStampMotion();
+  stopStampPresses(document.documentElement);
  }
 }
 reducedMotion.addEventListener('change',syncGameMotion);
@@ -888,14 +889,21 @@ const trickRevealMs=2850;
 const trickCardsLandMs=410;
 let trickRevealTimer, zeroBidTimer, zeroBidCue;
 const tableStamps=stampTimeline(), avatarStamps=stampTimeline(), rankingStamps=stampTimeline();
-const canPressStamp=()=>!document.hidden&&gameMotionAllowed();
+const contactSounds=stampContacts(playStampContact);
+function renderPress(ink,at,withBody=true){
+ if(document.hidden||!Number.isFinite(at))return;
+ const motion=gameMotionAllowed();
+ if(motion)pressStamp(ink,at,withBody);
+ if(withBody)contactSounds.schedule(ink,at,motion);
+}
 function cancelStampMotion(){
+ contactSounds.cancel();
  for(const timeline of [tableStamps,avatarStamps,rankingStamps])timeline.cancel();
  stopStampPresses(document.documentElement);
 }
 function tableStamp(ink,slot,number,seat,fresh,started,body=true){
- const at=tableStamps.observe(slot+':'+number+':'+seat,true,fresh&&canPressStamp(),started);
- if(canPressStamp())pressStamp(ink,at,body);
+ const at=tableStamps.observe(slot+':'+number+':'+seat,true,fresh&&!document.hidden,started);
+ renderPress(ink,at,body);
  return ink;
 }
 function clearZeroBidCue(){
@@ -1752,8 +1760,8 @@ function renderRanking(state,{rows,labels},freshStamps,pressAt){
    const ink=portrait.querySelector('.resignation-stamp');
    // A newly retired employee can appear in both surfaces in the same result.
    const fresh=freshStamps&&(badge!=='퇴사 성공'||avatarStamps.justPressed(player.seat,performance.now()));
-   const at=rankingStamps.observe(player.seat+':'+ink.textContent,ink.textContent,fresh&&canPressStamp(),pressAt);
-   if(canPressStamp())pressStamp(ink,at);
+   const at=rankingStamps.observe(player.seat+':'+ink.textContent,ink.textContent,fresh&&!document.hidden,pressAt);
+   renderPress(ink,at);
    identity.append(portrait,name);
   }
   row.append(el('strong',place,'ranking-place'),identity,el('span','스트레스 '+stressValue(player.stress),'ranking-stress'));
@@ -2141,8 +2149,8 @@ function render(motion={}){
  const rankTitle=rankLabels.get(p.seat);
  const avatar=playerAvatar(p,portraits[p.seat],stressLimit,!!rankTitle,negativeStressStamp(s,p),s.outcomesV1?rankTitle:undefined);
  const ink=avatar.querySelector('.resignation-stamp');
- const avatarPress=avatarStamps.observe(p.seat,ink?.textContent??'',motion.freshStamps&&animateCards,performance.now());
- if(ink&&animateCards)pressStamp(ink,avatarPress);
+ const avatarPress=avatarStamps.observe(p.seat,ink?.textContent??'',motion.freshStamps&&!document.hidden,performance.now());
+ if(ink)renderPress(ink,avatarPress);
  seatSources.set(p.seat,avatar);
  item.append(avatar,profile);
  const playerName=el('strong',name(p.seat)+(p.seat===s.me?' (나)':''));
@@ -2293,7 +2301,7 @@ function render(motion={}){
     }
     if(!s.tableVoiding&&s.table.some(entry=>entry.holds===t.seat)){
      played.append(tableStamp(el('strong','보류','hold-stamp'),'hold',s.trick,t.seat,
-      motion.arrivals?.live.length>0,performance.now()+trickCardsLandMs));
+      motion.arrivals?.live.length>0,performance.now()+(animateCards?trickCardsLandMs:0)));
     }
     played.append(withCardNote(t.card,card),caption);
     table.append(played);
