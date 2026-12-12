@@ -39,6 +39,7 @@ export function raceBreakdown(state,p){
    if(eventAwarded&&capped&&sum===1&&modifier===0)parts.push('이벤트 +1 조건 충족 · 라운드 상한으로 추가 없음');
   }else parts.push(inputs.join(', ')+' → 비딩 실패로 미반영');
  }else if(modifier)parts.push('이벤트 보정 '+signed(modifier));
+ if(p.raceScore.ownBothBonus)parts.push('첫·마지막 트릭 승리 +'+p.raceScore.ownBothBonus);
  if(finalPressure)parts.push('마지막 라운드 이벤트 −1 · 실제 '+(finalPressureApplied?'−1':
   (state.balanceRulesV1&&p.stress<0?'0 (음수 스트레스 유지)':'0 (최저 0칸)')));
  const printedBlessing=(state.history??[]).flatMap(t=>t.stressEffects??[])
@@ -53,6 +54,31 @@ export function raceBreakdown(state,p){
  else if(!state.balanceRulesV1&&typeof p.stress==='number'&&p.stress-change>=0&&p.stress-change+base+modifier<0)parts.push('최저 0칸 적용');
  parts.push('실제 스트레스 변화 '+explained(change));
  return parts.join(' · ');
+}
+
+export function resignationReason(player){
+ const score=player.raceScore;
+ if(!score)return '';
+ if(!Number.isInteger(player.bid)||!Number.isInteger(player.points))return '정산 '+signed(score.change)+'칸';
+ const bid=player.bid+'비딩';
+ const outcome=score.excused?'카드 효과로 적중':player.bid===player.points?'적중':'실패';
+ return bid+' '+outcome+' · 기본 '+signed(score.base)+
+  (score.ownBothBonus?' · 첫·마지막 트릭 +'+score.ownBothBonus:'')+
+  (score.eventBonus&&score.modifier>0?' · 이벤트 보정 포함':'')+' · 실제 '+signed(score.change)+'칸';
+}
+export function retirementRecap(state,player){
+ const score=player.raceScore;
+ if(!score||!player.out||player.left||player.stress<state.stressLimit)return null;
+ const history=state.history??[];
+ if(score.ownBothBonus){
+  const trick=history.at(-1);
+  return trick?.winner===player.seat&&!trick.voided&&trick.table?.length?
+   {trick,number:history.length,label:'이벤트 조건을 완성한 마지막 트릭'}:null;
+ }
+ if(!player.bid||score.excused||player.bid!==player.points||state.event?.id===9)return null;
+ const wins=history.flatMap((trick,i)=>!trick.voided&&trick.winner===player.seat?[{trick,number:i+1}]:[]);
+ if(wins.length!==player.bid||!wins.at(-1)?.trick.table?.length)return null;
+ return {...wins.at(-1),label:'비딩 승수를 채운 트릭'};
 }
 
 export function preventedRetirement(state,p){
