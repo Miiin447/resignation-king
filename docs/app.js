@@ -1666,7 +1666,9 @@ function scoreCard(state,player,name){
    const change=player.raceScore.change;
    const gain=change===0?'스트레스 변동 없음':'스트레스 '+(change>0?'+':'')+stressValue(change)+'칸';
    const retired=player.out&&!player.left&&player.stress>=state.stressLimit;
-   card.append(el('p','0비딩 적중 · '+gain+(retired?' · 사직 수리':''),'settled-zero-bid'));
+   const settled=el('p','0비딩 적중 · '+gain,'settled-zero-bid');
+   if(retired)settled.append(' ',el('span','· 사직 수리','settled-departure'));
+   card.append(settled);
   }
   card.append(el('p','스트레스 '+stressValue(player.stress)+' / '+state.stressLimit));
   if(player.pendingPressure&&state.phase==='score')card.append(el('p','〈'+state.event.title+'〉 다음 라운드 비딩 적중 시 '+stressEffect(player.pendingPressure===-1?-1:1)));
