@@ -1492,6 +1492,7 @@ html[data-game-motion=on] .zero-bid-fresh {
  line-height:1.1; white-space:normal; overflow-wrap:anywhere;
 }
 .settled-zero-bid { color:#295a45; font-weight:800; }
+.settled-departure { white-space:nowrap; }
 #teams-review-dialog .teams-resolved-trick:not([hidden]) { display:flex; align-items:center; gap:7px; line-height:1.25; }
 .teams-resolved-trick .playing-card { display:block; flex:0 0 32px; width:32px; }
 
