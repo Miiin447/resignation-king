@@ -18,7 +18,7 @@ export function peerSnapshots(sign){
  return async (result,state,view,options)=>{
   if(!options?.peerSync||!('hand' in result))return result;
   try{
-   const {hand,legal,myBid,me,spectating,...shared}=result;
+   const {hand,legal,myBid,me,spectating,teamsReviewCards,...shared}=result;
    const selfTag=me===null?null:await tag(result.code,me,state.players[me].uid,result);
    let peerKey,peerProof;
    // Reveal cards only in the authenticated room response for each active player.
