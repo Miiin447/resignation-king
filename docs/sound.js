@@ -1,6 +1,6 @@
 const preference='resignation-king-effects';
 let enabled=localStorage.getItem(preference)!=='off';
-let context, master;
+let context, master, stampContactBuffer;
 let soundChange=0;
 const volumePreference='resignation-king-volume';
 const defaultVolume=100;
@@ -69,7 +69,7 @@ const effects = {
  'round-end':[['scoreAlt',.96,.89]],
  trick:[['chimeAlt',1.24,.75]],
  win:[['score',1,1]],
- 'resign-win':[['stamp',.93,.93],['scoreAlt',1,1,.19]],
+ 'resign-win':[['scoreAlt',1,1,.19]],
  stress:[['stampAlt',.79,.81]],
  retire:[['stamp',.82,.87]],
  end:[['scoreAlt',.85,.73]],
@@ -331,6 +331,7 @@ async function prepareAudio(){
  }catch{return false}
 }
 async function ensureEffects(){
+ if(!stampContactBuffer)loadAudio('wood-stamp-contact.wav?v=wood1').then(buffer=>{stampContactBuffer=buffer}).catch(()=>{});
  if(!effectsBuffer){
   try{effectsBuffer=await loadAudio('office-effects.wav?v=door-call1')}catch{return false}
  }
@@ -364,6 +365,15 @@ export function playSound(cue,delay=0){
   source.start(at+offset,start,length);
  }
  if(duckedCues.has(cue))duckMusic(at,.65);
+ return true;
+}
+export function playStampContact(){
+ if(!enabled||!volume||!stampContactBuffer||context?.state!=='running')return false;
+ const source=context.createBufferSource();
+ source.buffer=stampContactBuffer;
+ source.connect(master);
+ source.onended=()=>source.disconnect();
+ source.start();
  return true;
 }
 export async function playInteractionSound(cue){
@@ -412,6 +422,8 @@ export function soundForUpdate(previous,next){
  }
  playSound(won?winCue:'round-end',2.75);
  const player=next.players[next.me],beforePlayer=previous.players[previous.me];
- if(player?.out&&!beforePlayer?.out&&!won)playSound('retire',2.63);
+ if(player?.out&&!beforePlayer?.out&&!won){
+  if(player.stress<(next.stressLimit??10))playSound('retire',2.63);
+ }
  else if(!won&&player?.stress>beforePlayer?.stress)playSound('stress',2.63);
 }
