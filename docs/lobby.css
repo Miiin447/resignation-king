@@ -1404,7 +1404,7 @@ body header .music-player :is(#music-pause,#music-next) {
 /* Only the ink and its fine outline sit over the portrait. */
 :is(#game[data-stage=match] #round-players,#settlement .ranking-identity) .resignation-stamp {
  left:50%; top:64%; translate:-50% -50%; box-sizing:border-box;
- display:grid; justify-items:center; width:max-content; max-width:calc(100% - 2px);
+ display:var(--seal-display,grid); justify-items:center; width:var(--seal-width,max-content); max-width:calc(100% - 2px);
  padding:1px 2px; border:1px solid transparent; background:none;
  color:var(--stamp-ink); font-size:10px; font-weight:900; line-height:1.02;
  white-space:normal;
@@ -1412,7 +1412,25 @@ body header .music-player :is(#music-pause,#music-next) {
 .resignation-stamp > span {
  white-space:nowrap; paint-order:stroke fill; -webkit-text-stroke:1px #fff4de;
 }
-.resignation-stamp { --stamp-ink:#942820; --stamp-corners:1px 2px 1px 2px; }
+.resignation-stamp {
+ --stamp-ink:#942820; --stamp-corners:50%;
+ --rim:1px; border-radius:var(--stamp-corners);
+}
+.resignation-stamp[data-seal="사직 수리"] { --seal-width:30px; aspect-ratio:1; align-content:center; }
+.resignation-stamp[data-seal="임원 등기"] { --stamp-corners:1px; min-height:29px; align-content:center; }
+.resignation-stamp[data-seal="팀장 진급"] { --stamp-corners:6px; min-width:min(32px,100%); }
+.resignation-stamp[data-seal="만년 PM"] { --stamp-corners:1px; min-width:min(41px,100%); }
+.ranking-identity .resignation-stamp[data-seal="만년 PM"] {
+ --seal-display:flex; justify-content:center; gap:1px;
+}
+@media(min-width:761px) {
+ #round-players .resignation-stamp[data-seal="만년 PM"] {
+  --seal-display:flex; justify-content:center; gap:1px;
+ }
+}
+@media(max-width:760px) {
+ #game[data-stage=match] #round-players .resignation-stamp[data-seal="임원 등기"] { min-height:24px; }
+}
 .employee-avatar-stamp { --stamp-ink:#173858; --stamp-corners:49% 46% 52% 45%; }
 .candidate-avatar-stamp { --stamp-ink:#164b2c; --stamp-corners:2px 1px 2px 1px; }
 .resignation-stamp::before,
@@ -1494,12 +1512,28 @@ html[data-game-motion=on] .motion-bids .public-bid-line { animation:event-enter 
 
 
 .trick-victory-stamp, .word-trap-stamp, .person-copy > .zero-bid-seal { position:relative; }
+.zero-bid-seal { --rim:1px; }
+.hold-stamp { --rim:2px; }
+.word-trap-stamp { box-shadow:inset 0 0 0 1px currentColor; }
+/* The containing block starts at the padding edge. Restore the exact
+   border box so rotation, rounding and responsive line breaks stay shared. */
 .stamp-tool {
- position:absolute; z-index:4; left:50%; bottom:50%; display:block;
- width:clamp(20px, 94%, 54px); height:auto; max-width:none; overflow:visible;
- transform:translate(-50%,3%); transform-origin:50% 100%;
- visibility:visible; pointer-events:none; color:initial;
+ position:absolute; z-index:4; inset:calc(0px - var(--rim,0px)); display:block;
+ border-radius:inherit; transform-origin:center; background:#191819;
+ box-shadow:inset 0 1px #474246; visibility:visible; pointer-events:none;
 }
+.stamp-tool::before {
+ content:""; position:absolute; inset:0; border-radius:inherit;
+ translate:0 -3px; background:#99562f;
+ box-shadow:inset 0 0 0 1px #502814,inset 0 -3px #65331c,inset 0 2px #ca8952;
+}
+.stamp-tool > svg {
+ position:absolute; left:50%; bottom:50%; translate:-50% 0;
+ width:min(94%,32px); height:auto; overflow:visible;
+}
+.stamp-tool[data-grip="tower"] > svg { width:30px; }
+.stamp-tool[data-grip="signet"] > svg { width:24px; }
+.stamp-tool[data-grip="bar"] > svg { width:min(100%,34px); }
 #game .last-trick:has(.stamp-tool), #game .last-trick .played-by:has(.stamp-tool) { overflow:visible; }
 .last-trick .playing-card:has(.stamp-tool) { overflow:visible; }
 .last-trick .playing-card:has(.stamp-tool) > img { border-radius:inherit; }
