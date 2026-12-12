@@ -165,6 +165,22 @@ def exercise(browser, width, height, scale=1, reduced=False):
         push({**state, 'phase': 'end', 'version': version, 'hand': [], 'legal': [], 'table': [], 'players': retired,
               'rankGroups': [list(range(6))], 'winners': list(range(6))})
         page.locator('#settlement[open]').wait_for()
+        if not reduced and not args.observe:
+            # Sample the real press at contact, including the rotation of the portrait seal.
+            error = page.evaluate("""() => {
+              const tools = [...document.querySelectorAll('#settlement .stamp-tool')];
+              if (!tools.length) throw Error('missing ranking presses');
+              return Math.max(...tools.map(tool => {
+                const press = tool.getAnimations().find(a => a.id === 'stamp-body');
+                press.currentTime = 240;
+                const ink = tool.parentElement;
+                const a = ink.getBoundingClientRect(), b = tool.getBoundingClientRect();
+                if (getComputedStyle(ink).borderRadius !== getComputedStyle(tool).borderRadius)
+                  throw Error('rubber corners differ from the ink');
+                return Math.max(...['left','top','right','bottom'].map(k => Math.abs(a[k]-b[k])));
+              }));
+            }""")
+            check(error < .1, f'stamp misses its impression by {error}px')
         page.wait_for_timeout(380)
         body = page.locator('#settlement-body').bounding_box()
         next_button = page.locator('#settlement-next')

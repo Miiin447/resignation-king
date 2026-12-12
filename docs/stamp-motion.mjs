@@ -20,37 +20,46 @@ export function stampTimeline(){
  };
 }
 
-function stampBody(){
+// The rubber sole is the full-size outer element. Only the grip is SVG:
+// changing its silhouette cannot change the imprint or its pivot.
+const grips={
+ signet:'M9 35V9Q9 2 16 2H24Q31 2 31 9V35Z',
+ tower:'M10 35V31L13 28V10L10 7V2H30V7L27 10V28L30 31V35Z',
+ arch:'M6 35V32Q13 30 12 24C-3 16 5 2 20 2S43 16 28 24Q27 30 34 32V35Z',
+ bar:'M2 34V29H11V21H3Q1 21 1 18V11Q1 8 4 8H36Q39 8 39 11V18Q39 21 37 21H29V29H38V34Z',
+ knob:'M8 35Q16 25 11 21C-2 10 9 2 20 2S42 10 29 21Q24 25 32 35Z',
+ taper:'M6 35L13 6Q14 2 20 2T27 6L34 35Z'
+};
+const portraitGrips={
+ '사직 수리':'signet','임원 등기':'tower','팀장 진급':'arch',
+ '만년 PM':'bar','우수 직원':'knob','임원 후보':'taper'
+};
+function stampBody(ink){
+ const grip=portraitGrips[ink.dataset.seal]??
+  (ink.classList.contains('hold-stamp')?'tower':
+   ink.classList.contains('zero-bid-seal')?'arch':
+   ink.classList.contains('word-trap-stamp')?'bar':'knob');
+ const sole=document.createElement('span');
+ sole.className='stamp-tool';
+ sole.setAttribute('aria-hidden','true');
+ sole.dataset.grip=grip;
  const svg=document.createElementNS(SVG_NS,'svg');
- svg.setAttribute('viewBox','0 0 68 60');
- svg.setAttribute('aria-hidden','true');
+ svg.setAttribute('viewBox','0 0 40 38');
  svg.setAttribute('focusable','false');
- svg.classList.add('stamp-tool');
  const id='press-'+ ++stampBodyNumber;
  svg.innerHTML=`
   <defs>
    <linearGradient id="${id}-walnut">
-    <stop stop-color="#60311f"/><stop offset=".23" stop-color="#b26b3d"/>
-    <stop offset=".47" stop-color="#98512c"/><stop offset=".88" stop-color="#522819"/><stop offset="1" stop-color="#69371e"/>
+    <stop stop-color="#582819"/><stop offset=".3" stop-color="#ba7645"/>
+    <stop offset=".57" stop-color="#94512f"/><stop offset=".93" stop-color="#462317"/>
    </linearGradient>
   </defs>
-  <!-- The shoe sits behind the turned handle. Keep its bottom at y=58 for contact. -->
-  <path fill="#17181a" d="M5 46h58v8l-2 4H7l-2-4Z"/>
-  <path fill="#343439" d="M6 47h56v6H6Z"/>
-  <path fill="#0d0e10" d="M7 54h54v2H7Z"/>
-  <path fill="#512818" stroke="#391e16" d="M3 40 10 32H58L65 40v6l-2 2H5l-2-2Z"/>
-  <path fill="#aa6238" d="M4 40 11 32H57L64 40Z"/>
-  <path fill="#854123" d="M4 41H64V46H4Z"/>
-  <path fill="none" stroke="#d59760" d="M5 40.5H63"/>
-  <path fill="none" stroke="#66301b" d="M7 44q9-2 23-1t30 0"/>
-  <ellipse cx="35" cy="36" rx="18" ry="3.3" fill="#592615"/>
-  <path fill="url(#${id}-walnut)" stroke="#412015" stroke-width="1.2"
-   d="M19 35v-3c0-2 5-3 5-6 0-5-13-5-13-14C11 5 20 2 34 2s23 3 23 10c0 9-13 9-13 14 0 3 5 4 5 6v3c-4 3-26 3-30 0Z"/>
-  <ellipse cx="34" cy="7.5" rx="18.5" ry="4.6" fill="#bc7647"/>
-  <path fill="none" stroke="#713819" stroke-linecap="round" d="M18 8q10-5 29-2M22 10q11-4 27-2M15 16q11 6 35 2M24 26q10 3 20 0M19 32q15 4 30 0"/>
-  <path fill="none" stroke="#d69056" stroke-linecap="round" d="M14 10Q14 13 23 13M21 33.5q4 1.5 10 1.5"/>
+  <path d="${grips[grip]}" fill="url(#${id}-walnut)" stroke="#371e14" stroke-width="1.4"/>
+  <path d="M14 12Q20 10 26 12M14 15Q20 13 26 15M13 31H27" stroke="#edb172" opacity=".6" fill="none"/>
+  <path d="M12 33H28" stroke="#3d2016" stroke-width="2"/>
  `;
- return svg;
+ sole.append(svg);
+ return sole;
 }
 
 // Group simultaneous contacts on the visible surface. The clock is shared
@@ -89,13 +98,13 @@ export function pressStamp(ink,started,withBody=true){
  impression.id='stamp-ink';
  impression.startTime=start;
  if(!withBody)return;
- const body=stampBody();
+ const body=stampBody(ink);
  ink.append(body);
  const press=body.animate([
   {translate:'0 -17px',scale:1.12,opacity:0,easing:'ease-in'},
   {offset:.14,translate:'0 -15px',scale:1.09,opacity:1,easing:'cubic-bezier(.57,.05,.89,.51)'},
-  {offset:CONTACT_MS/PRESS_MS,translate:'0 0',scale:'1.055 .88',opacity:1,filter:'drop-shadow(0 1px 1px #2e211d90)',easing:'ease-out'},
-  {offset:.56,translate:'0 -1px',scale:'1 .99',opacity:1,filter:'drop-shadow(0 1px 1px #2e211d35)',easing:'ease-out'},
+  {offset:CONTACT_MS/PRESS_MS,translate:'0 0',scale:1,opacity:1,filter:'drop-shadow(0 1px 1px #2e211d90)',easing:'ease-out'},
+  {offset:.56,translate:'0 0',scale:1,opacity:1,filter:'drop-shadow(0 1px 1px #2e211d35)',easing:'ease-out'},
   {translate:'0 -17px',scale:1.07,opacity:0}
  ],{duration:PRESS_MS,fill:'both'});
  press.id='stamp-body';
