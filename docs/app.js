@@ -881,7 +881,11 @@ let trickRevealTimer, zeroBidTimer, zeroBidCue;
 function clearZeroBidCue(){
  clearTimeout(zeroBidTimer);
  zeroBidCue=undefined;
- game.querySelectorAll('.zero-bid-seal').forEach(node=>node.remove());
+ for(const seal of game.querySelectorAll('.zero-bid-seal')){
+  const card=seal.closest('.playing-card');
+  if(card)card.setAttribute('aria-label',card.getAttribute('aria-label').replace(/ · 0비딩 깨짐$/u,''));
+  seal.remove();
+ }
 }
 function showZeroBidCue(cue){
  clearZeroBidCue();
@@ -2288,8 +2292,14 @@ function render(motion={}){
      stamp.append(el('span','트릭 ','trick-victory-prefix'),'승리');
      caption.append(el('span',playedBy+' · ','trick-victory-player'),stamp);
     }
+    if(broken){
+     const seal=zeroBidSeal(motion.freshZeroBid);
+     seal.removeAttribute('role');
+     seal.setAttribute('aria-hidden','true');
+     card.setAttribute('aria-label',card.getAttribute('aria-label')+' · 0비딩 깨짐');
+     card.append(seal);
+    }
     item.append(card,caption);
-    if(broken)item.append(zeroBidSeal(motion.freshZeroBid));
     cards.append(item);
     trackFlight(entry,card,s.history.length,motion.arrivals?.completed.includes(entry.seat));
    }
