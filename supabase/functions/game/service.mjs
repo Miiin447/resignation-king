@@ -1,4 +1,4 @@
-import {room,act,view,expireSeats,finishSurvivor,advanceSettlement,advanceRevisionDeadline,raceEvents,legacyRaceEvents,isQuoteEvent} from './rules.mjs';
+import {room,act,view,expireSeats,finishSurvivor,advanceSettlement,advanceRevisionDeadline,raceEvents,legacyRaceEvents,isQuoteEvent,OWN_BOTH_EVENT} from './rules.mjs';
 
 
 const silenceMs=30_000;
@@ -215,6 +215,10 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   if(state.bidRewardV1&&a.fullBidRewardV1===true)state.fullBidRewardV1=true;
   if(state.fullBidRewardV1&&a.deepGraceV1===true)state.deepGraceV1=true;
   if(state.deepGraceV1&&a.specialCardsV3===true)state.specialCardsV3=true;
+  if(state.specialCardsV3&&a.outcomesV1===true){
+   state.outcomesV1=true;
+   state.remaining=state.remaining.map(event=>event===14?OWN_BOTH_EVENT:event);
+  }
   if(roomRelease!==undefined)state.roomRelease=roomRelease;
   state.teamsLossBonus=true;
   if(a.quoteEvents===true)state.quoteEvents=true;
@@ -248,7 +252,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   if((state.cardRulesV2&&a.cardRulesV2!==true)||(state.balanceRulesV1&&a.balanceRulesV1!==true)||(state.agreedRetirementV1&&a.agreedRetirementV1!==true)||
      (state.allBidMissV1&&a.allBidMissV1!==true)||(state.bidErrorPenaltyV1&&a.bidErrorPenaltyV1!==true)||
      (state.bidRewardV1&&a.bidRewardV1!==true)||(state.fullBidRewardV1&&a.fullBidRewardV1!==true)||
-     (state.deepGraceV1&&a.deepGraceV1!==true)||(state.specialCardsV3&&a.specialCardsV3!==true))throw Error('새 카드 규칙이 적용된 방입니다. 새로고침한 뒤 다시 들어오세요.');
+     (state.deepGraceV1&&a.deepGraceV1!==true)||(state.specialCardsV3&&a.specialCardsV3!==true)||(state.outcomesV1&&a.outcomesV1!==true))throw Error('새 카드 규칙이 적용된 방입니다. 새로고침한 뒤 다시 들어오세요.');
   const me=state.players.find(p=>p.uid===uid);
   if(roomRelease!==undefined&&open(state)&&state.roomRelease!==roomRelease){
    if(me||state.spectators?.[uid])return {code:a.code,version,roomAccessExpired:true,roomReset:true};
@@ -364,6 +368,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   }
   if(a.type==='art'){
    if((!member&&!spectator)||state.event===undefined||a.event!==state.event)throw Error('공개된 이벤트만 볼 수 있습니다.');
+   if(state.event===OWN_BOTH_EVENT)return {image:null};
    if(isQuoteEvent(state.event))return {image:'./events/'+state.event+'.webp'};
    return {image:await store.art(state.event)};
   }
