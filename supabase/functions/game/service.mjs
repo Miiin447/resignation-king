@@ -14,7 +14,7 @@ function todayMessages(messages,now){
 const open=state=>state.phase!=='end'&&state.phase!=='closed';
 const tracked=p=>!p.out&&!p.left;
 const retirementVoteMs=20_000, retirementVoteCooldownMs=60_000;
-const retirementPhases=new Set(['choose','bid','bid-revision','play','score']);
+const retirementPhases=new Set(['choose','bid','bid-revision','play','teams-review','score']);
 const retirementVoters=state=>state.players.filter(tracked).map(player=>player.seat);
 function closeRetirementVote(state,reason,at){
  delete state.retirementVote;
@@ -54,6 +54,8 @@ function castRetirementVote(state,player,action,now,id){
  if(vote.yes.length===vote.voters.length){
   closeRetirementVote(state,'finished',now);
   state.agreedRetirement=true;
+  delete state.teamsReview;
+  delete state.undealtCards;
   state.phase='end';
   state.winners=[];
  }
@@ -99,6 +101,11 @@ function activeBidCalls(state,now){
  return Object.fromEntries(Object.entries(state.bidCalls??{}).filter(([seat,call])=>
   call.round===state.round&&now-call.at<turnCallIntervalMs&&canCallForBid(state.players[seat])));
 }
+function activeTeamsReviewCalls(state,now){
+ if(state.phase!=='teams-review')return {};
+ return Object.fromEntries(Object.entries(state.teamsReview.calls??{}).filter(([seat,call])=>
+  state.teamsReview.pending.includes(Number(seat))&&now-call.at<turnCallIntervalMs));
+}
 function snapshot(code,version,state,uid,now){
  const me=state.players.find(p=>p.uid===uid);
  if(me?.timedOut)return {code,version,timedOut:true};
@@ -108,12 +115,12 @@ function snapshot(code,version,state,uid,now){
   const last=state.presence?.[p.uid];
   return tracked(p)&&last!==undefined&&last+silenceMs<=now?[{seat:p.seat,until:playerDeadline(state,p.uid,last)}]:[];
  }):[];
- const turnCall=activeTurnCall(state,now), bidCalls=activeBidCalls(state,now);
+ const turnCall=activeTurnCall(state,now), bidCalls=activeBidCalls(state,now), teamsReviewCalls=activeTeamsReviewCalls(state,now);
  const retirement=state.agreedRetirementV1?{agreedRetirementV1:true,
   ...(state.agreedRetirement?{agreedRetirement:true}:{}),
   ...(state.retirementVote?{retirementVote:state.retirementVote}:{}),
   ...(open(state)&&state.retirementVoteResult?.retryAt>now?{retirementVoteResult:state.retirementVoteResult}:{})}:{};
- return {code,version,...result,...retirement,...(turnCall?{turnCall}:{}),...(Object.keys(bidCalls).length?{bidCalls}:{}),spectators:Object.values(state.spectators??{}).map(entry=>entry.name),spectating:!!spectator,chat:todayMessages(state.chat??[],now).map(({sentAt,...message})=>message),serverNow:now,waiting};
+ return {code,version,...result,...retirement,...(turnCall?{turnCall}:{}),...(Object.keys(bidCalls).length?{bidCalls}:{}),...(Object.keys(teamsReviewCalls).length?{teamsReviewCalls}:{}),spectators:Object.values(state.spectators??{}).map(entry=>entry.name),spectating:!!spectator,chat:todayMessages(state.chat??[],now).map(({sentAt,...message})=>message),serverNow:now,waiting};
 }
 export async function sweep(store, now=Date.now,roomRelease){
  const rooms=await store.list(roomRelease);
@@ -207,6 +214,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   if(state.bidErrorPenaltyV1&&a.bidRewardV1===true)state.bidRewardV1=true;
   if(state.bidRewardV1&&a.fullBidRewardV1===true)state.fullBidRewardV1=true;
   if(state.fullBidRewardV1&&a.deepGraceV1===true)state.deepGraceV1=true;
+  if(state.deepGraceV1&&a.specialCardsV3===true)state.specialCardsV3=true;
   if(roomRelease!==undefined)state.roomRelease=roomRelease;
   state.teamsLossBonus=true;
   if(a.quoteEvents===true)state.quoteEvents=true;
@@ -240,7 +248,7 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   if((state.cardRulesV2&&a.cardRulesV2!==true)||(state.balanceRulesV1&&a.balanceRulesV1!==true)||(state.agreedRetirementV1&&a.agreedRetirementV1!==true)||
      (state.allBidMissV1&&a.allBidMissV1!==true)||(state.bidErrorPenaltyV1&&a.bidErrorPenaltyV1!==true)||
      (state.bidRewardV1&&a.bidRewardV1!==true)||(state.fullBidRewardV1&&a.fullBidRewardV1!==true)||
-     (state.deepGraceV1&&a.deepGraceV1!==true))throw Error('새 카드 규칙이 적용된 방입니다. 새로고침한 뒤 다시 들어오세요.');
+     (state.deepGraceV1&&a.deepGraceV1!==true)||(state.specialCardsV3&&a.specialCardsV3!==true))throw Error('새 카드 규칙이 적용된 방입니다. 새로고침한 뒤 다시 들어오세요.');
   const me=state.players.find(p=>p.uid===uid);
   if(roomRelease!==undefined&&open(state)&&state.roomRelease!==roomRelease){
    if(me||state.spectators?.[uid])return {code:a.code,version,roomAccessExpired:true,roomReset:true};
@@ -326,16 +334,19 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   if(a.type==='call-turn'){
    const target=Number.isInteger(a.value)?state.players[a.value]:null;
    const waitingForBid=state.phase==='bid';
-   const canCall=waitingForBid?canCallForBid(target):
-    state.phase==='play'&&target&&tracked(target)&&state.turn===target.seat;
+   const waitingForReview=state.phase==='teams-review';
+   const reviewCalls=activeTeamsReviewCalls(state,now);
+   const canCall=waitingForBid?canCallForBid(target):target&&tracked(target)&&(waitingForReview?
+    state.teamsReview.pending.includes(target.seat):state.phase==='play'&&state.turn===target.seat);
    if(!member||!tracked(me)||me.bot||a.phase!==state.phase||a.round!==state.round||
       a.trick!==state.trick||!canCall||a.value===me.seat)
-    throw Error('비딩을 기다리는 사람이나 현재 차례인 다른 참가자만 호출할 수 있어요.');
+    throw Error('현재 차례이거나 비딩 또는 카드 목록 확인을 기다리는 다른 참가자만 호출할 수 있어요.');
    const bidCalls=activeBidCalls(state,now);
-   if(waitingForBid?bidCalls[target.seat]:activeTurnCall(state,now))
+   if(waitingForBid?bidCalls[target.seat]:waitingForReview?reviewCalls[target.seat]:activeTurnCall(state,now))
     throw Error('이미 호출했어요. 잠시 후에 다시 시도해 주세요.');
    const call={id:version+1,seat:target.seat,round:state.round,trick:state.trick,at:now};
    if(waitingForBid)state.bidCalls={...bidCalls,[target.seat]:call};
+   else if(waitingForReview)state.teamsReview.calls={...reviewCalls,[target.seat]:call};
    else state.turnCall=call;
    if(!await store.save(a.code,version,state))continue;
    return respond(a.code,version+1,state,uid,now);

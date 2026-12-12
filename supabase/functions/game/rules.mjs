@@ -134,6 +134,24 @@ function drawEvent(s){
   (!followupEvents.has(id)&&!(s.balanceRulesV1&&id===MEETING_EVENT)));
  return index<0&&!s.remaining.length?undefined:index<0?23:s.remaining.splice(index,1)[0];
 }
+function dealSharedSpecials(s, playerCount){
+ const used = new Set(s.playedSpecials);
+ const available = deckWithoutBlessing.filter(card=>!used.has(card));
+ const shuffled = shuffle(available);
+ const count = playerCount * handSize(s);
+ const dealt = shuffled.slice(0,count);
+ // Ensure the independent blessing slot can never displace another special.
+ if(dealt.every(card=>card>=52))dealt[count-1]=shuffled.find(card=>card<52);
+ if(s.round===s.blessingRound&&!used.has(KWON_BLESSING_CARD)){
+  const regularSlots=dealt.flatMap((card,i)=>card<52?[i]:[]);
+  const regularSlot=shuffle(regularSlots)[0];
+  dealt[regularSlot]=KWON_BLESSING_CARD;
+  available.push(KWON_BLESSING_CARD);
+ }
+ const distributed = new Set(dealt);
+ s.undealtCards=available.filter(card=>!distributed.has(card));
+ return dealt;
+}
 function deal(s){
  s.maxRounds=roundLimit(s);
  s.stressLimit=stressLimit(s);
@@ -144,8 +162,13 @@ function deal(s){
  delete s.scoreConfirmed;
  delete s.bidRevisionUntil;
  s.round++;
- const includeBlessing=s.blessingCard&&(!s.rebalancedBlessing||crypto.getRandomValues(new Uint8Array(1))[0]<128);
- const cards=shuffle(includeBlessing?deck:deckWithoutBlessing), players=active(s);
+ const players=active(s);
+ let cards;
+ if(s.specialCardsV3)cards=dealSharedSpecials(s,players.length);
+ else{
+  const includeBlessing=s.blessingCard&&(!s.rebalancedBlessing||crypto.getRandomValues(new Uint8Array(1))[0]<128);
+  cards=shuffle(includeBlessing?deck:deckWithoutBlessing);
+ }
  s.event=drawEvent(s);
  for(const p of players){
   Object.assign(p,{hand:cards.splice(0,handSize(s)),points:0,bid:null,choice:null,delta:0});
@@ -226,6 +249,8 @@ function blessingRecovery(s,seat){
  return (s.history??[]).reduce((sum,trick)=>sum-((trick.stressEffects??[]).find(effect=>effect.card===KWON_BLESSING_CARD&&effect.seat===seat)?.amount??0),0);
 }
 function finishGame(s){
+ delete s.teamsReview;
+ delete s.undealtCards;
  for(const player of s.players)delete player.pendingPressure;
  s.phase='end';
 }
@@ -370,6 +395,7 @@ function play(s,p,c,now){
   }
  }
  p.hand.splice(p.hand.indexOf(c),1);s.table.push(entry);
+ if(s.specialCardsV3&&c>=52)(s.playedSpecials??=[]).push(c);
  const order=s.order;
  s.turn=order[(order.indexOf(p.seat)+1)%order.length];
  if(s.table.length!==order.length)return;
@@ -418,7 +444,7 @@ function play(s,p,c,now){
  }
  for(const t of s.table){
   if((kind(t.card)===3&&!s.noEscapePenalty) || (kind(t.card)===4 && !s.cardRulesV2 && t.seat!==win.seat))applyStress(t.seat,-1,t.card);
-  if(t.card===64){
+  if(t.card===64&&!s.specialCardsV3){
    if(s.exitRace && s.teamsLossBonus){
     if(t.seat!==win.seat)applyStress(t.seat,1,t.card);
    }else applyStress(t.seat,t.seat===win.seat?1:-2,t.card);
@@ -447,6 +473,16 @@ function completeTrick(s,result,nextLead,now){
  s.history.push(result);
  s.table=[];
  s.turn=nextLead;
+ const reviewers=s.specialCardsV3&&!result.voided?result.table.filter(({seat,card})=>
+  card===64&&seat!==result.winner&&!s.players[seat].left&&!s.players[seat].out&&!s.players[seat].bot).map(({seat})=>seat):[];
+ if(reviewers.length){
+  s.teamsReview={pending:reviewers};
+  s.phase='teams-review';
+  return;
+ }
+ advanceCompletedTrick(s,result,lastTrick,now);
+}
+function advanceCompletedTrick(s,result,lastTrick,now){
  if(!result.voided&&s.event===SAME_OPENER_EVENT&&!lastTrick&&s.trick<3)s.turn=firstAvailableOpener(s)??s.turn;
  if(lastTrick)settle(s);else{
   s.trick++;
@@ -506,6 +542,15 @@ function advanceVacantSeats(s,now){
  // Finish the current round in seat order, including cards already on the table.
  for(;;){
   advanceBidRevision(s,now);
+  if(s.phase==='teams-review'){
+   if(s.awaitingSurvivor!==undefined)return;
+   s.teamsReview.pending=s.teamsReview.pending.filter(seat=>!s.players[seat].left&&!s.players[seat].out);
+   if(s.teamsReview.pending.length)return;
+   delete s.teamsReview;
+   s.phase='play';
+   advanceCompletedTrick(s,s.history.at(-1),s.trick===handSize(s),now);
+   continue;
+  }
   let player, command;
   if(s.phase==='choose'){
    player=active(s).find(p=>p.left && p.choice===null);
@@ -541,6 +586,13 @@ function move(s,p,a,now){
   const supportsQuoteEvents=a.value==='round-hand-ai-events-v5';
   const supportsBlessingCard=supportsQuoteEvents||a.value==='round-hand-ai-events-v4';
   const supportsSameOpener=supportsBlessingCard||a.value==='round-hand-ai-events-v3';
+  if(s.specialCardsV3){
+   s.playedSpecials=[];
+   delete s.blessingRound;
+   if(crypto.getRandomValues(new Uint8Array(1))[0]<64){
+    s.blessingRound=shuffle(Array.from({length:roundLimit(s)},(_,i)=>i+1))[0];
+   }
+  }
   if(supportsBlessingCard){
    s.blessingCard=true;
    s.rebalancedBlessing=true;
@@ -559,6 +611,11 @@ function move(s,p,a,now){
   return;
  }
  requireRule(!p.out,'퇴사 후에는 관전할 수 있습니다.');
+ if(a.type==='confirm-teams-review'&&s.phase==='teams-review'){
+  requireRule(s.teamsReview.pending.includes(p.seat),'목록을 받은 참가자만 확인할 수 있어요.');
+  s.teamsReview.pending=s.teamsReview.pending.filter(seat=>seat!==p.seat);
+  return;
+ }
  const players=active(s);
  if(a.type==='choose' && s.phase==='choose' && p.choice===null && p.hand.includes(a.value)){
   p.choice=a.value;
@@ -600,7 +657,7 @@ export function view(s,uid,spectating=false){
  const policy=callPolicy(s);
  const pendingSilence=phase==='play'&&!tableVoiding?silencedCall(table,policy):undefined;
  const transfer=event===11&&s.bidBeforeTransfer;
- const visible=['play','bid-revision','score','end'].includes(phase)||(transfer&&phase==='choose');
+ const visible=['play','teams-review','bid-revision','score','end'].includes(phase)||(transfer&&phase==='choose');
  return {phase,round,...(s.exitRace?{exitRace:true,...(s.teamsLossBonus?{teamsLossBonus:true}:{}),...(s.carryPressure?{carryPressure:true}:{})}:{}),stressLimit:stressLimit(s),zeroBidRisk:!!s.zeroBidRisk,mode:s.mode??'standard',maxRounds:roundLimit(s),event:event===undefined?null:{id:event,title:events[event][0],text:event===11&&!transfer?'비딩 전 오른쪽 직원에게 한 장 전달':event===9&&!boundedBids(s)?'회의로 이기면 비딩 정산에서 2트릭으로 계산':(s.exitRace&&eventText)||events[event][1]},trick,turn,history,table,winners,
   ...(event===13&&me&&!spectating&&!me.out&&['bid','play'].includes(phase)&&s.revealed?.length?{revealed:s.revealed}:{}),
   trickCount:round?handSize(s):null,bidMax:round?bidMaximum(s):null,
@@ -616,6 +673,9 @@ export function view(s,uid,spectating=false){
   ...(s.bidRewardV1?{bidRewardV1:true}:{}),
   ...(s.fullBidRewardV1?{fullBidRewardV1:true}:{}),
   ...(s.deepGraceV1?{deepGraceV1:true}:{}),
+  ...(s.specialCardsV3?{specialCardsV3:true}:{}),
+  ...(phase==='teams-review'?{teamsReview:{pending:s.teamsReview.pending},
+   ...(!spectating&&me&&!me.out&&s.teamsReview.pending.includes(me.seat)?{teamsReviewCards:s.undealtCards}: {})}:{}),
   ...(s.rankGroups?{rankGroups:s.rankGroups}:{}),
   me:me?.seat??null,hand:me?.hand??[],legal:me&&phase==='play'&&turn===me.seat?legal(s,me):[],myBid:me?.bid??null,
   firstTrickLead:['choose','bid'].includes(phase)
