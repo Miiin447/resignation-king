@@ -217,7 +217,15 @@ function specialEffect(index,race){
  if(index===8 && race && (!s||s.teamsLossBonus))return '패배형 카드예요. 이 트릭에서 지면 나에게 스트레스 +1. 비딩 적중 시 정산에 반영해요. 이기면 추가 효과가 없어요.';
  return (race&&raceSpecialEffects[index])||specialRules[index];
 }
-const updatedEventArt={9:'./events/meeting-approved-faces.webp',11:'./events/organization-approved-face.webp'};
+const updatedEventArt={
+ 0:'./events/ai-absolutism-approved-portrait.webp',
+ 1:'./events/human-reasoning-approved-portrait.webp',
+ 2:'./events/good-mood-approved-portrait.webp',
+ 9:'./events/meeting-approved-faces.webp',
+ 10:'./events/autonomy-approved-redraw.webp',
+ 11:'./events/organization-approved-face.webp',
+ 14:'./events/today-deadline-approved-clock.webp',
+};
 function showCatalogGroup(){
  const group=$('catalog-group').value;
  const grid=$('collected-cards');
