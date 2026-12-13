@@ -1687,18 +1687,21 @@ function bidOutcomes(state){
  return panel;
 }
 
-function scoreCard(state,player,name){
+function scoreCard(state,player,name,compact=false){
  const mine=player.seat===state.me;
  const card=el('article',undefined,'round-score'+(mine?' my-score':''));
- card.append(el('h3',mine?'내 정산':name));
- card.append(el('p',bidResult(state,player),'bid-result'));
+ if(!compact)card.append(el('h3',mine?'내 정산':name));
+ const bidLine=bidResult(state,player);
+ if(!compact||bidLine.includes('환산')||player.raceScore?.excused)
+  card.append(el('p',bidLine,'bid-result'));
  if(state.exitRace){
   if(player.raceScore&&['base','modifier','change'].every(k=>Number.isFinite(player.raceScore[k]))){
    const rows=el('div',undefined,'score-lines');
-   for(const line of raceBreakdown(state,player,true))rows.append(el('p',line));
-   card.append(rows);
+   const lines=raceBreakdown(state,player,true);
+   for(const line of compact?lines.slice(0,-1):lines)rows.append(el('p',line));
+   if(rows.childElementCount)card.append(rows);
   }
-  if(player.bid===0&&player.points===0&&Number.isFinite(player.raceScore?.change)){
+  if(!compact&&player.bid===0&&player.points===0&&Number.isFinite(player.raceScore?.change)){
    const change=player.raceScore.change;
    const gain=change===0?'스트레스 변동 없음':'스트레스 '+(change>0?'+':'')+stressValue(change)+'칸';
    const retired=player.out&&!player.left&&player.stress>=state.stressLimit;
@@ -1706,7 +1709,7 @@ function scoreCard(state,player,name){
    if(retired)settled.append(' ',el('span','· 사직 수리','settled-departure'));
    card.append(settled);
   }
-  card.append(el('p','스트레스 '+stressValue(player.stress)+' / '+state.stressLimit));
+  if(!compact)card.append(el('p','스트레스 '+stressValue(player.stress)+' / '+state.stressLimit));
   if(player.pendingPressure&&state.phase==='score')card.append(el('p','〈'+state.event.title+'〉 다음 라운드 비딩 적중 시 '+stressEffect(player.pendingPressure===-1?-1:1)));
   return card;
  }
@@ -1749,12 +1752,15 @@ function resultBadge(title){
  const color={'임원 등기':'','팀장 진급':' team-lead-badge','만년 PM':' pm-badge','퇴사 성공':' retired-badge'}[title];
  return el('span',title,'executive-badge'+color);
 }
-function renderRanking(state,{rows,labels},freshStamps,pressAt){
+function renderRanking(state,{rows,labels}){
  const ranking=$('settlement-ranking');
  const list=el('ol',undefined,'ranking-list');
  for(const {player,rank,tied,winner} of rows){
   const row=el('li',undefined,player.seat===state.me?'ranking-mine':'');
-  const name=el('span',player.name,'ranking-name');
+  const name=el('span',undefined,'ranking-name');
+  const nickname=el('span',player.name,'ranking-nickname');
+  nickname.title=player.name;
+  name.append(nickname);
   if(winner)row.classList.add('ranking-winner');
   if(player.seat===state.me)name.append(el('small',' (나)'));
   const badge=labels.get(player.seat);
@@ -1763,18 +1769,14 @@ function renderRanking(state,{rows,labels},freshStamps,pressAt){
   const identity=state.outcomesV1&&state.phase==='end'&&badge?el('div',undefined,'ranking-identity'):name;
   if(identity!==name){
    const portrait=playerAvatar(player,roomAvatars(state.code)[player.seat],state.stressLimit,false,'',badge);
-   const ink=portrait.querySelector('.resignation-stamp');
-   // A newly retired employee can appear in both surfaces in the same result.
-   const fresh=freshStamps&&(badge!=='퇴사 성공'||avatarStamps.justPressed(player.seat,performance.now()));
-   const at=rankingStamps.observe(player.seat+':'+ink.textContent,ink.textContent,fresh&&!document.hidden,pressAt);
-   renderPress(ink,at);
    identity.append(portrait,name);
   }
-  row.append(el('strong',place,'ranking-place'),identity,el('span','스트레스 '+stressValue(player.stress),'ranking-stress'));
+  const stress=el('span',state.phase==='end'?stressValue(player.stress)+'칸':'스트레스 '+stressValue(player.stress),'ranking-stress');
+  stress.setAttribute('aria-label','스트레스 '+stressValue(player.stress)+'칸');
+  row.append(el('strong',place,'ranking-place'),identity,stress);
   list.append(row);
  }
  ranking.replaceChildren(el('h3',state.agreedRetirement?'확정된 퇴사 순위':state.phase==='end'?'최종 순위':'현재 순위'),
-  ...rows.filter(row=>row.winner).map(({player})=>el('p',winnerReason(state,player),'ranking-reason')),
   list.childElementCount?list:el('p',state.agreedRetirement?'확정된 퇴사 순위가 없어요.':'순위를 표시할 참가자가 없어요.'));
 }
 function renderResignationReasons(state,players){
@@ -1808,6 +1810,50 @@ function renderResignationReasons(state,players){
  }
  return block;
 }
+function settlementOverview(state,ranking,mine,freshStamps){
+ const player=state.players[state.me];
+ const overview=el('div',undefined,'settlement-at-a-glance');
+ const winners=state.winners.map(seat=>state.players[seat]);
+ const ownRetirement=player&&ranking.labels.get(player.seat)==='퇴사 성공';
+ const showWinners=winners.length>1||winners[0]!==player||!ownRetirement;
+ if(state.phase==='end'&&winners.length&&showWinners){
+  const allRetired=state.exitRace&&winners.every(p=>p.out&&!p.left&&p.stress>=state.stressLimit);
+  const outcome=allRetired?'퇴사 성공':state.forfeitEnd?'부전승':'우승';
+  overview.append(el('p',outcome+' · '+winners.map(p=>p.name).join(', '),'settlement-winners'));
+ }
+ if(!player||state.spectating)return overview;
+ const title=ranking.labels.get(player.seat)||
+  (state.exitRace&&player.out&&!player.left&&player.stress>=state.stressLimit?'퇴사 성공':'');
+ const identity=el('div',undefined,'ranking-identity');
+ const portrait=playerAvatar(player,roomAvatars(state.code)[player.seat],state.stressLimit,true,'',title);
+ const ink=portrait.querySelector('.resignation-stamp');
+ if(ink){
+  const fresh=freshStamps&&(title!=='퇴사 성공'||avatarStamps.justPressed(player.seat,performance.now()));
+  const at=rankingStamps.observe(player.seat+':'+ink.textContent,ink.textContent,fresh&&!document.hidden,
+   Math.max(performance.now(),trickRevealUntil));
+  renderPress(ink,at);
+ }
+ const name=el('div',undefined,'settlement-self-name');
+ name.append(el('small','내 결과'),el('strong',title||(!player.out&&!player.left&&state.exitRace?'재직 중':player.name)));
+ identity.append(portrait,name);
+ const card=el('section',undefined,'settlement-self');
+ const stress=el('div',undefined,'settlement-self-stress');
+ stress.append(el('small','현재 스트레스'),
+  el('b',stressValue(player.stress)+(state.exitRace?' / '+state.stressLimit:'')+'칸'));
+ const change=mine?.raceScore?.change;
+ if(Number.isFinite(change)){
+  const delta=el('strong','이번 '+(change>0?'+':'')+stressValue(change)+'칸','settlement-delta');
+  stress.append(delta);
+ }
+ card.append(identity,stress);
+ if(Number.isInteger(mine?.bid)&&Number.isInteger(mine.points)){
+  const converted=Number.isInteger(mine.actualWins)&&mine.actualWins!==mine.points;
+  const line=mine.bid===0&&mine.points===0?'0비딩 적중':mine.bid+'비딩 · '+(converted?'환산 ':'')+mine.points+'승';
+  card.append(el('p',line,'settlement-bid-short'));
+ }
+ overview.append(card);
+ return overview;
+}
 function renderSettlement(state,title,players,freshSettlement,ranking,freshStamps){
  const dialog=$('settlement');
  const final=state.phase==='end';
@@ -1819,36 +1865,39 @@ function renderSettlement(state,title,players,freshSettlement,ranking,freshStamp
  const key=state.code+':'+state.round+':'+state.phase;
  const votePanel=retirementVotePanel(state);
  $('settlement-retirement-vote').replaceChildren(...(votePanel?[votePanel]:[]));
- renderRanking(state,ranking,freshStamps,Math.max(performance.now(),trickRevealUntil));
+ const mine=players.find(player=>player.seat===state.me);
+ $('settlement-overview').replaceChildren(settlementOverview(state,ranking,mine,freshStamps));
+ const standings=$('settlement-ranking');
+ const otherScores=$('settlement-other-scores');
+ if(final&&standings.parentNode!==$('settlement-body'))$('settlement-overview').after(standings);
+ if(!final&&standings.parentNode!==$('settlement-others'))otherScores.before(standings);
+ renderRanking(state,ranking);
  if(settlementKey!==key){
   settlementKey=key;
   $('settlement-error').textContent='';
-  const mine=players.find(player=>player.seat===state.me);
-  const resultNames=state.winners.map(seat=>state.players[seat].name);
-  const retired=state.exitRace && state.winners.some(seat=>state.players[seat].out);
-  const outcome=retired?'퇴사 성공':state.forfeitEnd?'부전승':'우승';
-  const sharedResult=final&&resultNames.length>1;
-  $('settlement-title').textContent=sharedResult?resultNames.length+'명 공동 '+outcome:final&&resultNames.length?resultNames[0]:title;
-  $('settlement-kicker').textContent=final?(state.round+'라운드'+(sharedResult?'':' · '+(resultNames.length?outcome:'경기 종료'))):'퇴사킹';
+  $('settlement-title').textContent=final?(state.agreedRetirement?title:'최종 결과'):'라운드 정산';
+  $('settlement-kicker').textContent=state.round+'라운드';
   const body=$('settlement-breakdown');
   body.replaceChildren();
-  if(state.outcomesV1&&state.exitRace&&!state.forfeitEnd&&!state.agreedRetirement)body.append(renderResignationReasons(state,players));
-  if(final&&state.event?.text.includes('경기가 끝나 다음 라운드 예약'))body.append(el('p',state.event.text,'rule-hint'));
+  const own=el('details');
+  own.append(el('summary','내 정산 자세히'));
+  if(mine)own.append(scoreCard(state,mine,mine.name,state.exitRace));
+  if(mine?.out&&state.outcomesV1&&state.exitRace&&mine.stress>=state.stressLimit&&retirementRecap(state,mine))
+   own.append(renderResignationReasons(state,[mine]));
+  if(mine?.out&&state.phase==='score')own.append(el('p','퇴사 판정을 받았어요. 지금 자리에서 경기를 계속 관전할 수 있어요.','rule-hint'));
+  if(mine)body.append(own);
+  const others=$('settlement-other-scores');
+  others.replaceChildren();
+  $('settlement-others').open=false;
+  $('settlement-others').querySelector('summary').textContent=final?'다른 참가자 정산':'현재 순위와 다른 참가자 정산';
+  for(const {player} of ranking.rows.filter(row=>row.winner))
+   others.append(el('p',winnerReason(state,player),'ranking-reason'));
+  if(state.outcomesV1&&state.exitRace&&!state.forfeitEnd&&!state.agreedRetirement)others.append(renderResignationReasons(state,players));
+  if(final&&state.event?.text.includes('경기가 끝나 다음 라운드 예약'))others.append(el('p',state.event.text,'rule-hint'));
   const saved=players.filter(p=>preventedRetirement(state,p));
   const notice=saved.length?el('p',saved.map(p=>p.name+' · '+(p.stress+p.raceScore.blessingRecovery)+' → '+p.stress+'칸').join(', ')+' · 은총으로 퇴사 목표 '+state.stressLimit+'칸 아래가 됐어요.','blessing-save'):null;
-  if(notice)body.append(notice);
-  if(mine){
-   body.append(scoreCard(state,mine,mine.name));
-   if(mine.out&&state.phase==='score')body.append(el('p','퇴사 판정을 받았어요. 지금 자리에서 경기를 계속 관전할 수 있어요.','rule-hint'));
-  }
-  const others=players.filter(player=>player!==mine);
-  if(others.length){
-   const breakdown=el('details');
-   breakdown.open=!mine;
-   breakdown.append(el('summary',mine?'다른 참가자 정산':'참가자 정산'));
-   for(const player of others)breakdown.append(scoreCard(state,player,player.name));
-   body.append(breakdown);
-  }
+  if(notice)others.append(notice);
+  for(const player of players.filter(p=>p!==mine))others.append(scoreCard(state,player,player.name));
   setTimeout(()=>{
    if(settlementKey===key && !dialog.open && !$('collection').open){
     dialog.showModal();
