@@ -2288,7 +2288,14 @@ function render(motion={}){
     s.table.length?'승리 후보 대기 · 은총은 이 트릭에서 져요.':'첫 카드 대기';
    const leaderStatus=el('span',standing);leaderStatus.title=standing;
    status.append(leaderStatus);
-   box.append(status,el('p',trickHint(s),'trick-rule'));
+   const rule=el('p',trickHint(s),'trick-rule');
+   const prompt=mast.querySelector('.my-turn');
+   if(prompt&&handArea!==box){
+    mast.append(status);
+    const guide=el('div',undefined,'hand-guide');
+    guide.append(prompt,rule);
+    handArea.append(guide);
+   }else box.append(status,rule);
   }
   tableArea.append(el('h3','테이블','table-heading'));
   arena.append(tableArea);
