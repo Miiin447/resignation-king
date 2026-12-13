@@ -1,6 +1,8 @@
 import {room,act,view,expireSeats,finishSurvivor,advanceSettlement,advanceRevisionDeadline,raceEvents,legacyRaceEvents,isQuoteEvent,OWN_BOTH_EVENT} from './rules.mjs';
 
 
+import {manageBot,beforeMove,afterMove,runDueBots} from './office-bots.mjs';
+
 const silenceMs=30_000;
 const graceMs=60_000;
 const pulseIntervalMs=10_000;
@@ -12,7 +14,7 @@ function todayMessages(messages,now){
  return messages.filter(message=>message.sentAt>=midnight);
 }
 const open=state=>state.phase!=='end'&&state.phase!=='closed';
-const tracked=p=>!p.out&&!p.left;
+const tracked=p=>!p.bot&&!p.out&&!p.left;
 const retirementVoteMs=20_000, retirementVoteCooldownMs=60_000;
 const retirementPhases=new Set(['choose','bid','bid-revision','play','teams-review','score']);
 const retirementVoters=state=>state.players.filter(tracked).map(player=>player.seat);
@@ -130,11 +132,13 @@ export async function sweep(store, now=Date.now,roomRelease){
    if(!record)return;
    if(roomRelease!==undefined&&record.state.roomRelease!==roomRelease)return;
    const time=now();
+   const prev=beforeMove(record.state);
    const expired=expire(record.state,time);
    const revised=advanceRevisionDeadline(record.state,time);
    const settled=advanceSettlement(record.state,time);
    const voteChanged=advanceRetirementVote(record.state,time);
    if(!settled&&!expired&&!revised&&!voteChanged)return;
+   afterMove(record.state,prev,time,record.version+1);
    if(await store.save(code,record.version,record.state))return;
   }
   throw Error('방의 연결 상태를 정리하지 못했습니다.');
@@ -164,12 +168,43 @@ async function lobbyChat(store,uid,request,now){
  }
  throw Error('채팅이 지연되고 있어요. 다시 보내 주세요.');
 }
+function playDueBots(state,now,id){
+ const prev=beforeMove(state);
+ if(!runDueBots(state,now,id))return false;
+ if(advanceSettlement(state,now))afterMove(state,prev,now,id);
+ advanceRetirementVote(state,now);
+ return true;
+}
+
+// A successful write owns the next scheduled move. A newer write takes
+// ownership via the existing version check. Never poll, invoke the function
+// recursively, or mutate the response while it is being signed.
+export function withBotTurns(store,waitUntil,now=Date.now,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))){
+ async function continueTurns(code,version,state){
+  for(let i=0;i<6&&open(state)&&state.botMove;i++){
+   await sleep(Math.max(0,state.botMove.at-now()));
+   const at=now();
+   if(!playDueBots(state,at,version+1))return;
+   if(!await store.save(code,version,state))return;
+   version++;
+  }
+ }
+ return {...store,async save(code,version,state){
+  if(!await store.save(code,version,state))return false;
+  if(state.botMove&&open(state)){
+   // Interrupted workers and failed writes are recovered by normal reads/pulses.
+   waitUntil(continueTurns(code,version+1,structuredClone(state)).catch(()=>console.warn('Bot turn deferred')));
+  }
+  return true;
+ }};
+}
+
 export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRelease,rematchSource){
  function respond(code,version,state,viewer,now){
   const result=snapshot(code,version,state,viewer,now);
   return addPeerSnapshot?addPeerSnapshot(result,state,view,a):result;
  }
- if(!uid || !a || typeof a!=='object')throw Error('요청 정보를 확인하세요.');
+ if(!uid || String(uid).startsWith('bot:') || !a || typeof a!=='object')throw Error('요청 정보를 확인하세요.');
  if(roomRelease!==undefined&&['create','rematch','join','recover','spectate','lobby-chat-send','feedback-submit'].includes(a.type)){
   if(a.roomRelease!==roomRelease)throw Error('게임이 업데이트됐어요. 새로고침한 뒤 다시 이용해 주세요.');
   const name=typeof a.confirmedNickname==='string'?a.confirmedNickname.trim():'';
@@ -277,11 +312,13 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
     }
    }
   }
+  const prev=beforeMove(state);
   const expired=expire(state,now);
   const revised=advanceRevisionDeadline(state,now);
   const settled=advanceSettlement(state,now);
   const voteChanged=advanceRetirementVote(state,now);
   if(settled||expired||revised||voteChanged){
+   afterMove(state,prev,now,version+1);
    if(!await store.save(a.code,version,state))continue;
    if(me&&!state.players.includes(me))return {code:a.code,version:version+1,timedOut:true,...(lobbyIdleExpired?{lobbyIdleExpired:true}:{})};
    continue;
@@ -406,6 +443,12 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   }
   if(a.type==='read'&&a.presenceV2===true&&!member&&!spectator)return {code:a.code,version,roomAccessExpired:true};
   if(a.type==='read'||a.type==='pulse'||(a.type==='join'&&member)){
+   if((member||spectator)&&playDueBots(state,now,version+1)){
+    if(a.type==='pulse'&&member&&tracked(me)&&state.presence)state.presence[uid]=now;
+    if(a.type==='pulse'&&spectator)spectator.lastSeen=now;
+    if(!await store.save(a.code,version,state))continue;
+    return respond(a.code,version+1,state,uid,now);
+   }
    const titleChanged=a.type==='pulse'&&member&&me.seat===0&&state.phase==='lobby'&&updatePublicRoomAlias(me,a.publicRoomAlias);
    if(a.type==='pulse'&&a.presenceV2===true){
     if(!member&&!spectator)return {code:a.code,version,roomAccessExpired:true};
@@ -428,8 +471,10 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
    return respond(a.code,version,state,uid,now);
   }
   if(a.type!=='join' && (a.round!==state.round || a.phase!==state.phase || a.trick!==(state.trick??0)))throw Error('게임이 이미 진행되었습니다. 현재 화면을 확인하세요.');
-  act(state,uid,a,now);
+  if(a.type==='bot-add'||a.type==='bot-remove')manageBot(state,me,a,version,now);
+  else act(state,uid,a,now);
   advanceSettlement(state,now);
+  afterMove(state,prev,now,version+1);
   advanceRetirementVote(state,now);
   if(a.type==='join'&&state.expiredLobby)state.expiredLobby=state.expiredLobby.filter(id=>id!==uid);
   state.presence??=Object.fromEntries(state.players.filter(tracked).map(p=>[p.uid,now]));
