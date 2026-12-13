@@ -820,7 +820,7 @@ main:has(#entrance:not([hidden])) > #error:empty { display:none; }
  text-shadow:0 1px 5px #12342e;
 }
 .final-result .ranking-list .ranking-winner {
- background:#fff3d3; border-inline-start:3px solid #aa7d28; color:#493b20;
+ background:#fff3d3; box-shadow:inset 3px 0 #aa7d28; color:#493b20;
 }
 .final-result .ranking-winner .ranking-place { color:#715016; }
 .final-result .ranking-reason { word-break:keep-all; overflow-wrap:anywhere; }
@@ -1719,4 +1719,72 @@ html[data-game-motion=on] .motion-bids .public-bid-line { animation:event-enter 
   & .play-arena .table-area { padding-block:7px; }
   & .play-arena .hand-area { row-gap:2px; }
  }
+}
+
+#settlement .settlement-header { padding-block:16px; }
+.settlement-winners {
+ margin:0 0 10px; padding:0 2px; color:#684e20; font-size:14px; font-weight:700;
+ overflow-wrap:anywhere;
+}
+.settlement-self {
+ display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px 12px;
+ border:1px solid #d5e4d9; border-radius:11px; background:#f0f6f0; padding:12px 14px;
+}
+.settlement-self-name { min-width:0; overflow-wrap:anywhere; }
+.settlement-self-name strong { font-size:17px; line-height:1.25; }
+.settlement-self small { display:block; color:#516c60; line-height:1.25; margin-bottom:3px; }
+.settlement-self-stress { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.settlement-delta { display:block; color:#235542; font-size:13px; margin-top:2px; }
+.settlement-self-stress b { color:#20392e; font-size:17px; }
+.settlement-bid-short {
+ grid-column:1/-1; border-top:1px solid #d5e4d9; margin:0; padding-top:8px;
+ font-size:14px; color:#305548;
+}
+#settlement-body > #settlement-others,
+#settlement-breakdown > details { border:1px solid #e1e7dd; border-radius:8px; padding:8px 12px; }
+#settlement-others > summary,
+#settlement-breakdown > details > summary { cursor:pointer; padding-block:3px; color:#304e41; }
+#settlement-others #settlement-ranking { margin-top:10px; }
+#settlement-breakdown .my-score { border:0; padding-bottom:0; }
+@media(max-width:420px){
+ .settlement-self { padding:10px 9px; gap:7px; }
+ .settlement-self-stress :is(b,.settlement-delta) { font-size:14px; }
+
+}
+
+#settlement.final-result .settlement-header { padding-block:12px; }
+#settlement.final-result .settlement-header h2 { font-size:clamp(22px,5vw,28px); margin-top:3px; }
+.final-result #settlement-ranking { margin:10px 0 0; }
+.final-result #settlement-ranking h3 { font-size:15px; margin-bottom:5px; }
+.final-result .ranking-list { gap:2px; }
+.final-result .ranking-list li {
+ grid-template-columns:3.65rem minmax(0,1fr) max-content;
+ align-items:center; gap:8px; padding:3px 8px; line-height:1.25;
+}
+.final-result .ranking-list .ranking-mine {
+ background:#e1efe3; box-shadow:inset 3px 0 #388066;
+}
+.final-result #settlement-ranking .ranking-identity .player-avatar { zoom:.72; }
+.final-result .ranking-name { display:flex; min-width:0; flex-wrap:wrap; align-items:center; gap:0 3px; }
+.final-result .ranking-nickname { min-width:0; overflow-wrap:anywhere; }
+.final-result .ranking-name .executive-badge { white-space:nowrap; margin:0 0 0 3px; }
+.final-result .ranking-stress { text-align:right; }
+@media(max-height:720px){
+ .final-result .settlement-self { padding-block:7px; }
+ .final-result .settlement-bid-short { padding-top:4px; }
+ .final-result .settlement-winners { margin-bottom:5px; }
+ .final-result #settlement-breakdown > details,
+ .final-result #settlement-body > #settlement-others { margin-top:5px; padding-block:3px; }
+ .final-result #settlement-ranking .ranking-identity .player-avatar { zoom:.64; }
+ .final-result .ranking-list li { padding-block:2px; }
+}
+
+@media(max-height:720px){
+ #settlement.final-result { max-height:calc(100dvh - 24px); }
+ #settlement.final-result .settlement-header { padding-block:9px; }
+ .final-result #settlement-body:has(#settlement-breakdown > details):not(:has(#settlement-breakdown > details[open],#settlement-others[open])) {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:6px;
+ }
+ .final-result #settlement-body > :is(#settlement-overview,#settlement-ranking) { grid-column:1/-1; }
+ .final-result #settlement-body :is(#settlement-breakdown > details,#settlement-others) > summary { font-size:13px; }
 }
