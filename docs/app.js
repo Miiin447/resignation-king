@@ -3,7 +3,8 @@ import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js?v
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=hair-mask1';
 import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents,cardRulesV2Catalog,balanceRulesCatalog,bidRewardCatalog,fullBidRewardCatalog} from './catalog-events.js?v=resignation-outcomes1';
-import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels,stressValue,negativeStressStamp,resignationReason,retirementRecap} from './race-summary.mjs?v=resignation-outcomes1';
+import {liveZeroBid,blockedReason,triggeredEffects,bidResult} from './match-insights.mjs?v=1';
+import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels,stressValue,negativeStressStamp,resignationReason,retirementRecap} from './race-summary.mjs?v=score-lines1';
 import {cardArrivals,cardFlight,zeroBidBreak,wordTrapRecipient} from './card-arrival.mjs?v=trick-result1';
 import {pressStamp,stampContacts,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=fitted-seals1';
 import {url as hostedUrl,publishableKey} from './config.js';
@@ -467,13 +468,13 @@ function measureSkippedRead(version){
 const roomChanges=new Set(['start','bid','revise-bid','choose','play','next','chat','retirement-open','retirement-vote','confirm-teams-review']);
 async function request(a){
  a={...a,cardRulesV2:true,balanceRulesV1:true,agreedRetirementV1:true,allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true,deepGraceV1:true,specialCardsV3:true,outcomesV1:true};
- if(['create','join','recover'].includes(a.type))a={...a,lobbyIdleV1:true};
- if(['create','join','recover','spectate','lobby-chat-send','feedback-submit'].includes(a.type))
+ if(['create','rematch','join','recover'].includes(a.type))a={...a,lobbyIdleV1:true};
+ if(['create','rematch','join','recover','spectate','lobby-chat-send','feedback-submit'].includes(a.type))
   a={...a,roomRelease:2,confirmedNickname:confirmedNickname()};
  if(a.type==='pulse'||a.type==='spectate'||a.type==='read')a={...a,presenceV2:true,...(a.type==='pulse'?{publicRoomAlias:sharedAlias}:{})};
  if(client){
   if(peerSyncAvailable&&(a.code||a.type==='create')){
-   a={...a,peerSync:true,peerKey:!s,peerPublish:roomPeers?.connected===true&&roomChanges.has(a.type)};
+   a={...a,peerSync:true,peerKey:!s||a.type==='rematch',peerPublish:roomPeers?.connected===true&&roomChanges.has(a.type)};
   }
   if(a.code&&Date.now()<peerMetricsEnd&&peerMetrics.some(Boolean)){
    a={...a,peerMetrics};
@@ -1229,8 +1230,8 @@ async function action(type,value){
  }
  accept(next);
 }
-function returnToEntrance(roomReset=false){
- if(localStorage.getItem(roomKey)===s?.code)localStorage.removeItem(roomKey);
+function returnToEntrance(roomReset=false,switching=false){
+ if(!switching&&localStorage.getItem(roomKey)===s?.code)localStorage.removeItem(roomKey);
  sessionStorage.setItem(roomKey,'');
  updatePresence?.('hidden');
  roomPeers?.close();
@@ -1239,9 +1240,9 @@ function returnToEntrance(roomReset=false){
  roomExitVersion++;
  s=null;
  if(roomReset){location.replace(location.pathname+'?updated='+Date.now());return}
- restoreLobbyView();
+ restoreLobbyView(switching);
 }
-function restoreLobbyView(){
+function restoreLobbyView(switching=false){
  if(channel)client.removeChannel(channel).catch(()=>{});
  channel=roomPeers=verifyPeerSnapshot=peerTag=heartbeat=undefined;
  peerRefreshVersion=undefined;
@@ -1289,7 +1290,7 @@ function restoreLobbyView(){
  renderCachedLobbyChat();
  const notice=sessionStorage.getItem(key+'-notice');
  if(notice){sessionStorage.removeItem(key+'-notice');error(notice)}
- publishPresence();refreshVisibleLobby();
+ if(!switching){publishPresence();refreshVisibleLobby()}
 }
 async function leaveRoom(){
  const {code,phase}=s, exitVersion=roomExitVersion;
@@ -1593,11 +1594,12 @@ function specialCardInfo(card){
  info.append(el('strong',face(card)),el('p',specialFlavor[faceIndexFor(card)-52],'card-flavor'),el('p',specialCardEffect(card)));
  return info;
 }
-function withCardNote(card,node){
- if(card<52)return node;
+function withCardNote(card,node,reason=''){
+ if(card<52&&!reason)return node;
  const wrap=el('span',undefined,'special-card');
  const tip=el('span',undefined,'card-note');tip.hidden=true;
- tip.append(el('strong',face(card)),el('em','“'+specialFlavor[faceIndexFor(card)-52]+'”'),el('span',specialCardEffect(card)),el('small',card===61?'바로 앞에 일반 카드가 있어야 내고 복사할 수 있어요. 손패가 이 카드 한 장뿐이면 복사 효과 없이 낼 수 있어요.':'선도 수트와 관계없이 낼 수 있어요.'));
+ if(reason)tip.append(el('strong',reason,'blocked-reason'));
+ if(card>=52)tip.append(el('strong',face(card)),el('em','“'+specialFlavor[faceIndexFor(card)-52]+'”'),el('span',specialCardEffect(card)),el('small',card===61?'바로 앞에 일반 카드가 있어야 내고 복사할 수 있어요. 손패가 이 카드 한 장뿐이면 복사 효과 없이 낼 수 있어요.':'선도 수트와 관계없이 낼 수 있어요.'));
  tip.id='card-note-'+(++noteId);
  tip.setAttribute('role','tooltip');
  node.setAttribute('aria-describedby',tip.id);
@@ -1614,8 +1616,13 @@ function withCardNote(card,node){
   const viewport=document.documentElement;
   const margin=8;
   const left=Math.min(Math.max(bounds.left,margin),viewport.clientWidth-tip.offsetWidth-margin);
-  const below=bounds.bottom+tip.offsetHeight+4<=viewport.clientHeight-margin;
-  const top=below?bounds.bottom+4:Math.max(margin,bounds.top-tip.offsetHeight-4);
+  const panel=reason&&wrap.closest('.round-action');
+  const area=panel&&panel.getBoundingClientRect();
+  const bottom=area?Math.min(area.bottom,viewport.clientHeight):viewport.clientHeight;
+  const below=bounds.bottom+tip.offsetHeight+4<=bottom-margin;
+  const progress=reason&&wrap.closest('.hand-area')?.querySelector('.hand-progress');
+  const above=progress?progress.getBoundingClientRect().top:bounds.top;
+  const top=below?bounds.bottom+4:Math.max(area?area.top+margin:margin,above-tip.offsetHeight-4);
   tip.style.left=(left-bounds.left)+'px';
   tip.style.top=(top-bounds.top)+'px';
  }
@@ -1626,7 +1633,7 @@ function withCardNote(card,node){
  let hold, touchOpensNote;
  wrap.addEventListener('pointerdown',event=>{
   touchOpensNote=false;
-  if(event.pointerType==='touch')hold=setTimeout(()=>{touchOpensNote=true;show(true)},500);
+  if(event.pointerType==='touch')hold=setTimeout(()=>{if(wrap.isConnected){touchOpensNote=true;show(true)}},500);
  });
  for(const type of ['pointerup','pointercancel','pointerleave'])wrap.addEventListener(type,()=>clearTimeout(hold));
  wrap.addEventListener('contextmenu',event=>{if(touchOpensNote)event.preventDefault()});
@@ -1684,15 +1691,14 @@ function scoreCard(state,player,name){
  const mine=player.seat===state.me;
  const card=el('article',undefined,'round-score'+(mine?' my-score':''));
  card.append(el('h3',mine?'내 정산':name));
- const excused=!!player.raceScore?.excused;
- const error=Math.abs(player.bid-player.points);
- const actual=player.actualWins!==undefined&&player.actualWins!==player.points
-  ?'실제 '+player.actualWins+'승 · 비딩 정산 '+player.points+'회'
-  :'실제 '+player.points+'승';
- card.append(el('p','예측 '+player.bid+'번 · '+actual+' → '+(excused?'카드 효과로 적중':error?'오차 '+error+'회':'적중')));
+ card.append(el('p',bidResult(state,player),'bid-result'));
  if(state.exitRace){
-  if(player.raceScore)card.append(el('p',raceBreakdown(state,player)));
-  if(player.bid===0&&player.points===0&&player.raceScore){
+  if(player.raceScore&&['base','modifier','change'].every(k=>Number.isFinite(player.raceScore[k]))){
+   const rows=el('div',undefined,'score-lines');
+   for(const line of raceBreakdown(state,player,true))rows.append(el('p',line));
+   card.append(rows);
+  }
+  if(player.bid===0&&player.points===0&&Number.isFinite(player.raceScore?.change)){
    const change=player.raceScore.change;
    const gain=change===0?'스트레스 변동 없음':'스트레스 '+(change>0?'+':'')+stressValue(change)+'칸';
    const retired=player.out&&!player.left&&player.stress>=state.stressLimit;
@@ -1806,6 +1812,10 @@ function renderSettlement(state,title,players,freshSettlement,ranking,freshStamp
  const dialog=$('settlement');
  const final=state.phase==='end';
  dialog.classList.toggle('final-result',final);
+ const again=$('settlement-rematch');
+ again.hidden=!final||state.spectating||!state.players[state.me]||state.players[state.me].left;
+ again.replaceChildren(modeName(state.mode)+' 한 판 더',el('small','선택한 멤버만'));
+ again.setAttribute('aria-label',modeName(state.mode)+' 한 판 더 · 이전 참가자 중 누른 사람만 새 대기방에 참가');
  const key=state.code+':'+state.round+':'+state.phase;
  const votePanel=retirementVotePanel(state);
  $('settlement-retirement-vote').replaceChildren(...(votePanel?[votePanel]:[]));
@@ -1921,6 +1931,22 @@ async function exitSettlement(){
  }
 }
 $('settlement-leave').onclick=()=>run(exitSettlement);
+$('settlement-rematch').onclick=()=>run(async()=>{
+ if(s?.phase!=='end'||s.spectating||!s.players[s.me]||s.players[s.me].left)return;
+ const {code,me,players}=s, version=roomExitVersion;
+ const button=$('settlement-rematch');
+ button.disabled=true;
+ $('settlement-error').textContent='';
+ try{
+  const result=await request({type:'rematch',code,name:players[me].name,publicRoomAlias:sharedAlias});
+  if(roomExitVersion!==version||s?.code!==code)return;
+  if(result.phase!=='lobby'||result.code===code||result.me==null)throw Error('재경기 대기방을 확인할 수 없어요.');
+  returnToEntrance(false,true);
+  accept(result);
+  playSound('join');
+ }catch(e){$('settlement-error').textContent=e.message}
+ finally{button.disabled=false}
+});
 function roomAvatars(code){
  const portraits=[0,1,2,3,4,5];
  let seed=2166136261;
@@ -2012,6 +2038,9 @@ function renderTeamsReview(state){
  // Keep the settled cards in front until the owner has reviewed their list.
  teamsReviewDialog.showModal();
 }
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&$('previous-trick-body'))$('previous-trick-body').querySelector('button').click();
+});
 let activeCardFlights=new Map();
 function render(motion={}){
  const animateCards=!document.hidden&&gameMotionAllowed();
@@ -2101,6 +2130,7 @@ function render(motion={}){
  roomTitle.append(roomHeading,el('p',roomState+' · '+modeName(s.mode)+' · '+(s.exitRace?'먼저 퇴사하기':'생존 규칙')+' · '+(s.round?s.round+'/':'최대 ')+(s.maxRounds??10)+'라운드','meta'));
  bar.prepend(roomTitle);
  const controls=el('div',undefined,'room-controls');
+ if(s.rematchLobby)bar.lastChild.replaceWith(el('span','재경기 · 이전 결과에서 각자 참가','meta'));
  controls.append(bar.lastChild,btn('방 나가기',leaveRoom,false,'none'));bar.append(controls);
  if(eventKey){
   const inviteControl=controls.firstChild;
@@ -2262,7 +2292,7 @@ function render(motion={}){
  }
  if(firstLead!==null&&s.players[firstLead]){
   const starter=s.players[firstLead];
-  box.append(el('p','첫 선: '+starter.name+(starter.left?' (자동)':''),'first-lead-note'));
+  box.append(el('p','이번 라운드 이벤트 · '+s.event.title+'　/　첫 선: '+starter.name+(starter.left?' (자동)':''),'first-lead-note'));
  }
  if(s.phase==='choose')heading(retiredWatching?'다른 참가자가 카드를 고르는 중':s.event.id===11?'오른쪽에 건넬 한 장':'공개할 한 장');
  const arena=s.phase==='play'||reviewing?el('div',undefined,'play-arena'):null;
@@ -2295,6 +2325,7 @@ function render(motion={}){
     const leaderStatus=el('span',standing);leaderStatus.title=standing;
     status.append(leaderStatus);
    }
+   if(s.history.length)mast.append(previousTrickButton());
    const rule=el('p',trickHint(s),'trick-rule');
    const prompt=mast.querySelector('.my-turn');
    if(prompt&&handArea!==box){
@@ -2349,13 +2380,42 @@ function render(motion={}){
   }
   if(s.forfeitEnd)box.append(el('p','남은 재직자가 한 명 이하라 경기가 종료됐습니다.'));
  }
+ function previousTrickButton(){
+  const trigger=el('button','직전 트릭','previous-trick');
+  trigger.type='button';
+  trigger.setAttribute('aria-expanded','false');
+  trigger.setAttribute('aria-controls','previous-trick-body');
+  trigger.onclick=()=>{
+   const existing=$('previous-trick-body');
+   if(existing){existing.remove();trigger.setAttribute('aria-expanded','false');return}
+   const last=s.history.at(-1);
+   const panel=el('section',undefined,'trick-recap');
+   panel.id='previous-trick-body';
+   panel.setAttribute('aria-label','직전 트릭 기록');
+   const close=el('button','닫기');
+   close.onclick=()=>{panel.remove();trigger.setAttribute('aria-expanded','false');trigger.focus({preventScroll:true})};
+   panel.append(close,el('strong',results.at(-1)));
+   const list=el('ol');
+   for(const entry of last.table){
+    const won=!last.voided&&entry.seat===last.winner;
+    const line=el('li',undefined,won?'recap-winner':'');
+    line.append(el('span',name(entry.seat)),el('b',playedLabel(entry.card)+(last.voided?'':playedEffect(entry,last.table,last.silencedCall))+(won?' · 승리':'')));
+    list.append(line);
+   }
+   panel.append(list);
+   appendTrickStress(panel,s,last);
+   trigger.after(panel);
+   trigger.setAttribute('aria-expanded','true');
+  };
+  return trigger;
+ }
  const results=(s.history||[]).map((h,i)=>{
   if(h.voided){
    const lead=s.players[h.nextLead];
    const hasNext=i+1<s.trickCount;
    const currentLead=i+1===s.history.length&&!s.table.length&&['play','bid-revision'].includes(s.phase)?s.players[s.turn]:null;
    const next=currentLead??lead;
-   return (i+1)+'트릭 · 기적의 칼퇴근으로 무효'+(hasNext&&next?' · 다음 선 '+next.name:'');
+   return (i+1)+'트릭 · '+(h.table.some(t=>t.card===59)?'기적의 칼퇴근으로 ':'')+'무효'+(hasNext&&next?' · 다음 선 '+next.name:'');
   }
   if(!s.players[h.winner]||!h.table.some(entry=>entry.seat===h.winner))return (i+1)+'트릭 · 승자 확인 중';
   const reason=(i+1)+'트릭 · '+name(h.winner)+' 승리 — '+trickReason(h,s.event.id,i+1,s.trickCount,s.balanceRulesV1);
@@ -2365,7 +2425,20 @@ function render(motion={}){
   const last=s.history.at(-1);
   if(revealing||reviewing){
    const result=el('section',undefined,'last-trick');
-   result.append(el('h3',reviewing?'트릭 결과':'직전 트릭'));
+   const title=el('h3',reviewing?'트릭 결과':'직전 트릭');
+   const effects=motion.trickResolved?triggeredEffects(last,s):[];
+   if(effects.length){
+    if(reviewing)setTimeout(()=>{
+     if(!result.isConnected)return;
+     result.querySelector('.event-hit')?.remove();
+     for(const card of result.querySelectorAll('.event-card-hit'))card.classList.remove('event-card-hit','event-card-fresh');
+    },trickRevealMs);
+    const effect=effects[0];
+    const badge=el('span','이벤트 발동 · '+(effect.settled?'첫·마지막 승리 ':s.event.id===25?'말꼬리 ':'보정 ')+(effect.amount>0?'+':'')+stressValue(effect.amount),'event-hit');
+    badge.setAttribute('role','status');
+    title.append(' ',badge);
+   }
+   result.append(title);
    const cards=el('div',undefined,'cards trick-table');
    const wordTrap=wordTrapRecipient(s,last);
    for(const entry of last.table){
@@ -2376,6 +2449,10 @@ function render(motion={}){
     const broken=winner&&cueOnCard&&zeroBidCue.seat===entry.seat;
     if(winner&&motion.trickResolved)item.classList.add('trick-victory-fresh');
     const card=el('span');card.setAttribute('role','img');cardFace(card,entry.card);
+    if(effects.some(e=>e.seat===entry.seat)){
+     card.classList.add('event-card-hit');
+     if(animateCards)card.classList.add('event-card-fresh');
+    }
     const stampAt=performance.now()+cueDelay;
     const stampTrick=s.history.length;
     if(!last.voided&&last.table.some(play=>play.holds===entry.seat)){
@@ -2413,7 +2490,8 @@ function render(motion={}){
   const summary=el('div',undefined,'trick-result');
   summary.append(el('p',results.at(-1)));
   appendTrickStress(summary,s,last);
-  tableArea.append(summary);
+  // During play the recap is available on demand without displacing the hand.
+  if(s.phase!=='play'||revealing)tableArea.append(summary);
  }
  const hint=roundHint(s);
  if(s.hand.length && !me.out){
@@ -2422,7 +2500,7 @@ function render(motion={}){
  if(s.phase==='play'){
   const progress=el('div',undefined,'hand-progress');
   const gap=me.bid-me.points;
-  const status=gap>0?gap+'번 더 필요':gap===0?'더 안 이기면 적중':(-gap)+'번 초과';
+  const status=liveZeroBid(s)||(gap>0?gap+'번 더 필요':gap===0?'더 안 이기면 적중':(-gap)+'번 초과');
   progress.append(el('strong','비딩 '+me.bid+'번 · '+(me.actualWins!==undefined&&me.actualWins!==me.points?'정산 '+me.points+'회 (실제 '+me.actualWins+'승)':'현재 '+me.points+'승')),el('span',status));
   handArea.append(progress);
  }
@@ -2434,21 +2512,19 @@ function render(motion={}){
  row.style.setProperty('--hand-count',s.trickCount??s.hand.length);
  for(const c of s.hand){
   const allowed=s.phase==='choose'?!me.submitted:choosingCard&&s.legal.includes(c);
+  const reason=choosingCard&&!allowed?blockedReason(s,c,symbols):'';
   const b=btn('',()=>{
    if(allowed)return action(s.phase==='choose'?'choose':'play',c);
    playSound('blocked');
-   const lead=s.table.find(play=>play.card<52)?.card;
-   warning.textContent=c===61
-    ?'복사할 수 있는 일반 카드가 바로 앞에 있어야 해요.'
-    :lead===undefined?'지금은 낼 수 없는 카드예요.':symbols[Math.floor(lead/13)]+' 카드가 있어서 지금은 낼 수 없어요.';
+   warning.textContent=reason;
   },!allowed&&!choosingCard,'none');
   cardFace(b,c);
   b.dataset.card=c;
   if(choosingCard){
    b.classList.add(allowed?'can-play':'cannot-play');
-   if(!allowed){b.setAttribute('aria-disabled','true');b.setAttribute('aria-describedby','card-play-warning')}
+   if(!allowed)b.setAttribute('aria-disabled','true');
   }
-  const decorated=withCardNote(c,b);
+  const decorated=withCardNote(c,b,reason);
   const slot=decorated===b?el('span'):decorated;
   if(slot!==decorated)slot.append(b);
   slot.classList.add('hand-card-slot');
