@@ -48,12 +48,13 @@ export function raceBreakdown(state,p,asRows=false){
   .filter(e=>e.seat===p.seat&&e.card===65).reduce((sum,e)=>sum-e.amount,0);
  if(printedBlessing||blessingRecovery){
   const amount=printedBlessing||blessingRecovery;
-  const limited=state.deepGraceV1&&p.stress===-6&&(blessingRecovery??0)<amount;
+  const limited=state.deepGraceV1&&p.stress-(p.raceScore.teamBonus??0)===-6&&(blessingRecovery??0)<amount;
   parts.push('은총 효과 −'+amount+' ('+amount+'칸 감소) · 실제 '+(blessingRecovery?'−'+blessingRecovery:'0')+
    (limited?' (최저 −6칸)':''));
  }
  if(p.raceScore.stressFloorApplied!==undefined)parts.push('최저 '+stressValue(p.raceScore.stressFloorApplied)+'칸 적용');
  else if(!state.balanceRulesV1&&typeof p.stress==='number'&&p.stress-change>=0&&p.stress-change+base+modifier<0)parts.push('최저 0칸 적용');
+ if(p.raceScore.teamBonus)parts.push('전원 적중 +1');
  parts.push('실제 스트레스 변화 '+explained(change));
  return asRows?parts:parts.join(' · ');
 }
@@ -65,6 +66,7 @@ export function resignationReason(player){
  const bid=player.bid+'비딩';
  const outcome=score.excused?'카드 효과로 적중':player.bid===player.points?'적중':'실패';
  return bid+' '+outcome+' · 기본 '+signed(score.base)+
+  (score.teamBonus?' · 전원 적중 +1':'')+
   (score.ownBothBonus?' · 첫·마지막 트릭 +'+score.ownBothBonus:'')+
   (score.eventBonus&&score.modifier>0?' · 이벤트 보정 포함':'')+' · 실제 '+signed(score.change)+'칸';
 }

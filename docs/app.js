@@ -1,15 +1,16 @@
+import {officeMoment,officeOptions,officeLines,captions,reviewChoice,watchPick} from './office-moments.mjs?v=1';
 import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=word-trap1';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js?v=teams-review1';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=hair-mask1';
 import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents,cardRulesV2Catalog,balanceRulesCatalog,bidRewardCatalog,fullBidRewardCatalog} from './catalog-events.js?v=resignation-outcomes1';
 import {liveZeroBid,blockedReason,triggeredEffects,bidResult} from './match-insights.mjs?v=1';
-import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels,stressValue,negativeStressStamp,resignationReason,retirementRecap} from './race-summary.mjs?v=score-lines1';
+import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels,stressValue,negativeStressStamp,resignationReason,retirementRecap} from './race-summary.mjs?v=office1';
 import {cardArrivals,cardFlight,zeroBidBreak,wordTrapRecipient} from './card-arrival.mjs?v=trick-result1';
 import {pressStamp,stampContacts,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=fitted-seals1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=office-chat1';
+import {effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=office-eight1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -868,7 +869,7 @@ function releaseBotChat(){
  if(!entry||s?.code!==botChatRoom)return;
  const now=performance.now();
  const remaining=effectsTailMs();
- if(remaining>0)entry.due=Math.max(entry.due,now+remaining+350);
+ if(remaining>0)entry.due=Math.max(entry.due,now+remaining+(entry.settled?800:350));
  const wait=Math.max(entry.due,botChatLast?botChatLast+2500:0)-now;
  if(wait>0){
   botChatTimer=setTimeout(releaseBotChat,Math.ceil(wait));
@@ -903,7 +904,7 @@ function presentRoomChat(messages,version,sent,fresh,previous){
    const trick=previous?.round===s.round&&s.history.length>previous.history.length;
    const pause=settled?4950:trick?2030:1450;
    const due=performance.now()+Math.max(pause,effectsTailMs()+(settled?800:250));
-   botChatQueue.set(id,{id,due,audible:soundEnabled()&&soundVolume()>0});
+   botChatQueue.set(id,{id,due,settled,audible:soundEnabled()&&soundVolume()>0});
    if(botChatQueue.size===1)botChatTimer=setTimeout(releaseBotChat,Math.ceil(due-performance.now()));
   }
  }
@@ -1062,7 +1063,8 @@ function accept(next,sentChat=false){
  const readyLobby=next.phase==='lobby'&&roomPlayerCount(next)>=3;
  if(!readyLobby)readyCuePending=false;
  else if(!s||s.code!==next.code||roomPlayerCount(s)<3)readyCuePending=soundEnabled()&&soundVolume()>0;
- soundForUpdate(s,next);
+ const moment=freshStep&&next.exitRace&&!broken?officeMoment(s,next):null;
+ soundForUpdate(s,next,moment);
  s=next;synchronizedAt=performance.now();
  if(previous?.phase==='lobby'&&s.phase!=='lobby')heartbeat?.postMessage({lobbyActivity:null});
  receiveTurnCall(next);
@@ -1083,7 +1085,7 @@ function accept(next,sentChat=false){
    (newPlay||next.trick!==previous?.trick||next.turn!==previous?.turn);
   const phaseChanged=freshScene&&previous?.phase!==next.phase;
   const bidSubmitted=previous?.phase==='bid' && next.myBid!=null && previous.myBid==null;
-  render({freshZeroBid:!!broken,freshSettlement:freshStep&&['play','teams-review'].includes(previous?.phase),trickResolved:freshStep&&historyAdded===1,newRound,newPlay,placed,arrivals,newTurn,freshStamps:freshStep||newRound,phaseChanged,bidSubmitted});
+  render({moment,freshZeroBid:!!broken,freshSettlement:freshStep&&['play','teams-review'].includes(previous?.phase),trickResolved:freshStep&&historyAdded===1,newRound,newPlay,placed,arrivals,newTurn,freshStamps:freshStep||newRound,phaseChanged,bidSubmitted});
  }
  updateCountdown();
  updateSettlementProgress();
@@ -1284,7 +1286,7 @@ function receiveTurnCall(state){
 }
 async function action(type,value){
  const exitVersion=roomExitVersion;
- const next=await request({type,value,code:s.code,round:s.round,phase:s.phase,trick:s.trick??0});
+ const next=await request({type,value,...(type==='bid'?{review:bidDraft.review}:{}),code:s.code,round:s.round,phase:s.phase,trick:s.trick??0});
  if(exitVersion!==roomExitVersion)return;
  if((type==='choose'||type==='next'||type==='confirm-teams-review')&&!next.timedOut)playSound('confirm');
  if(type==='call-turn'&&playerCall(next,value)?.id===next.version){
@@ -1932,7 +1934,8 @@ function renderSettlement(state,title,players,freshSettlement,ranking,freshStamp
  const votePanel=retirementVotePanel(state);
  $('settlement-retirement-vote').replaceChildren(...(votePanel?[votePanel]:[]));
  const mine=players.find(player=>player.seat===state.me);
- $('settlement-overview').replaceChildren(settlementOverview(state,ranking,mine,freshStamps));
+ $('settlement-overview').replaceChildren(settlementOverview(state,ranking,mine,freshStamps),
+  ...officeLines(state).map(line=>el('p',line,'office-line')));
  const standings=$('settlement-ranking');
  const otherScores=$('settlement-other-scores');
  if(final&&standings.parentNode!==$('settlement-body'))$('settlement-overview').after(standings);
@@ -2274,6 +2277,7 @@ function render(motion={}){
     contents.append(btn('합의 퇴근',()=>showRetirementConfirmation(settings,contents,code),waiting||!!s.retirementVote,'none'));
     if(waiting)contents.append(el('p',retirementStopReasons[s.retirementVoteResult.reason]+' 잠시 뒤 다시 열 수 있어요.','match-hint'));
    }
+   if(officeOptions(s))contents.append(el('p',officeOptions(s),'match-hint'));
    const hint=roundHint(s);
    if(hint&&s.phase!=='play')contents.append(el('p',hint,'match-hint'));
    contents.append(el('p',roomTitle.lastChild.textContent,'match-hint'));
@@ -2305,6 +2309,7 @@ function render(motion={}){
  const avatarPress=avatarStamps.observe(p.seat,ink?.textContent??'',motion.freshStamps&&!document.hidden,performance.now());
  if(ink)renderPress(ink,avatarPress);
  seatSources.set(p.seat,avatar);
+ if(['nobody','refusal'].includes(motion.moment)&&p.bid===0&&!p.left&&!p.out)item.classList.add('office-retreat');
  item.append(avatar,profile);
  const playerName=el('strong',name(p.seat)+(p.seat===s.me?' (나)':''));
  const playerStatus=el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+stressValue(p.stress)+' / '+stressLimit,'person-status');
@@ -2394,6 +2399,7 @@ function render(motion={}){
   const status=el('p',canStart?'게임 시작 가능 · '+count+'명 참가':'3명이 모이면 시작할 수 있어요.',canStart?'lobby-status lobby-ready':'lobby-status');
   status.setAttribute('role','status');
   box.append(status);
+  if(officeOptions(s))box.append(el('p',officeOptions(s),'rule-hint'));
   if(s.me===0){
    const actions=el('div',undefined,'bot-actions');
    const add=btn('＋ AI 추가',()=>action('bot-add',{version:s.version}),count>=6);
@@ -2610,6 +2616,8 @@ function render(motion={}){
      card.setAttribute('aria-label',card.getAttribute('aria-label')+' · 0비딩 깨짐');
      card.append(tableStamp(seal,'zero',stampTrick,entry.seat,motion.freshZeroBid,stampAt));
     }
+    if(motion.moment==='copy'&&entry.card===last.table.find(t=>t.seat===last.winner)?.copiedCard)
+     item.classList.add('office-source');
     item.append(card,caption);
     cards.append(item);
     trackFlight(entry,card,s.history.length,motion.arrivals?.completed.includes(entry.seat));
@@ -2623,6 +2631,30 @@ function render(motion={}){
   // During play the recap is available on demand without displacing the hand.
   if(s.phase!=='play'||revealing)tableArea.append(summary);
  }
+ if(motion.moment){
+  const kind=motion.moment;
+  const late=kind==='handoff'&&!revealing;
+  const host=late?$('settlement-overview'):box.querySelector('.last-trick h3')??box.querySelector('.table-heading')??
+   box.querySelector('.first-lead-note')??box.querySelector('h2');
+  if(host){
+   const tag=el('span',captions[kind],'office-caption');
+   tag.setAttribute('role','status');
+   if(late)host.append(tag);
+   else if(host.matches('.first-lead-note,h2'))host.after(tag);
+   else{
+    if(host.firstChild?.nodeType===3)host.firstChild.textContent='';
+    host.prepend(tag);
+   }
+   box.dataset.office=kind;
+   setTimeout(()=>{if(tag.isConnected){
+    tag.remove();
+    if(host.matches('h3'))host.prepend(host.matches('.table-heading')?'테이블':'직전 트릭');
+    delete box.dataset.office;
+   }},2450);
+  }
+ }
+ const pick=watchPick(s);
+ if(pick&&!revealing)box.append(pick);
  const hint=roundHint(s);
  if(s.hand.length && !me.out){
  if(!arena)box.append(handArea);
@@ -2678,6 +2710,7 @@ function render(motion={}){
  if(hint && ['choose','bid-revision'].includes(s.phase))box.append(el('p',hint,'rule-hint'));
  if(s.phase==='bid'){
   board.before(actionPanel);
+  if(s.teamReward)box.prepend(el('small','전원 적중 시 재직자 모두 +1','office-rule'));
   box.prepend(el('h2',retiredWatching?'다른 참가자가 비딩하는 중':'이번에 몇 번 이길까요?'));
   if(s.event.id===11&&s.bidBeforeTransfer)box.append(el('p','비딩을 제출한 뒤에 전달할 카드 한 장을 골라요.','rule-hint'));
   if(!me.out){
@@ -2703,6 +2736,8 @@ function render(motion={}){
     const settings=$('match-settings-body');
     const menu=controls.querySelector('[aria-controls=match-settings]');
     menu.addEventListener('click',()=>settings.prepend(advice));
+    const review=reviewChoice(s,bidDraft);
+    if(review)box.append(review);
     box.append(choices,confirm);
    }
   }
@@ -2823,17 +2858,21 @@ async function enter(type,code){
  localStorage.setItem(key+'-name',name);await ready;
  const mode=type==='create'?document.querySelector('input[name=mode]:checked').value:undefined;
  const avatar=type==='spectate'?undefined:chosenAvatar;
+ const extras={peerReview:$('peer-review').checked,teamReward:$('team-reward').checked};
  const createKey=key+'-pending-create';
  let createRequestId;
  if(type==='create'){
-  const options=JSON.stringify([name,mode,avatar]);
+  const options=JSON.stringify([name,mode,avatar,extras]);
   const pending=JSON.parse(sessionStorage.getItem(createKey)??'null');
   createRequestId=pending?.options===options?pending.id:crypto.randomUUID();
   sessionStorage.setItem(createKey,JSON.stringify({options,id:createRequestId}));
  }
  try{
-  const result=await request({type,name,code,avatar,mode,createRequestId,...(type==='create'?{quoteEvents:true,publicRoomAlias:sharedAlias}:{})});
-  if(type==='create')sessionStorage.removeItem(createKey);
+  const result=await request({type,name,code,avatar,mode,createRequestId,...(type==='create'?{...extras,quoteEvents:true,publicRoomAlias:sharedAlias}:{})});
+  if(type==='create'){
+   sessionStorage.removeItem(createKey);
+   $('peer-review').checked=$('team-reward').checked=false;
+  }
   if(result.createExpired)throw Error('이전에 만든 방이 만료됐어요. 다시 만들어 주세요.');
   accept(result);
   if(type==='create')notifyRoomCreated?.();

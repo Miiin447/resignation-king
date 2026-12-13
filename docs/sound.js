@@ -53,7 +53,16 @@ const sampleRanges = {
  doorKnock:[4.72,1.12],
 };
 // Each entry selects a recorded take, playback speed, and level.
+// Office cue replacement point. Reuse samples from the local effects sprite.
+const officeCues={
+ refusal:[['paperAlt',.76,.62],['clickAlt',.68,.55,.18]],
+ nobody:[['paperAlt',.76,.62],['clickAlt',.68,.55,.18],['clickAlt',.58,.42,.34]],
+ handoff:[['paper',.78,.9],['stampAlt',.72,.93,.14]],
+ copy:[['select',1.42,.55],['paper',1.2,.74,.11],['paperAlt',1.1,.8,.24]],
+ shutdown:[['chimeAlt',.79,.65],['click',.8,.58,.36]]
+};
 const effects = {
+ ...officeCues,
  tap:[['click',1,.57]],
  select:[['select',.89,.65]],
  open:[['paperAlt',.93,.57]],
@@ -397,6 +406,7 @@ export async function playTurnCall(isCurrent){
   source.connect(master);
   source.onended=()=>source.disconnect();
   source.start(at,start,duration);
+  effectsUntil=Math.max(effectsUntil,at+duration);
   duckMusic(at,duration);
   return true;
  }catch{return false}
@@ -404,7 +414,7 @@ export async function playTurnCall(isCurrent){
 export function roomPlayerCount(state){
  return state.players?.filter(player=>!player.left).length??0;
 }
-export function soundForUpdate(previous,next){
+export function soundForUpdate(previous,next,moment){
  if(!previous||previous.code!==next.code||next.timedOut)return;
  const before=roomPlayerCount(previous),after=roomPlayerCount(next);
  const presenceShift=after-before+(next.spectators?.length??0)-(previous.spectators?.length??0);
@@ -422,7 +432,8 @@ export function soundForUpdate(previous,next){
  const won=next.phase==='end'&&next.winners.includes(next.me);
  const winCue=next.exitRace&&next.players[next.me]?.out?'resign-win':'win';
  const newSettlement=['score','end'].includes(next.phase)&&!['score','end'].includes(previous.phase)&&newTricks>oldTricks;
- if(newTricks>oldTricks)playSound(next.history.at(-1)?.voided?'blocked':'trick',.12);
+ if(moment)playSound(moment,ownBid ? .56 : .42);
+ else if(newTricks>oldTricks)playSound(next.history.at(-1)?.voided?'blocked':'trick',.12);
  if(!newSettlement){
   if(next.phase==='end'&&previous.phase!=='end')playSound(won?winCue:'end',.17);
   return;

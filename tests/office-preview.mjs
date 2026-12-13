@@ -1,0 +1,253 @@
+// Offline Windows preview. Supply PLAYWRIGHT_PATH, CHROME_PATH and FFMPEG_PATH.
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import fs from 'node:fs';
+import path from 'node:path';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import assert from 'node:assert/strict';
+import {manageBot} from '../supabase/functions/game/office-bots.mjs';
+import {dispatch} from '../supabase/functions/game/service.mjs';
+import {act,view,advanceSettlement} from '../supabase/functions/game/rules.mjs';
+const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH||'playwright');
+const variant=process.argv.find(x=>x.startsWith('--options='))?.split('=')[1];
+const reviewOn=!variant||variant==='review',teamOn=!variant||variant==='team';
+const mobile=process.argv.includes('--mobile'),prefix=mobile?'mobile':'desktop';
+const out=path.resolve(process.env.PREVIEW_DIR||'../office-preview');
+fs.mkdirSync(out,{recursive:true});
+const file=name=>path.join(out,prefix+'-'+name);
+const docs=fileURLToPath(new URL('../docs/',import.meta.url));
+const browser=await chromium.launch({env:{...process.env,CHROME_LOG_FILE:file('chrome.log')},executablePath:process.env.CHROME_PATH,headless:true,args:['--disable-background-networking','--disable-extensions']});
+try{
+const page=await browser.newPage({viewport:mobile?{width:412,height:915}:{width:1440,height:900},isMobile:mobile,deviceScaleFactor:1,serviceWorkers:'block'});
+page.setDefaultTimeout(6000);
+const errors=[];
+page.on('pageerror',e=>{errors.push(e.message);console.error(e)});
+let s,code,version=0,disconnect=false,watching=false;
+const snapshot=()=>({code,version,serverNow:Date.now(),...view(s,watching?'watch':'P0',watching),chat:[],waiting:[],spectators:watching?['관전PM']:[],spectating:watching});
+const names=['모카PM','구름PM','토리PM','두부PM','후추PM','보리PM'];
+async function api(a){
+ if(a.type==='create'){
+  assert.equal(a.peerReview,reviewOn);assert.equal(a.teamReward,teamOn);
+  await dispatch({create:async(c,state)=>{code=c;s=state;return true}},'P0',a);
+  names.slice(1,variant&&!reviewOn?5:6).forEach((name,i)=>act(s,'P'+(i+1),{type:'join',name}));
+  version++;
+ }else if(['bot-add','bot-remove'].includes(a.type)){
+  manageBot(s,s.players[0],a,version,Date.now());version++;
+ }else if(['start','play','bid','next'].includes(a.type)){
+  if(a.type==='bid'&&s.round===1)assert.equal(a.review,reviewOn?1:undefined);
+  act(s,'P0',a);version++;
+  if(a.type==='start')deal(1,[12,1,2,3,4,5]);
+ }else if(!['read','pulse'].includes(a.type))return {rooms:[],notes:[],messages:[],version:0,image:''};
+ return snapshot();
+}
+await page.route('**/*',async route=>{
+ const req=route.request(),url=new URL(req.url());
+ if(url.origin!=='http://127.0.0.1:8732')return route.abort();
+ const p=url.pathname;
+ if(p==='/api/session')return route.fulfill({json:{token:'local'}});
+ if(p==='/api/game'){
+  if(disconnect&&req.postDataJSON().type==='read'){
+   disconnect=false;return route.abort();
+  }
+  try{return await route.fulfill({json:await api(req.postDataJSON())})}catch(e){errors.push(e.message);console.error(e);return route.fulfill({status:400,json:{error:e.message}})}
+ }
+ const asset=path.resolve(docs,p==='/'?'index.html':'.'+p);
+ if(!asset.startsWith(docs)||!fs.existsSync(asset))return route.fulfill({status:404});
+ if(p==='/')return route.fulfill({contentType:'text/html',body:fs.readFileSync(asset,'utf8').replace(/^---[\s\S]*?---/,'').replaceAll('{{ site.github.build_revision }}','preview')});
+ if(p==='/config.js')return route.fulfill({contentType:'text/javascript',body:"export const url='',publishableKey=''"});
+ return route.fulfill({path:asset});
+});
+// Capture only the Web Audio graph of this tab, without microphone or system audio.
+await page.addInitScript(()=>{
+ localStorage.setItem('resignation-king-music-volume','0');
+ window.sfx=[];
+ const start=AudioBufferSourceNode.prototype.start;
+ AudioBufferSourceNode.prototype.start=function(when,offset,...rest){
+  sfx.push([Date.now(),offset,this.playbackRate.value,Math.round(1000*(when-this.context.currentTime))]);
+  return start.call(this,when,offset,...rest);
+ };
+ const connect=AudioNode.prototype.connect;
+ AudioNode.prototype.connect=function(dest,...rest){
+  if(dest===this.context.destination){
+   const tap=this.context.createMediaStreamDestination();
+   connect.call(this,tap);
+   const rec=new MediaRecorder(tap.stream,{mimeType:'audio/webm;codecs=opus'});
+   const chunks=[];
+   rec.ondataavailable=e=>chunks.push(e.data);
+   window.begin=()=>{rec.start();return Date.now()};
+   window.finish=()=>new Promise(resolve=>{
+    rec.onstop=()=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.readAsDataURL(new Blob(chunks))};
+    rec.stop();
+   });
+  }
+  return connect.call(this,dest,...rest);
+ };
+});
+function deal(round,cards,out=false){
+ Object.assign(s,{round,phase:'bid',event:23,turn:out?1:0,trick:1,history:[],table:[],order:[],winners:[],boundedBids:true,rankGroups:out?[[0]]:[]});
+ for(const k of ['scoreUntil','scoreConfirmed','reviewCounts','reviewResult','officeStory'])delete s[k];
+ for(const p of s.players){
+  const i=p.seat,retired=out&&i===0;
+  Object.assign(p,{hand:retired?[]:[cards[i],...Array.from({length:round-1},(_,j)=>13+i+j*6)],bid:null,delta:0,points:0,stress:retired?6:0,out:retired});
+  if(out&&!retired)p.hand=[cards[i],...[13,18,26,31,39,44].slice(0,round-1).map(base=>base+5-i)];
+  delete p.raceScore;
+  if(!retired)s.order.push(i);
+ }
+ version++;
+}
+function bids(values){
+ for(const seat of s.order)if(s.players[seat].bid===null)
+  act(s,s.players[seat].uid,{type:'bid',value:values[seat],review:s.round===1&&seat<=3?0:undefined});
+ version++;
+}
+function cards(){
+ const trick=s.history.length;
+ while(s.phase==='play'&&s.history.length===trick){
+  const p=s.players[s.turn];act(s,p.uid,{type:'play',value:p.hand[0]});
+ }
+ advanceSettlement(s,Date.now());version++;
+}
+const wait=ms=>page.waitForTimeout(ms);
+const shot=async name=>{
+ await wait(320);
+ await page.screenshot({path:file(name+'.png')});
+ const dims=await page.evaluate(()=>({width:document.documentElement.scrollWidth,height:innerHeight,
+  hand:document.querySelector('.hand-cards')?.getBoundingClientRect().bottom,
+  scroll:document.querySelector('.round-action')?.scrollHeight,client:document.querySelector('.round-action')?.clientHeight}));
+ console.log(name,dims);
+ assert.ok(dims.width<=(mobile?412:1440)+1);
+ if(dims.hand)assert.ok(dims.hand<=dims.height+1);
+};
+const see=async sel=>page.locator(sel).first().waitFor({state:'visible'});
+const cue=async kind=>{await see('[data-office="'+kind+'"] .office-caption');await wait(kind==='shutdown'?1300:485);await shot(kind)};
+const click=sel=>page.locator(sel).first().click();
+const frames=[];
+const cdp=await page.context().newCDPSession(page);
+cdp.on('Page.screencastFrame',f=>{
+ cdp.send('Page.screencastFrameAck',{sessionId:f.sessionId}).catch(()=>{});
+ frames.push([f.metadata.timestamp*1000,Buffer.from(f.data,'base64')]);
+});
+try{
+await page.goto('http://127.0.0.1:8732/');
+await page.fill('#nick',names[0]);await click('#confirm-nick');
+if(mobile)await click('[data-lobby-tab=create]');
+for(const id of ['peer-review','team-reward']){
+ assert.equal(await page.isChecked('#'+id),false);if(id==='peer-review'?reviewOn:teamOn)await page.check('#'+id);
+}
+await shot(variant?'options-'+variant:'options');
+await click('#create');await see('.lobby-ready');
+if(variant&&!reviewOn){
+ await page.getByRole('button',{name:'AI 추가'}).click();await see('.bot-remove');
+ assert.equal(s.players.at(-1).bot,true);
+ await click('.bot-remove');await page.locator('.bot-remove').waitFor({state:'detached'});
+ assert.equal(s.players.length,5);
+ if(!reviewOn){await page.getByRole('button',{name:'AI 추가'}).click();await see('.bot-remove')}
+}
+await page.getByRole('button',{name:'게임 시작',exact:true}).click();
+await see('.bid-choices');
+assert.equal(await page.locator('.office-review').count(),Number(reviewOn));
+assert.equal(await page.locator('.office-rule').count(),Number(teamOn));
+if(reviewOn)await page.selectOption('.office-review','1');
+await page.locator('.bid-choices button').nth(1).click();
+await shot(variant?variant+'-bid':'bid');
+if(variant){
+ await click('.confirm-bid');await see('.bid-wait');
+ bids([1,0,0,0,0,0]);await see('[data-office=refusal]');await click('.hand-cards [data-card="12"]');await see('.live-table');cards();
+ await see('#settlement[open]');
+ assert.equal(s.players[0].stress,teamOn?2:1);
+ assert.equal(!!s.reviewResult,reviewOn);
+ await shot(variant+'-score');assert.deepEqual(errors,[]);
+ console.log('PASS',prefix,variant);
+}else if(process.argv.includes('--checks')){
+ await click('#sound-toggle');
+ assert.equal(await page.getAttribute('#sound-toggle','aria-pressed'),'false');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await click('.confirm-bid');await see('.bid-wait');
+ await page.evaluate(()=>{sfx.length=0});
+ bids([1,0,0,0,0,0]);await see('.office-caption');
+ assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameMotion),'off');
+ assert.equal(await page.evaluate(()=>document.getAnimations().filter(x=>x.animationName?.startsWith('office-')).length),0);
+ await wait(1050);
+ assert.equal(await page.evaluate(()=>sfx.length),0);
+ await page.reload();await see('.hand-cards');assert.equal(await page.locator('.office-caption').count(),0);
+ assert.equal(await page.getAttribute('#sound-toggle','aria-pressed'),'false');
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await click('.sound-settings summary');await page.uncheck('#game-motion');await click('.sound-settings summary');
+ assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameMotion),'off');
+ await click('#sound-toggle');
+ deal(2,[59,1,2,3,4,5]);await see('.office-review');
+ disconnect=true;await see('#error[data-offline]');
+ bids([0,0,0,0,0,0]);await see('.hand-cards [data-card="59"]');
+ await see('.table-area');assert.equal(await page.locator('.office-caption').count(),0);
+ cards();await see('[data-office=shutdown]');
+ await wait(1200);
+ assert.equal(await page.evaluate(()=>sfx.filter(x=>x[1]===.92&&Math.abs(x[2]-.79)<.01).length),1);
+ deal(5,[0,12,2,3,4,5],true);bids([0,5,0,0,0,0]);
+ await see('.watch-pick button');await click('.watch-pick button');await page.reload();
+ await see('.watch-pick');assert.match(await page.innerText('.watch-pick'),/구름PM/);
+ assert.equal(await page.locator('.watch-pick button').count(),0);
+ watching=true;version++;await page.reload();await see('.watch-pick button');
+ await page.locator('.watch-pick button').last().click();
+ assert.match(await page.innerText('.watch-pick'),/아무도 없음/);
+ assert.equal(await page.locator('.hand-cards').count(),0);
+ assert.deepEqual(errors,[]);console.log('PASS mute, reduced motion, refresh, reconnect, duplicate, saved pick');
+}else{
+await cdp.send('Page.startScreencast',{format:'jpeg',quality:92,everyNthFrame:1});
+const begin=await page.evaluate(()=>window.begin());
+await shot('selection');
+await wait(650);
+await click('.confirm-bid');await see('.bid-wait');
+bids([1,0,0,0,0,0]);await cue('refusal');
+await wait(800);
+await click('.hand-cards [data-card="12"]');await see('.live-table');cards();
+await see('#settlement[open]');
+assert.match(await page.innerText('#settlement-overview'),/전원 적중/);
+assert.match(await page.innerText('#settlement-overview'),/실패 예상 3명/);
+await shot('team');await wait(1400);
+deal(2,[59,1,2,3,4,5]);await see('.office-review');bids([0,0,0,0,0,0]);await cue('nobody');
+await wait(900);cards();await cue('shutdown');await wait(1200);
+deal(3,[12,61,3,4,5,6]);bids([1,1,1,0,0,0]);
+await see('.hand-cards [data-card="12"]');await wait(600);cards();await cue('copy');await wait(2050);
+deal(4,[12,1,2,3,4,5]);bids([2,1,1,0,0,0]);
+for(const p of s.players){
+ const i=p.seat;
+ p.hand=[18-i,31-i,39+(i===1?5:i===5?1:i),p.hand[0]];
+}
+for(let i=0;i<3;i++)cards();
+await see('.hand-cards [data-card="12"]');await wait(1200);cards();await cue('handoff');
+await see('#settlement[open]');await wait(950);
+deal(5,[0,12,2,3,4,5],true);bids([0,5,0,0,0,0]);
+await see('.watch-pick button');await shot('watch');await click('.watch-pick button');await wait(750);
+await see('.watch-pick');
+assert.match(await page.innerText('.watch-pick'),/구름PM/);
+assert.equal(await page.locator('.office-caption').count(),0);
+await wait(650);
+for(let i=0;i<5;i++)cards();
+await see('#settlement[open]');
+assert.match(await page.innerText('#settlement-overview'),/몰래 예측 성공/);
+await shot('prediction');await wait(1250);
+deal(7,[0,12,2,3,4,5],true);await see('.first-lead-note');await wait(650);bids([0,0,1,1,1,1]);
+for(let i=0;i<7;i++)cards();
+await see('#settlement.final-result[open]');await page.waitForFunction(()=>document.querySelector('#settlement-kicker').textContent==='7라운드');await shot('story');assert.equal(await page.locator('#settlement-ranking .ranking-list li').count(),6);
+assert.match(await page.innerText('#settlement-overview'),/서로 다른 내용/);
+await wait(1850);
+const end=await page.evaluate(()=>Date.now());
+const audio=await page.evaluate(()=>finish());
+fs.writeFileSync(file('effects.webm'),Buffer.from(audio,'base64'));
+await cdp.send('Page.stopScreencast');
+const cues=await page.evaluate(()=>sfx);
+fs.writeFileSync(file('cues.json'),JSON.stringify(cues));
+console.log('recorded',frames.length,begin,end,frames[0]?.[0],audio.length);
+const ff=spawn(process.env.FFMPEG_PATH||'ffmpeg',['-hide_banner','-loglevel','error','-y','-f','image2pipe','-framerate','60','-vcodec','mjpeg','-i','-','-i',file('effects.webm'),'-vf','pad=ceil(iw/2)*2:ceil(ih/2)*2','-c:v','libx264','-threads','4','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k','-movflags','+faststart',file('preview.mp4')],{windowsHide:true,stdio:['pipe','ignore','inherit']});
+let idx=0;
+for(let i=0;i<(end-begin)*.06;i++){
+ while(frames[idx+1]?.[0]<=begin+i*1000/60)idx++;
+ if(!ff.stdin.write(frames[idx][1]))await once(ff.stdin,'drain');
+}
+ff.stdin.end();assert.equal((await once(ff,'exit'))[0],0);
+assert.deepEqual(errors,[]);
+for(const rate of [.76,.79,1.42,.72])assert.ok(cues.some(c=>Math.abs(c[2]-rate)<.001&&c[3]>=420&&c[3]<620),'cue '+rate);
+}
+} catch(e){await page.screenshot({path:file('failure.png')});console.error(await page.locator('#error').textContent());throw e}
+}finally{await browser.close()}
