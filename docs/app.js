@@ -2054,6 +2054,9 @@ function render(motion={}){
  const previousRoster=roster.firstElementChild;
  const previousAction=game.querySelector(':scope > .round-action');
  const actionKey=[s.code,s.round,s.phase,(revealing||reviewing)?'result-'+s.history.length:s.trick].join(':');
+ const oldLead=animateCards&&motion.arrivals?.live.length&&previousAction?.dataset.view===actionKey
+  ?previousAction.querySelector('.leader-tag'):null;
+ const oldBox=oldLead?.getBoundingClientRect();
  const actionScroll=previousAction?.dataset.view===actionKey?previousAction.scrollTop:0;
  const rosterScroll=previousRoster?.scrollTop??0;
  const rosterFocused=document.activeElement===previousRoster;
@@ -2276,18 +2279,22 @@ function render(motion={}){
    mast.append(waiting);
   }else mast.append(el('p',revealing?'트릭 결과를 확인하는 중이에요.':s.turn===s.me?'내 차례입니다. 카드를 한 장 내세요.':name(s.turn)+' 차례입니다.',s.turn===s.me?'turn-banner my-turn'+(motion.newTurn&&!revealing?' motion-turn':''):'turn-banner'));
   box.append(mast);
+  // Only the server's public winning entry, never a prediction from a hand.
+  const leader=!revealing&&!reviewing&&!s.tableVoiding&&s.tableLeader&&
+   s.table.find(t=>t.seat===s.tableLeader.seat&&t.card===s.tableLeader.card&&t.copiedCard===s.tableLeader.copiedCard);
   if(!revealing&&!reviewing){
    const leadCard=s.table.find(play=>play.card<52)?.card;
    const lead=leadCard===undefined?null:symbols[Math.floor(leadCard/13)];
-   const leader=s.tableLeader;
    const status=el('div',undefined,'trick-status');
    status.append(el('span',s.event.id===10?'수트 자유':lead?'선도 수트 · '+lead:'선도 수트 · 아직 없음'));
    const trump=trumpSuit(s.event.id,s.trick,s.trickCount);
    if(trump>=0)status.append(el('span','으뜸패 · '+symbols[trump]));
-   const standing=s.tableVoiding?'트릭 무효 예정':leader?'현재 선두 · '+label(leader.copiedCard??leader.card)+' ('+s.players[leader.seat].name+')':
-    s.table.length?'승리 후보 대기 · 은총은 이 트릭에서 져요.':'첫 카드 대기';
-   const leaderStatus=el('span',standing);leaderStatus.title=standing;
-   status.append(leaderStatus);
+   if(!leader){
+    const standing=s.tableVoiding?'트릭 무효 예정':!s.table.length?'첫 카드 대기':
+     s.table.every(t=>t.card===65)?'승리 후보 대기 · 은총은 이 트릭에서 져요.':'승리 후보 대기';
+    const leaderStatus=el('span',standing);leaderStatus.title=standing;
+    status.append(leaderStatus);
+   }
    const rule=el('p',trickHint(s),'trick-rule');
    const prompt=mast.querySelector('.my-turn');
    if(prompt&&handArea!==box){
@@ -2302,15 +2309,17 @@ function render(motion={}){
   if(handArea!==box)arena.append(handArea);
   box.append(arena);
   if(s.table.length && !revealing){
-   const table=el('div',undefined,'cards trick-table');
+   const table=el('div',undefined,'cards trick-table live-table');
    for(const [index,t] of s.table.entries()){
     const played=el('div',undefined,'trick-entry'), card=el('span');
     card.setAttribute('role','img');cardFace(card,t.card);
     const caption=el('small',name(t.seat)+(s.tableVoiding?'':playedEffect(t,s.table,s.tableSilencedCall)),'played-by');
     caption.title=caption.textContent;
-    if(s.tableLeader?.seat===t.seat){
+    if(t===leader){
      played.classList.add('table-front-runner');
-     caption.prepend(el('span','선두','leader-tag'));
+     const tag=el('span','현재 우세','leader-tag');
+     tag.dataset.seat=t.seat;
+     played.append(tag);
     }
     if(!s.tableVoiding&&s.table.some(entry=>entry.holds===t.seat)){
      played.append(tableStamp(el('strong','보류','hold-stamp'),'hold',s.trick,t.seat,
@@ -2524,6 +2533,13 @@ function render(motion={}){
  if(rosterFocused)board.focus({preventScroll:true});
  board.scrollTop=rosterScroll;
  if(actionScroll)actionPanel.scrollTop=actionScroll;
+ const newLead=actionPanel.querySelector('.leader-tag');
+ if(oldBox&&newLead&&oldLead.dataset.seat!==newLead.dataset.seat){
+  const dest=newLead.getBoundingClientRect();
+  const dx=oldBox.left+oldBox.width/2-dest.left-dest.width/2;
+  newLead.animate([{transform:'translateX('+dx+'px)'},{transform:'none'}],
+   {duration:290,easing:'cubic-bezier(.36,.05,.24,1)'}).id='lead-shift';
+ }
  const now=performance.now(), nextFlights=new Map(), flights=[];
  for(const [index,{entry,element,fresh,key}] of tableCards.entries()){
   const running=activeCardFlights.get(key);
