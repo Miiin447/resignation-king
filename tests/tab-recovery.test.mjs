@@ -31,7 +31,7 @@ function browser(shared,invite,tab=new Map()){
   run:fn=>fn(),request:async ({type,code})=>{sent.push([type,code]);return snapshot(code,9)}
  };
  const game=runInNewContext(section('const roomPollMs=','let skipRoomMotion=')+section('function accept(','function pollRoom()')+
-  section('function returnToEntrance(','function restoreLobbyView()')+'\n({accept,returnToEntrance})',context);
+  section('function returnToEntrance(','function restoreLobbyView(')+'\n({accept,returnToEntrance})',context);
  const restore=()=>runInNewContext(section('const sharedRoom=','startPresence(restored);')+'\nrestored',context);
  return {...game,context,restore,sent,navigations,tab,arrivalSources};
 }

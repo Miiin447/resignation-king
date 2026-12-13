@@ -10,14 +10,16 @@ export function revisionReason(state,bid){
  return bid<0||bid>state.trickCount?'이번 라운드의 비딩 범위를 벗어나요.':'';
 }
 
-export function raceBreakdown(state,p){
+export function raceBreakdown(state,p,asRows=false){
  const {base,modifier,change,carried,blessingRecovery,eventBonus=0,excused,finalPressure,finalPressureApplied}=p.raceScore;
  const hit=p.bid===p.points||excused;
- const parts=['비딩 기본 '+signed(base)];
+ const roundBased=p.bid===0&&(hit?state.bidRewardV1:state.bidErrorPenaltyV1);
+ const parts=['비딩 기본 '+signed(base)+(asRows&&roundBased?' (0비딩 · '+state.round+'라운드)':'')];
  if(excused)parts.push('〈저한테 말씀 안 하셨는데요?〉로 초과 1승 인정');
- const effects=(state.history??[]).flatMap(t=>t.stressEffects??[]).filter(e=>e.seat===p.seat&&e.card!==65).map(e=>e.amount);
- const amounts=effects.length?effects:p.delta?[p.delta]:[];
- const inputs=amounts.map(n=>'트릭 '+signed(n));
+ const effects=(state.history??[]).flatMap(t=>t.stressEffects??[]).filter(e=>e.seat===p.seat&&e.card!==65);
+ const amounts=effects.length?effects.map(e=>e.amount):p.delta?[p.delta]:[];
+ const inputs=amounts.map((n,i)=>(asRows&&effects[i]?(effects[i].card===undefined?'이벤트 ':'특수카드 '):'트릭 ')+signed(n));
+
  const carriedAmount=carried===-1?-1:Number(!!carried);
  if(carriedAmount)inputs.push('지난 이벤트 예약 '+(carriedAmount<0?'−1':'+1'));
  const appeasement=state.balanceRulesV1?(p.raceScore.appeasement??0):state.event.id===5?(state.rebalancedEvents?(p.bid>0?-1:0):1):0;
@@ -53,7 +55,7 @@ export function raceBreakdown(state,p){
  if(p.raceScore.stressFloorApplied!==undefined)parts.push('최저 '+stressValue(p.raceScore.stressFloorApplied)+'칸 적용');
  else if(!state.balanceRulesV1&&typeof p.stress==='number'&&p.stress-change>=0&&p.stress-change+base+modifier<0)parts.push('최저 0칸 적용');
  parts.push('실제 스트레스 변화 '+explained(change));
- return parts.join(' · ');
+ return asRows?parts:parts.join(' · ');
 }
 
 export function resignationReason(player){

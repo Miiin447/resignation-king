@@ -57,7 +57,7 @@ const store={
   if(!rows[0])throw Error('이벤트 그림을 찾을 수 없습니다.');
   return rows[0].image;
  },
- async list(currentRelease?:number){
+ async list(currentRelease?:number,publicOnly=false){
   const rooms=[];
   const directory=url+'/rest/v1/office_directory';
   let cursor='';
@@ -67,16 +67,19 @@ const store={
    const limits=new Map<string,number>();
    const names=new Map<string,string>();
    const currentRooms=new Set<string>();
+   const rematchLobbies=new Set<string>();
    if(details.length){
     const codes=details.map((room:{code:string})=>encodeURIComponent(room.code)).join(',');
-    const rows=await database('?select=code,maxRounds:state->>maxRounds,phase:state->>phase,publicHostName:state->players->0->>publicRoomAlias,roomRelease:state->>roomRelease&code=in.('+codes+')');
+    const rows=await database('?select=code,maxRounds:state->>maxRounds,phase:state->>phase,publicHostName:state->players->0->>publicRoomAlias,roomRelease:state->>roomRelease,rematchSource:state->>rematchSource&code=in.('+codes+')');
     for(const row of rows){
+     if(row.phase==='lobby'&&row.rematchSource)rematchLobbies.add(row.code);
      if(Number(row.maxRounds)>0)limits.set(row.code,Number(row.maxRounds));
      if(row.phase==='lobby'&&row.publicHostName)names.set(row.code,row.publicHostName);
      if(Number(row.roomRelease)===currentRelease)currentRooms.add(row.code);
     }
    }
    for(const room of batch){
+    if(publicOnly&&rematchLobbies.has(room.code))continue;
     if(currentRelease!==undefined&&!currentRooms.has(room.code))continue;
     const name=room.waiting?names.get(room.code):undefined;
     rooms.push({...room,maxRounds:limits.get(room.code)??(room.mode==='short'?(room.waiting?5:3):10),...(name?{publicHostName:name}:{})});

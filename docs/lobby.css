@@ -1668,3 +1668,50 @@ html[data-game-motion=on] .motion-bids .public-bid-line { animation:event-enter 
   & .leader-tag { font-size:9px; padding-inline:2px; }
  }
 }
+
+/* Keep the recap inside the play area, outside the hand's input layer. */
+#game .trick-mast { position:relative; }
+#game .previous-trick {
+ flex:none; font-size:13px; background:#f6f9f4; padding:4px 9px; min-height:32px;
+ color:#285444; border:1px solid #b8cfc1; border-radius:7px; white-space:nowrap;
+}
+#game .previous-trick[aria-expanded=true] { background:#265543; color:white; }
+#game .trick-recap {
+ position:absolute; z-index:7; inset:100% auto auto 0; width:min(100%,325px);
+ max-height:min(37dvh,325px); overflow:auto; overscroll-behavior:contain;
+ background:#fffdf6; color:#244338; padding:12px; border:1px solid #c6d1c7; border-radius:10px;
+ box-shadow:0 5px 16px #143c3126; text-align:left; font-size:13px; line-height:1.45;
+ overflow-wrap:anywhere;
+}
+.trick-recap button { float:right; margin-left:8px; padding:4px 9px; font-size:13px; }
+.trick-recap ol { clear:both; margin:8px 0 0; padding:0; }
+.trick-recap ol li { display:flex; justify-content:space-between; gap:8px; padding:4px; border-top:1px solid #e9e5da; }
+.trick-recap b { text-align:right; }
+.trick-recap .recap-winner { background:#faedc4; color:#694208; }
+#game .event-hit { color:#90f4df; font-size:.88em; }
+#game .event-card-hit { outline:3px solid #72edcf; outline-offset:-2px; }
+@media(prefers-reduced-motion:no-preference){
+ #game .event-card-fresh { animation:effect-ink 700ms ease-out var(--trick-cue-delay,0ms); }
+}
+@keyframes effect-ink { from { outline-color:white; } to { outline-color:#72edcf; } }
+#game .card-note:has(.blocked-reason) { width:max-content; max-width:min(280px,calc(100vw - 16px)); padding:8px 10px; }
+#game .blocked-reason { color:#ffe3a0; font-size:13px; }
+#settlement .bid-result { font-weight:700; }
+#settlement .score-lines { border-left:2px solid #a1bfa9; padding-left:9px; font-size:.94em; }
+#settlement .score-lines p:last-child { font-weight:700; color:#215640; }
+#settlement-rematch { margin-right:auto; background:#e3f0e3; color:#164932; }
+@media(max-width:700px){
+ #game .previous-trick { min-height:29px; padding:3px 6px; font-size:11px; }
+ #game .trick-recap { font-size:12px; padding:8px; max-height:min(25dvh,190px); width:100%; }
+ #settlement .settlement-actions:has(#settlement-rematch:not([hidden])) button { padding-inline:6px; font-size:13px; }
+}
+
+#settlement .settlement-actions #settlement-rematch {
+ padding-block:4px; line-height:1.2;
+}
+#settlement-rematch small { display:block; font-weight:500; font-size:11px; margin-top:2px; }
+@media(max-width:760px) and (min-height:700px) {
+ #game[data-phase=play]:has(.previous-trick) .play-arena .table-area:not(:has(.last-trick)) {
+  padding-block:7px;
+ }
+}
