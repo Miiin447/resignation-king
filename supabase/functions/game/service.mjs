@@ -253,6 +253,8 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
   if(state.deepGraceV1&&a.specialCardsV3===true)state.specialCardsV3=true;
   if(state.specialCardsV3&&a.outcomesV1===true){
    state.outcomesV1=true;
+   if(!rematchSource&&a.peerReview===true)state.peerReview=true;
+   if(!rematchSource&&a.teamReward===true)state.teamReward=true;
    state.remaining=state.remaining.map(event=>event===14?OWN_BOTH_EVENT:event);
   }
   if(roomRelease!==undefined)state.roomRelease=roomRelease;

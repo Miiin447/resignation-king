@@ -162,6 +162,8 @@ function deal(s){
  delete s.scoreUntil;
  delete s.scoreConfirmed;
  delete s.bidRevisionUntil;
+ delete s.reviewCounts;
+ delete s.reviewResult;
  s.round++;
  const players=active(s);
  let cards;
@@ -290,6 +292,7 @@ function settleRace(s,players){
  }
  const excused=p=>excusedSeats.has(p.seat)&&p.bid>0&&p.points===p.bid+1;
  const errorFor=p=>excused(p)?0:Math.abs(p.bid-p.points);
+ const shared=s.teamReward&&players.length>=2&&players.every(p=>Number.isInteger(p.bid)&&!errorFor(p));
  const appeasedStress=s.balanceRulesV1&&s.event===5?
   Math.max(-Infinity,...players.filter(p=>p.bid>0&&errorFor(p)===0).map(p=>p.stress)):null;
  const highestError=s.event===26?Math.max(0,...players.map(errorFor)):0;
@@ -329,8 +332,8 @@ function settleRace(s,players){
   const afterPressure=beforeRecovery+finalPressureApplied+ownBothBonus;
   const graceFloor=s.deepGraceV1?negativeFloor:0;
   const recovery=Math.min(Math.max(0,afterPressure-graceFloor),blessingRecovery(s,p.seat));
-  p.stress=afterPressure-recovery;
-  p.raceScore={base,modifier:combined-base,change:p.stress-before,...(ownBothBonus?{ownBothBonus}:{}),...(excused(p)?{excused:true}:{}),...(s.balanceRulesV1&&appeasement?{appeasement}:{}),...(s.balanceRulesV1&&beforeRecovery>before+combined?{stressFloorApplied:floor}:{}),...(finalPressure?{finalPressure,finalPressureApplied}:{}),...(recovery?{blessingRecovery:recovery}:{}),...(carried?{carried:carried===1?true:carried}:{}),...(eventBonus?{eventBonus:1}:{})};
+  p.stress=afterPressure-recovery+Number(!!shared);
+  p.raceScore={base,...(shared?{teamBonus:1}:{}),modifier:combined-base,change:p.stress-before,...(ownBothBonus?{ownBothBonus}:{}),...(excused(p)?{excused:true}:{}),...(s.balanceRulesV1&&appeasement?{appeasement}:{}),...(s.balanceRulesV1&&beforeRecovery>before+combined?{stressFloorApplied:floor}:{}),...(finalPressure?{finalPressure,finalPressureApplied}:{}),...(recovery?{blessingRecovery:recovery}:{}),...(carried?{carried:carried===1?true:carried}:{}),...(eventBonus?{eventBonus:1}:{})};
   p.out=p.stress>=stressLimit(s);
  }
  const resigned=players.filter(p=>p.out);
@@ -339,10 +342,34 @@ function settleRace(s,players){
  if(remaining.length<=1||s.round>=roundLimit(s))rankRemaining(s,remaining);
  else s.phase='score';
 }
+// Keep the rarest public anecdote only. Never run on projected standings.
+function officeResults(s,players){
+ const hit=p=>p.bid===p.points||p.raceScore.excused;
+ if(s.reviewCounts&&players.length===6&&players.every(p=>!p.bot)&&players.length===s.order.length){
+  const top=Math.max(...Object.values(s.reviewCounts));
+  const targets=players.filter(p=>s.reviewCounts[p.seat]===top);
+  // Exclude the target and leave at least two possible dissenters, even if one knows their own vote.
+  if(top>=3&&top<=players.length-3&&targets.length===1)
+   s.reviewResult={seat:targets[0].seat,count:top,hit:!!hit(targets[0])};
+ }
+ delete s.reviewCounts;
+ const sweep=s.history.length>=3&&players.some(p=>s.history.every(t=>!t.voided&&t.winner===p.seat));
+ if(players.length>=3&&players.every(p=>!hit(p)))s.officeStory='miss';
+ else if(!s.officeStory&&sweep)s.officeStory='sweep';
+ if(players.filter(p=>p.out).length>=2&&s.officeStory!=='miss')s.officeStory='exit';
+ for(const p of players)if(p.stress===-6||p.stress-p.raceScore.change===-6)p.reachedFloor=true;
+ if(players.some(p=>p.reachedFloor&&p.out&&s.winners.includes(p.seat)))s.officeStory='return';
+}
 export function settle(s){
+ if(s.teamReward&&s.rewardRound===s.round)return;
  for(const p of s.players)if(p.left)p.out=true;
  const players=active(s);
- if(s.exitRace)return settleRace(s,players);
+ if(s.exitRace){
+  settleRace(s,players);
+  if(s.teamReward)s.rewardRound=s.round;
+  if(s.outcomesV1&&s.history?.length)officeResults(s,players);
+  return;
+ }
  for(const p of players){
   const error=Math.abs(p.bid-p.points);
   p.penalty=error*(s.event===4?2:1)+(s.event===21&&p.points>p.bid?1:0)-(s.event===5&&!error?1:0);
@@ -439,6 +466,7 @@ function play(s,p,c,now){
   s.players[seat].delta+=amount;
   stressEffects.push(card===undefined?{seat,amount}:{seat,amount,card});
  }
+ const pointsBefore=w.points;
  w.points+=e===9&&family===3?2:1;
  if(e===9&&s.boundedBids)w.points=Math.min(w.points,handSize(s));
  let winnerStress=0;
@@ -474,7 +502,7 @@ function play(s,p,c,now){
    for(const other of active(s))if(other.seat!==t.seat&&!other.left)stressEffects.push({seat:other.seat,amount,card:t.card});
   }
  }
- const result={winner:w.seat,table:s.table,stressEffects,...(silenced?{silencedCall:silenced.seat}:{})};
+ const result={winner:w.seat,table:s.table,stressEffects,...(s.outcomesV1&&lastTrick?{pointsBefore}:{}),...(silenced?{silencedCall:silenced.seat}:{})};
  if(e===27&&family===1&&!lastTrick&&!w.left){
   const afterWinner=order.indexOf(w.seat)+1;
   const clockwise=order.slice(afterWinner).concat(order.slice(0,afterWinner));
@@ -651,6 +679,13 @@ function move(s,p,a,now){
  }
  if(a.type==='bid' && s.phase==='bid' && p.bid===null && Number.isInteger(a.value) && a.value>=0 && a.value<=bidMaximum(s)){
   if(boundedBids(s))s.boundedBids=true;
+  // Keep only target counts. The bid itself is the once-only submission gate.
+  const reviewers=players.filter(x=>!x.left&&!x.bot);
+  if(s.peerReview&&reviewers.length===6&&reviewers.length===players.length&&
+     reviewers.some(x=>x!==p&&x.seat===a.review)){
+   const counts=s.reviewCounts??={};
+   counts[a.review]=(counts[a.review]??0)+1;
+  }
   p.bid=a.value;
   if(players.every(x=>x.bid!==null))s.phase=s.event===11&&s.bidBeforeTransfer?'choose':'play';
   return;
@@ -672,7 +707,7 @@ function projectedRetirements(s){
  const players=s.players.map(({seat,stress,out,left,bid,points,delta,pendingPressure})=>
   ({seat,stress,out:left||out,left,bid,points,delta,pendingPressure}));
  if(players.some(p=>!p.out&&!Number.isInteger(p.bid)))return new Set();
- const copy={...s,players,rankGroups:[],winners:[]};
+ const copy={...s,teamReward:false,players,rankGroups:[],winners:[]};
  const eligible=active(copy);
  settleRace(copy,eligible);
  return new Set(eligible.filter(p=>p.out&&(p.bid===p.points||p.raceScore.excused)).map(p=>p.seat));
@@ -711,6 +746,10 @@ export function view(s,uid,spectating=false){
   ...(s.deepGraceV1?{deepGraceV1:true}:{}),
   ...(s.specialCardsV3?{specialCardsV3:true}:{}),
   ...(s.outcomesV1?{outcomesV1:true}:{}),
+  ...(s.peerReview?{peerReview:true}:{}),
+  ...(s.teamReward?{teamReward:true}:{}),
+  ...(!s.forfeitEnd&&!s.agreedRetirement&&['score','end'].includes(phase)&&s.reviewResult?{reviewResult:s.reviewResult}:{}),
+  ...(phase==='end'&&!s.forfeitEnd&&!s.agreedRetirement&&s.officeStory?{officeStory:s.officeStory}:{}),
   ...(phase==='teams-review'?{teamsReview:{pending:s.teamsReview.pending},
    ...(!spectating&&me&&!me.out&&s.teamsReview.pending.includes(me.seat)?{teamsReviewCards:s.undealtCards}: {})}:{}),
   ...(s.rankGroups?{rankGroups:s.rankGroups}:{}),
