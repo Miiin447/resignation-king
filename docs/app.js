@@ -9,7 +9,7 @@ import {cardArrivals,cardFlight,zeroBidBreak,wordTrapRecipient} from './card-arr
 import {pressStamp,stampContacts,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=fitted-seals1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=wood-press1';
+import {effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=office-chat1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -465,7 +465,7 @@ function measureSkippedRead(version){
   measurePeer(2);
  }
 }
-const roomChanges=new Set(['start','bid','revise-bid','choose','play','next','chat','retirement-open','retirement-vote','confirm-teams-review']);
+const roomChanges=new Set(['bot-add','bot-remove','start','bid','revise-bid','choose','play','next','chat','retirement-open','retirement-vote','confirm-teams-review']);
 async function request(a){
  a={...a,cardRulesV2:true,balanceRulesV1:true,agreedRetirementV1:true,allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true,deepGraceV1:true,specialCardsV3:true,outcomesV1:true};
  if(['create','rematch','join','recover'].includes(a.type))a={...a,lobbyIdleV1:true};
@@ -603,7 +603,7 @@ function updateCountdown(){
  }
 }
 function startHeartbeat(){
- heartbeat??=new Worker(new URL('./heartbeat.js?v=deep-grace1',import.meta.url));
+ heartbeat??=new Worker(new URL('./heartbeat.js?v=office-chat1',import.meta.url));
  heartbeat.onmessage=({data})=>{if(s?.code===data.code)accept(data)};
  const endpoint=client?url+'/functions/v1/game':new URL('./api/game',location.href).href;
  const headers={'Content-Type':'application/json',...(client?{apikey:publishableKey,'x-office-session':token}:{Authorization:'Bearer '+token})};
@@ -796,7 +796,9 @@ function appendMessages(log,messages,revision,sent=false){
  const rows=messages.map(message=>{
   const line=el('p');
   line.dataset.entry=String(message.id);
-  line.append(el('strong',message.name+(message.spectator?' · 입사 예정자':'')),el('span',message.text));
+  const author=el('strong',message.name+(message.spectator?' · 입사 예정자':''));
+  if(message.bot)author.append(el('b','AI','bot-badge'));
+  line.append(author,el('span',message.text));
   return line;
  });
  if(!rows.length)rows.push(el('p','아직 메시지가 없어요.'));
@@ -848,7 +850,68 @@ $('lobby-chat-form').onsubmit=async event=>{
  }catch(error){playSound('blocked');alert.textContent=error.message}
  finally{button.disabled=false}
 };
-function renderChat(messages,version,sent){
+// Keep the authoritative log intact. Only the visible AI lines wait for
+// the card, ink and settlement cues; human messages always pass through.
+const botChatQueue=new Map();
+let botChatTimer,botChatLast=0,botChatSeen=0,botChatRoom;
+function resetBotChat(){
+ clearTimeout(botChatTimer);
+ botChatQueue.clear();
+ botChatLast=botChatSeen=0;
+ botChatRoom=undefined;
+}
+function visibleChat(messages){
+ return messages.filter(m=>!botChatQueue.has(m.id));
+}
+function releaseBotChat(){
+ const entry=botChatQueue.values().next().value;
+ if(!entry||s?.code!==botChatRoom)return;
+ const now=performance.now();
+ const remaining=effectsTailMs();
+ if(remaining>0)entry.due=Math.max(entry.due,now+remaining+350);
+ const wait=Math.max(entry.due,botChatLast?botChatLast+2500:0)-now;
+ if(wait>0){
+  botChatTimer=setTimeout(releaseBotChat,Math.ceil(wait));
+  return;
+ }
+ botChatQueue.delete(entry.id);
+ if(s.chat?.some(m=>m.id===entry.id)){
+  // A later human line may already be visible. Repaint even if the last
+  // ID is unchanged, without replaying that human's notification.
+  const log=$('chat-log');
+  chatCursors.delete(log);
+  appendMessages(log,visibleChat(s.chat),s.version,true);
+  if(!document.hidden&&entry.audible)playSound('chat');
+  botChatLast=now;
+ }
+ if(botChatQueue.size)releaseBotChat();
+}
+function presentRoomChat(messages,version,sent,fresh,previous){
+ const log=$('chat-log');
+ const same=botChatRoom===s.code;
+ const added=messages.filter(m=>m.id>botChatSeen);
+ const human=added.some(m=>!m.bot);
+ if(!same||!fresh){
+  const pending=botChatQueue.size;
+  resetBotChat();
+  if(pending)chatCursors.delete(log);
+ }else{
+  const newBots=added.filter(m=>m.bot);
+  if(newBots.length===1){
+   const id=newBots[0].id;
+   const settled=['score','end'].includes(s.phase);
+   const trick=previous?.round===s.round&&s.history.length>previous.history.length;
+   const pause=settled?4950:trick?2030:1450;
+   const due=performance.now()+Math.max(pause,effectsTailMs()+(settled?800:250));
+   botChatQueue.set(id,{id,due,audible:soundEnabled()&&soundVolume()>0});
+   if(botChatQueue.size===1)botChatTimer=setTimeout(releaseBotChat,Math.ceil(due-performance.now()));
+  }
+ }
+ botChatRoom=s.code;
+ botChatSeen=messages.at(-1)?.id??0;
+ appendMessages(log,visibleChat(messages),version,sent||(!human&&(!same||!fresh||added.length>1)));
+}
+function renderChat(messages,version,sent,fresh,previous){
  const stack=$('chat-stack');
  if(stack.hidden){
   const destination=mobileChat.open?$('mobile-chat-body'):stack;
@@ -864,7 +927,7 @@ function renderChat(messages,version,sent){
    showMobileChatTab('room');
   }
  }
- appendMessages($('chat-log'),messages,version,sent);
+ presentRoomChat(messages,version,sent,fresh,previous);
 }
 $('chat-form').onsubmit=async event=>{
  event.preventDefault();
@@ -1011,7 +1074,7 @@ function accept(next,sentChat=false){
  }
  publishPresence();
  updateRoomGuide(next);
- renderChat(chat??[],version,sentChat);
+ renderChat(chat??[],version,sentChat,freshScene,previous);
  if(!previous||JSON.stringify(screen)!==JSON.stringify(previous)){
   const newRound=freshScene&&previous?.code===next.code&&next.round===previous.round+1;
   const newPlay=freshStep&&next.phase==='play'&&previous?.phase!=='play';
@@ -1274,6 +1337,7 @@ function restoreLobbyView(switching=false){
  $('turn-call-notice').hidden=true;
  $('chat-stack').hidden=true;
  $('room-chat').hidden=true;
+ resetBotChat();
  const roomLog=$('chat-log');
  chatCursors.delete(roomLog);roomLog.replaceChildren();
  entrance.querySelector('.feedback-board').before($('lobby-chat'));
@@ -1761,6 +1825,7 @@ function renderRanking(state,{rows,labels}){
   const nickname=el('span',player.name,'ranking-nickname');
   nickname.title=player.name;
   name.append(nickname);
+  if(player.bot)name.append(el('b','AI','bot-badge'));
   if(winner)row.classList.add('ranking-winner');
   if(player.seat===state.me)name.append(el('small',' (나)'));
   const badge=labels.get(player.seat);
@@ -1859,7 +1924,8 @@ function renderSettlement(state,title,players,freshSettlement,ranking,freshStamp
  const final=state.phase==='end';
  dialog.classList.toggle('final-result',final);
  const again=$('settlement-rematch');
- again.hidden=!final||state.spectating||!state.players[state.me]||state.players[state.me].left;
+ again.hidden=!final||state.spectating||!state.players[state.me]||state.players[state.me].left||
+  (state.players.some(p=>p.bot)&&state.players.filter(p=>!p.bot&&!p.left&&!p.timedOut).length<3);
  again.replaceChildren(modeName(state.mode)+' 한 판 더',el('small','선택한 멤버만'));
  again.setAttribute('aria-label',modeName(state.mode)+' 한 판 더 · 이전 참가자 중 누른 사람만 새 대기방에 참가');
  const key=state.code+':'+state.round+':'+state.phase;
@@ -2154,7 +2220,7 @@ function render(motion={}){
   });
   revealedList.replaceChildren(...cards);
  }
- const owner=s.players.find(p=>!p.left)??s.players[0];
+ const owner=s.players.find(p=>!p.left&&!p.bot)??s.players[0];
  const me=s.players[s.me]??{out:true};
  const retiredWatching=s.me!==null&&me.out&&!['lobby','end'].includes(s.phase);
  const roomState=s.spectating?'관전':retiredWatching?'퇴사 · 관전 중':s.phase==='lobby'?'대기실':'경기';
@@ -2201,7 +2267,7 @@ function render(motion={}){
    contents.replaceChildren(inviteControl,btn('게임 방법',()=>{
     settings.close();$('open-lobby-guide').click();
    },false,'open'),leaveControl);
-   if(s.agreedRetirementV1&&!s.spectating&&!me.out&&!me.left&&s.phase!=='end'&&s.players.filter(p=>!p.out&&!p.left).length>=2){
+   if(s.agreedRetirementV1&&!s.spectating&&!me.out&&!me.left&&s.phase!=='end'&&s.players.filter(p=>!p.out&&!p.left&&!p.bot).length>=2){
     const code=s.code;
     const retryAt=s.retirementVoteResult?.retryAt;
     const waiting=retryAt>0&&retirementTimeLeft(retryAt)>0;
@@ -2252,8 +2318,17 @@ function render(motion={}){
  }
  const nameLine=el('div',undefined,'person-heading');
  nameLine.append(playerName);
+ if(p.bot){
+  nameLine.append(el('b','AI','bot-badge'));
+  if(s.phase==='lobby'&&s.me===0){
+   const remove=btn('제거',()=>action('bot-remove',{id:p.botId,version:s.version}));
+   remove.className='bot-remove';
+   remove.setAttribute('aria-label',p.name+' AI 제거');
+   playerStatus.replaceChildren(remove);
+  }
+ }
  const needsCall=s.phase==='bid'?!p.submitted:reviewing?s.teamsReview.pending.includes(p.seat):s.phase==='play'&&!revealing&&p.seat===s.turn;
- if(needsCall&&p.seat!==s.me&&!p.left&&!p.out&&me&&!me.out&&!me.left){
+ if(needsCall&&!p.bot&&p.seat!==s.me&&!p.left&&!p.out&&me&&!me.out&&!me.left){
   const call=btn('호출',()=>action('call-turn',p.seat),!!playerCall(s,p.seat),'none');
   call.className='turn-call-button';
   call.dataset.callSeat=p.seat;
@@ -2319,7 +2394,13 @@ function render(motion={}){
   const status=el('p',canStart?'게임 시작 가능 · '+count+'명 참가':'3명이 모이면 시작할 수 있어요.',canStart?'lobby-status lobby-ready':'lobby-status');
   status.setAttribute('role','status');
   box.append(status);
-  box.append(s.me===0?btn('게임 시작',()=>action('start',s.quoteEvents?'round-hand-ai-events-v5':'round-hand-ai-events-v4'),!canStart,'none'):el('p','방장이 시작하면 손패를 받아요.'));
+  if(s.me===0){
+   const actions=el('div',undefined,'bot-actions');
+   const add=btn('＋ AI 추가',()=>action('bot-add',{version:s.version}),count>=6);
+   add.setAttribute('aria-label','AI 추가');
+   actions.append(add,btn('게임 시작',()=>action('start',s.quoteEvents?'round-hand-ai-events-v5':'round-hand-ai-events-v4'),!canStart,'none'));
+   box.append(actions);
+  }else box.append(el('p','방장이 시작하면 손패를 받아요.'));
   return;
  }
  if(s.phase==='bid-revision'){
@@ -2897,10 +2978,17 @@ refreshVisibleLobby();
 setInterval(pollWhileActive,8000,listRooms);
 setInterval(pollWhileActive,4000,refreshLobbyChat);
 setInterval(()=>{updateCountdown();updateSettlementProgress();updateBidRevisionProgress()},500);
-window.addEventListener('offline',()=>{skipRoomMotion=true;cancelStampMotion()});
+function quietBotChat(){
+ if(!botChatQueue.size)return;
+ resetBotChat();
+ const log=$('chat-log');
+ chatCursors.delete(log);
+ if(s)appendMessages(log,s.chat??[],s.version,true);
+}
+window.addEventListener('offline',()=>{skipRoomMotion=true;cancelStampMotion();quietBotChat()});
 window.addEventListener('online',()=>{checkLobbyIdle();if(!idleDisconnected&&idleAge()<lobbyIdleMs)heartbeat?.postMessage('pulse')});
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){skipRoomMotion=true;cancelStampMotion();return}
+ if(document.hidden){skipRoomMotion=true;cancelStampMotion();quietBotChat();return}
  checkLobbyIdle();
  if(idleDisconnected||idleAge()>=lobbyIdleMs)return;
  heartbeat?.postMessage('pulse');
