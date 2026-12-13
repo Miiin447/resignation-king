@@ -1,4 +1,4 @@
-import {dispatch,sweep} from './service.mjs';
+import {dispatch,sweep,withBotTurns} from './service.mjs';
 import {peerSnapshots} from './peer-snapshot.mjs';
 const roomRelease=2;
 const url=Deno.env.get('SUPABASE_URL')!;
@@ -99,6 +99,7 @@ const store={
   return rows.length===1;
  }
 };
+const gameStore=withBotTurns(store,(task:Promise<void>)=>EdgeRuntime.waitUntil(task));
 Deno.serve(async req=>{
  if(req.method==='OPTIONS')return new Response('ok',{headers:cors});
  const reply=(body:object,status:number)=>Response.json(body,{status,headers:cors});
@@ -125,7 +126,7 @@ Deno.serve(async req=>{
      metrics.every(value=>Number.isInteger(value)&&value>=0&&value<=128)&&metrics.some(Boolean)){
    console.log('RK_PEER_V1 '+metrics.join(' '));
   }
-  const result=await dispatch(store,id,payload,Date.now,addPeerSnapshot,roomRelease);
+  const result=await dispatch(gameStore,id,payload,Date.now,addPeerSnapshot,roomRelease);
   if('hand' in result)return reply({...result,signalTopic:'office-'+await sign('office-room:'+result.code)},200);
   return reply(result,200);
  }catch(e){return reply({error:e instanceof Error?e.message:'요청 실패'},400)}

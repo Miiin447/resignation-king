@@ -1788,3 +1788,31 @@ html[data-game-motion=on] .motion-bids .public-bid-line { animation:event-enter 
  .final-result #settlement-body > :is(#settlement-overview,#settlement-ranking) { grid-column:1/-1; }
  .final-result #settlement-body :is(#settlement-breakdown > details,#settlement-others) > summary { font-size:13px; }
 }
+
+/* Computer seats share the room and chat layout with human players. */
+.bot-badge {
+ display:inline-block; flex:none; vertical-align:middle; padding:2px 5px; border-radius:4px;
+ color:#235749; background:#d9eee3; font:800 11px/1.2 system-ui; letter-spacing:.04em;
+}
+#chat-log strong .bot-badge { margin-inline-start:5px; }
+#game .bot-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+#game .bot-actions button { flex:1 1 90px; min-height:40px; margin:0; }
+#game .bot-actions button:first-child { color:#225442; background:#f3f8ef; border:1px solid #699383; }
+#game .bot-remove {
+ font-size:12px; line-height:1.25; padding:4px 9px; min-height:26px; margin:1px 0 0;
+ background:transparent; color:#8c3d2e; border:1px solid #c8a596; border-radius:6px; box-shadow:none;
+}
+#game .bot-remove:hover { background:#ffede5; }
+
+
+#game .person-copy:has(.bot-remove) { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+#game .person-heading:has(.bot-badge) > strong { flex:0 1 auto; }
+#game .person-status:has(.bot-remove) { flex:none; }
+@media(max-width:999px) {
+ #game[data-stage=lobby] .people:has(.bot-badge) .person {
+  grid-template-columns:36px minmax(0,1fr); align-items:center; padding:4px 6px;
+ }
+ #game[data-stage=lobby] .people:has(.bot-badge) .player-avatar { width:36px; height:36px; }
+ #game[data-stage=lobby] .bot-remove { min-height:34px; padding-inline:12px; margin:0; }
+ #game[data-stage=lobby] .bot-actions { padding-bottom:12px; }
+}

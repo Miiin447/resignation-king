@@ -367,9 +367,9 @@ export function settle(s){
 export function advanceBidRevision(s,now){
  if(s.phase!=='bid-revision')return false;
  const players=active(s);
- if(now<s.bidRevisionUntil && players.some(p=>!p.left&&!p.bot&&p.bidRevision===undefined))return false;
+ if(now<s.bidRevisionUntil && players.some(p=>!p.left&&(!p.bot||p.botId)&&p.bidRevision===undefined))return false;
  for(const p of players){
-  if(!p.left&&!p.bot)p.bid=p.bid+(p.bidRevision??0);
+  if(!p.left&&(!p.bot||p.botId))p.bid=p.bid+(p.bidRevision??0);
   delete p.bidRevision;
  }
  delete s.bidRevisionUntil;
@@ -386,21 +386,32 @@ function firstAvailableOpener(s){
  if(index<0)return undefined;
  return s.order.slice(index).concat(s.order.slice(0,index)).find(seat=>!s.players[seat].left);
 }
+// Shared by real turns and the planner. Only the public trick enters this helper.
+export function cardEntry(table,event,trick,trickCount,seat,c){
+ const entry={seat,card:c};
+ if(c===61&&table.at(-1)?.card<52)entry.copiedCard=table.at(-1).card;
+ if(c===62){
+  const lead=leadSuit(table),trump=trumpSuit(event,trick,trickCount);
+  let best=-Infinity;
+  for(const candidate of table.filter(play=>play.card<52)){
+   const rank=regularStrength(suit(candidate.card),candidate.card%13+1,lead,trump,event);
+   if(rank>best){entry.holds=candidate.seat;best=rank}
+  }
+ }
+ return entry;
+}
+export function publicTrick(table,event,trick,trickCount,policy,voidRule){
+ if(voidRule&&table.some(entry=>entry.card===59))return {winner:null,points:0};
+ const win=winning(table,event,trick,trickCount,policy);
+ return {winner:win.seat,points:event===9&&effectiveSuit(win,leadSuit(table))===3?2:1};
+}
+export {trumpSuit,callPolicy};
 function play(s,p,c,now){
  requireRule(p.seat===s.turn && legal(s,p).includes(c),'차례와 선도 수트를 확인하세요.');
- const entry={seat:p.seat,card:c};
+ const entry=cardEntry(s.table,s.event,s.trick,handSize(s),p.seat,c);
  if(s.event===AI_INDEPENDENCE_EVENT && leadSuit(s.table)===0 && c<52 && suit(c)!==0 && p.hand.some(card=>suit(card)===0)){
   p.aiIndependenceUsed=true;
   if(s.cardRulesV2)(s.trickAiWaivers??=[]).push(p.seat);
- }
- if(c===61 && s.table.at(-1)?.card<52)entry.copiedCard=s.table.at(-1).card;
- if(c===62){
-  const lead=leadSuit(s.table),trump=trumpSuit(s.event,s.trick,handSize(s));
-  let best=-Infinity;
-  for(const candidate of s.table.filter(play=>play.card<52)){
-   const rank=regularStrength(suit(candidate.card),candidate.card%13+1,lead,trump,s.event);
-   if(rank>best){entry.holds=candidate.seat;best=rank}
-  }
  }
  p.hand.splice(p.hand.indexOf(c),1);s.table.push(entry);
  if(s.specialCardsV3&&c>=52)(s.playedSpecials??=[]).push(c);
@@ -501,11 +512,16 @@ function advanceCompletedTrick(s,result,lastTrick,now){
   }
  }
 }
+function reseatLobby(s){
+ const host=s.players.findIndex(p=>!p.bot);
+ if(host<0){s.players=[];s.phase='closed';return}
+ if(host>0)s.players.unshift(...s.players.splice(host,1));
+ s.players.forEach((p,i)=>{p.seat=i});
+}
 function leave(s,p){
  if(s.phase==='lobby'){
   s.players.splice(p.seat,1);
-  s.players.forEach((player,i)=>{player.seat=i});
-  if(!s.players.length)s.phase='closed';
+  reseatLobby(s);
   return;
  }
  p.left=true;
@@ -521,8 +537,7 @@ export function expireSeats(s,seats,disconnected=[],now=Date.now()){
   s.expiredLobby=[...(s.expiredLobby??[]),...expired.map(p=>p.uid)].slice(-24);
   for(const p of expired){delete s.presence[p.uid];delete s.lobbyActivity?.[p.uid]}
   s.players=s.players.filter(p=>!seats.includes(p.seat));
-  s.players.forEach((p,i)=>{p.seat=i});
-  if(!s.players.length)s.phase='closed';
+  reseatLobby(s);
   return;
  }
  for(const seat of seats)Object.assign(s.players[seat],{left:true,timedOut:true});
@@ -640,7 +655,7 @@ function move(s,p,a,now){
   if(players.every(x=>x.bid!==null))s.phase=s.event===11&&s.bidBeforeTransfer?'choose':'play';
   return;
  }
- if(a.type==='revise-bid' && s.phase==='bid-revision' && now<s.bidRevisionUntil && !p.bot && p.bidRevision===undefined && [-1,0,1].includes(a.value)){
+ if(a.type==='revise-bid' && s.phase==='bid-revision' && now<s.bidRevisionUntil && (!p.bot||p.botId) && p.bidRevision===undefined && [-1,0,1].includes(a.value)){
   const nextBid=p.bid+a.value;
   requireRule(nextBid>=0 && nextBid<=handSize(s),'수정 비딩은 0부터 이번 라운드 트릭 수 사이여야 합니다.');
   p.bidRevision=a.value;
@@ -706,6 +721,6 @@ export function view(s,uid,spectating=false){
   tableLeader:phase==='play'&&!tableVoiding&&table.some(entry=>entry.card!==KWON_BLESSING_CARD)?winning(table,event,trick,handSize(s),policy):null,
   bidRevision:phase==='bid-revision'?{until:s.bidRevisionUntil}:null,
   settlement:phase==='score'?{until:s.scoreUntil,confirmed:(s.scoreConfirmed??[]).filter(seat=>!s.players[seat].out&&!s.players[seat].left),total:active(s).filter(p=>!p.left).length}:null,
-  forfeitEnd:!!s.forfeitEnd,players:s.players.map(p=>({seat:p.seat,name:p.name,avatar:p.avatar??null,out:p.out,left:!!p.left,timedOut:!!p.timedOut,stress:p.stress,points:p.points,...(projected.has(p.seat)?{retirementOnCurrentResult:true}:{}),...(actualWins?{actualWins:actualWins.get(p.seat)??0}:{}),delta:p.delta,penalty:p.penalty,...(p.raceScore?{raceScore:p.raceScore}:{}),...(phase!=='end'&&p.pendingPressure?{pendingPressure:p.pendingPressure}:{}),
-   bid:visible&&(!s.outcomesV1||s.order.includes(p.seat))?p.bid:null,submitted:phase==='choose'?p.choice!==null:phase==='bid-revision'?p.left||!!p.bot||p.bidRevision!==undefined:p.bid!==null}))};
+  forfeitEnd:!!s.forfeitEnd,players:s.players.map(p=>({seat:p.seat,name:p.name,...(p.bot?{bot:true,...(phase==='lobby'?{botId:p.botId}:{})}:{}),avatar:p.avatar??null,out:p.out,left:!!p.left,timedOut:!!p.timedOut,stress:p.stress,points:p.points,...(projected.has(p.seat)?{retirementOnCurrentResult:true}:{}),...(actualWins?{actualWins:actualWins.get(p.seat)??0}:{}),delta:p.delta,penalty:p.penalty,...(p.raceScore?{raceScore:p.raceScore}:{}),...(phase!=='end'&&p.pendingPressure?{pendingPressure:p.pendingPressure}:{}),
+   bid:visible&&(!s.outcomesV1||s.order.includes(p.seat))?p.bid:null,submitted:phase==='choose'?p.choice!==null:phase==='bid-revision'?p.left||!!(p.bot&&!p.botId)||p.bidRevision!==undefined:p.bid!==null}))};
 }
