@@ -352,6 +352,11 @@ export async function setSound(value){
  if(!value||!volume||!await prepareAudio()||!await ensureEffects()||change!==soundChange)return;
  playSound('enabled');
 }
+// The chat presenter can wait on the actual audio clock, including delayed cues.
+let effectsUntil=0;
+export function effectsTailMs(){
+ return context?.state==='running'&&enabled&&volume?Math.max(0,(effectsUntil-context.currentTime)*1000):0;
+}
 export function playSound(cue,delay=0){
  if(!enabled||!volume||!effectsBuffer||context?.state!=='running'||!Object.hasOwn(effects,cue))return false;
  const at=context.currentTime+.012+delay;
@@ -363,6 +368,7 @@ export function playSound(cue,delay=0){
   gain.gain.value=level;
   source.connect(gain).connect(master);
   source.start(at+offset,start,length);
+  effectsUntil=Math.max(effectsUntil,at+offset+length/rate);
  }
  if(duckedCues.has(cue))duckMusic(at,.65);
  return true;
@@ -374,6 +380,7 @@ export function playStampContact(){
  source.connect(master);
  source.onended=()=>source.disconnect();
  source.start();
+ effectsUntil=Math.max(effectsUntil,context.currentTime+stampContactBuffer.duration);
  return true;
 }
 export async function playInteractionSound(cue){
