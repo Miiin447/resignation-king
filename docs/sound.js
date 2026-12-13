@@ -147,6 +147,7 @@ function updateMusicGain(){
  musicGain.gain.setTargetAtTime(musicLevel*.008,context.currentTime,.12);
 }
 document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)cancelRejection();
  if(!document.hidden&&context?.state!=='running'&&context)unlockSound();
 });
 async function fetchAudio(file,version){
@@ -251,6 +252,7 @@ function pausePlayingMusic(){
  stopMusic();
 }
 export function toggleEmployeeRecording(onChange){
+ cancelRejection();
  if(recording){recording.stop();return}
  const clip=new Audio(new URL('./audio/employee-recording.mp3',import.meta.url));
  clip.volume=.65;
@@ -295,6 +297,7 @@ export function setVolume(value){
  updateGain();
 }
 function updateGain(){
+ if(!enabled||!volume)cancelRejection();
  if(!master)return;
  const now=context.currentTime;
  master.gain.cancelScheduledValues(now);
@@ -339,7 +342,9 @@ async function prepareAudio(){
   return context.state==='running';
  }catch{return false}
 }
+let rejectionBuffer;
 async function ensureEffects(){
+ if(enabled&&volume&&!rejectionBuffer)loadAudio('retired-bid-casual.mp3').then(buffer=>{rejectionBuffer=buffer}).catch(()=>{});
  if(!stampContactBuffer)loadAudio('wood-stamp-contact.wav?v=wood1').then(buffer=>{stampContactBuffer=buffer}).catch(()=>{});
  if(!effectsBuffer){
   try{effectsBuffer=await loadAudio('office-effects.wav?v=door-call1')}catch{return false}
@@ -362,12 +367,69 @@ export async function setSound(value){
  playSound('enabled');
 }
 // The chat presenter can wait on the actual audio clock, including delayed cues.
-let effectsUntil=0;
+let effectsUntil=0,rejection,voiceUntil=0;
+function cancelRejection(){
+ const job=rejection;
+ if(!job)return;
+ rejection=undefined;
+ voiceUntil=0;
+ clearTimeout(job.timer);
+ job.observer?.disconnect();
+ job.caption?.remove();
+ if(job.source){job.source.onended=null;job.source.stop();job.source.disconnect()}
+}
+// Only a fresh public zero-bid break may enqueue this clip. Never replay from chat/history.
+export function queueRejection(event,current){
+ cancelRejection();
+ if(document.hidden||!enabled||!volume||!rejectionBuffer||context?.state!=='running'||recording)return;
+ const job=rejection={};
+ const settled=['score','end'].includes(event.phase);
+ const start=performance.now();
+ function check(){
+  if(rejection!==job)return;
+  const s=current();
+  if(document.hidden||!enabled||!volume||recording||context.state!=='running'||
+    s?.code!==event.code||s.round!==event.round||s.phase!==event.phase||s.history.length!==event.history.length||
+    s.table.length!==event.table.length||s.agreedRetirement||s.forfeitEnd)return cancelRejection();
+  const elapsed=performance.now()-start;
+  const dialog=document.querySelector('dialog[open]');
+  if(dialog&&dialog.id!=='settlement')return cancelRejection();
+  const anchor=dialog?.querySelector('#settlement-kicker')??
+   document.querySelector('.last-trick h3,.table-heading:only-child');
+  if(elapsed>6000)return cancelRejection();
+   const delay=settled?3000:s.turn===s.me&&s.phase==='play'?2950:890;
+   const wait=Math.max(delay-elapsed,(effectsUntil-context.currentTime)*1000+95);
+   if(wait>0){job.timer=setTimeout(check,Math.ceil(wait));return}
+   if(anchor&&(!settled||dialog)){
+    const caption=document.createElement('span');
+    caption.textContent='0비딩 승인 반려됐습니다.';
+    caption.className='rejection-caption';
+    job.caption=caption;
+    anchor.append(caption);
+    const box=caption.getBoundingClientRect();
+    if(!box.width||box.bottom>innerHeight||box.top<0||!anchor.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2)))return cancelRejection();
+    const source=job.source=context.createBufferSource();
+    source.buffer=rejectionBuffer;
+    source.connect(master);
+    source.onended=()=>{if(rejection===job)cancelRejection()};
+    voiceUntil=context.currentTime+rejectionBuffer.duration;
+    duckMusic(context.currentTime,rejectionBuffer.duration);
+    job.observer=new MutationObserver(()=>{
+     if(!caption.isConnected||!caption.getClientRects().length||document.querySelector('dialog[open]')!==dialog)
+      cancelRejection();
+    });
+    job.observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
+    source.start();
+   }else cancelRejection();
+ }
+ check();
+}
 export function effectsTailMs(){
- return context?.state==='running'&&enabled&&volume?Math.max(0,(effectsUntil-context.currentTime)*1000):0;
+ return context?.state==='running'&&enabled&&volume?Math.max(0,(Math.max(effectsUntil,voiceUntil)-context.currentTime)*1000):0;
 }
 export function playSound(cue,delay=0){
  if(!enabled||!volume||!effectsBuffer||context?.state!=='running'||!Object.hasOwn(effects,cue))return false;
+ if(rejection?.source)cancelRejection();
  const at=context.currentTime+.012+delay;
  for(const [sample,rate,level,offset=0] of effects[cue]){
   const [start,length]=sampleRanges[sample];
@@ -385,6 +447,7 @@ export function playSound(cue,delay=0){
 export function playStampContact(){
  if(!enabled||!volume||!stampContactBuffer||context?.state!=='running')return false;
  const source=context.createBufferSource();
+ if(rejection?.source)cancelRejection();
  source.buffer=stampContactBuffer;
  source.connect(master);
  source.onended=()=>source.disconnect();
@@ -400,6 +463,7 @@ export async function playTurnCall(isCurrent){
  try{
   if(!await ensureEffects()||!enabled||!volume||!isCurrent())return false;
   const at=context.currentTime+.012;
+  if(rejection?.source)cancelRejection();
   const [start,duration]=sampleRanges.doorKnock;
   const source=context.createBufferSource();
   source.buffer=effectsBuffer;
