@@ -7,10 +7,10 @@ import {events,raceEvents,legacyRaceEvents,rebalancedRaceEvents,cardRulesV2Catal
 import {liveZeroBid,blockedReason,triggeredEffects,bidResult} from './match-insights.mjs?v=1';
 import {raceBreakdown,preventedRetirement,settlementRanks,finalRankLabels,stressValue,negativeStressStamp,resignationReason,retirementRecap} from './race-summary.mjs?v=office1';
 import {cardArrivals,cardFlight,zeroBidBreak,wordTrapRecipient} from './card-arrival.mjs?v=trick-result1';
-import {pressStamp,stampContacts,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=fitted-seals1';
+import {pressStamp,stampContacts,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=studio-ten1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=office-eight1';
+import {queueRejection,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=studio-ten1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -1086,6 +1086,7 @@ function accept(next,sentChat=false){
   const phaseChanged=freshScene&&previous?.phase!==next.phase;
   const bidSubmitted=previous?.phase==='bid' && next.myBid!=null && previous.myBid==null;
   render({moment,freshZeroBid:!!broken,freshSettlement:freshStep&&['play','teams-review'].includes(previous?.phase),trickResolved:freshStep&&historyAdded===1,newRound,newPlay,placed,arrivals,newTurn,freshStamps:freshStep||newRound,phaseChanged,bidSubmitted});
+  if(broken)queueRejection(next,()=>s);
  }
  updateCountdown();
  updateSettlementProgress();
@@ -1818,7 +1819,7 @@ function resultBadge(title){
  const color={'임원 등기':'','팀장 진급':' team-lead-badge','만년 PM':' pm-badge','퇴사 성공':' retired-badge'}[title];
  return el('span',title,'executive-badge'+color);
 }
-function renderRanking(state,{rows,labels}){
+function renderRanking(state,{rows,labels},freshStamps){
  const ranking=$('settlement-ranking');
  const list=el('ol',undefined,'ranking-list');
  for(const {player,rank,tied,winner} of rows){
@@ -1836,6 +1837,9 @@ function renderRanking(state,{rows,labels}){
   const identity=state.outcomesV1&&state.phase==='end'&&badge?el('div',undefined,'ranking-identity'):name;
   if(identity!==name){
    const portrait=playerAvatar(player,roomAvatars(state.code)[player.seat],state.stressLimit,false,'',badge);
+   const ink=portrait.querySelector('.resignation-stamp');
+   if(ink)renderPress(ink,rankingStamps.observe('rank:'+player.seat,ink.textContent,
+    freshStamps&&!document.hidden,Math.max(performance.now(),trickRevealUntil)));
    identity.append(portrait,name);
   }
   const stress=el('span',state.phase==='end'?stressValue(player.stress)+'칸':'스트레스 '+stressValue(player.stress),'ranking-stress');
@@ -1940,7 +1944,7 @@ function renderSettlement(state,title,players,freshSettlement,ranking,freshStamp
  const otherScores=$('settlement-other-scores');
  if(final&&standings.parentNode!==$('settlement-body'))$('settlement-overview').after(standings);
  if(!final&&standings.parentNode!==$('settlement-others'))otherScores.before(standings);
- renderRanking(state,ranking);
+ renderRanking(state,ranking,freshStamps);
  if(settlementKey!==key){
   settlementKey=key;
   $('settlement-error').textContent='';

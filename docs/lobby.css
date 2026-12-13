@@ -1520,20 +1520,27 @@ html[data-game-motion=on] .motion-bids .public-bid-line { animation:event-enter 
 .stamp-tool {
  position:absolute; z-index:4; inset:calc(0px - var(--rim,0px)); display:block;
  border-radius:inherit; transform-origin:center; background:#191819;
- box-shadow:inset 0 1px #474246; visibility:visible; pointer-events:none;
+ visibility:visible; pointer-events:none;
 }
 .stamp-tool::before {
- content:""; position:absolute; inset:0; border-radius:inherit;
- translate:0 -3px; background:#99562f;
- box-shadow:inset 0 0 0 1px #502814,inset 0 -3px #65331c,inset 0 2px #ca8952;
+ content:""; position:absolute; inset:auto 0 0; height:var(--tool-height);
+ background:var(--render) center bottom / 100% 100% no-repeat;
 }
-.stamp-tool > svg {
- position:absolute; left:50%; bottom:50%; translate:-50% 0;
- width:min(94%,32px); height:auto; overflow:visible;
-}
-.stamp-tool[data-grip="tower"] > svg { width:30px; }
-.stamp-tool[data-grip="signet"] > svg { width:24px; }
-.stamp-tool[data-grip="bar"] > svg { width:min(100%,34px); }
+.stamp-tool[data-grip="signet"] { --render:url("./seals/signet.webp"); --tool-height:169.38%; }
+.stamp-tool[data-grip="tower"] { --render:url("./seals/tower.webp"); --tool-height:183.65%; }
+.stamp-tool[data-grip="arch"] { --render:url("./seals/arch.webp"); --tool-height:205.83%; }
+.stamp-tool[data-grip="bar"] { --render:url("./seals/bar.webp"); --tool-height:246.09%; }
+.stamp-tool[data-grip="knob"] { --render:url("./seals/knob.webp"); --tool-height:200.42%; }
+.stamp-tool[data-grip="taper"] { --render:url("./seals/taper.webp"); --tool-height:183.66%; }
+.stamp-tool[data-grip="zero"] { --render:url("./seals/zero.webp"); --tool-height:245.00%; }
+.stamp-tool[data-grip="win"] { --render:url("./seals/win.webp"); --tool-height:326.18%; }
+.stamp-tool[data-grip="word"] { --render:url("./seals/word.webp"); --tool-height:315.50%; }
+.stamp-tool[data-grip="hold"] { --render:url("./seals/hold.webp"); --tool-height:197.55%; }
+@media(max-width:520px) { .stamp-tool[data-grip="zero"] { --render:url("./seals/zero-m.webp"); --tool-height:179.30%; } }
+@media(max-width:520px) { .stamp-tool[data-grip="win"] { --render:url("./seals/win-m.webp"); --tool-height:243.75%; } }
+@media(max-width:520px) { .stamp-tool[data-grip="hold"] { --render:url("./seals/hold-m.webp"); --tool-height:135.14%; } }
+@media(max-width:360px) { .stamp-tool[data-grip="word"] { --render:url("./seals/word-m.webp"); --tool-height:206.25%; } }
+@media(max-width:760px) { #round-players .stamp-tool[data-grip="bar"] { --render:url("./seals/bar-m.webp"); --tool-height:150.59%; } }
 #game .last-trick:has(.stamp-tool), #game .last-trick .played-by:has(.stamp-tool) { overflow:visible; }
 .last-trick .playing-card:has(.stamp-tool) { overflow:visible; }
 .last-trick .playing-card:has(.stamp-tool) > img { border-radius:inherit; }
@@ -1856,3 +1863,9 @@ html[data-game-motion=on] {
 @keyframes office-off { 18% { filter:brightness(.35); } 40% { scale:1 .025; filter:brightness(2); } 58% { scale:0 .025; opacity:0; } 60% { scale:1; opacity:0; } 100% { filter:grayscale(1); opacity:.52; } }
 @keyframes office-flash { 50% { filter:brightness(1.7); } }
 @keyframes office-copy { from { opacity:0; background:#fff9; } 45% { opacity:1; translate:5px -7px; box-shadow:4px -4px 0 #ffe7aa; } to { opacity:0; } }
+
+.rejection-caption { display:inline-block; margin-inline:6px; color:#fff1c2; background:#734329; padding:2px 6px; font-size:12px; font-weight:700; border-radius:4px; white-space:nowrap; }
+
+/* Chromium rounds the ink border to one physical pixel after list zoom. */
+.final-result #settlement-ranking .stamp-tool { --rim:calc(1px / .72); }
+@media(max-height:720px){ .final-result #settlement-ranking .stamp-tool { --rim:calc(1px / .64); } }
