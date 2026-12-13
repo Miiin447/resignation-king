@@ -1646,3 +1646,25 @@ html[data-game-motion=on] .motion-bids .public-bid-line { animation:event-enter 
   & .play-arena .hand-area { row-gap:4px; }
  }
 }
+
+/* Keep the live lead in its own lane, separate from the resolved trick. */
+#game[data-stage=match][data-phase=play] .table-area .live-table {
+ padding-top:26px;
+ & .leader-tag {
+  position:absolute; bottom:calc(100% + 7px); justify-self:center;
+  width:max-content; padding:3px 9px; margin:0; border-radius:4px;
+  color:#3c3015; background:#ffdf91; font-size:12px; line-height:1.2;
+  white-space:nowrap; pointer-events:none;
+ }
+ & .table-front-runner .playing-card {
+  outline:2px solid #ffda79; outline-offset:2px;
+ }
+ @media(max-width:760px), (max-height:690px) {
+  padding-top:20px;
+  & .leader-tag { font-size:10px; padding:2px 4px; bottom:calc(100% + 5px); }
+  & .table-front-runner .playing-card { outline-width:1.5px; outline-offset:1px; }
+ }
+ @media(max-width:360px) {
+  & .leader-tag { font-size:9px; padding-inline:2px; }
+ }
+}
