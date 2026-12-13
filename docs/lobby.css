@@ -1711,7 +1711,12 @@ html[data-game-motion=on] .motion-bids .public-bid-line { animation:event-enter 
 }
 #settlement-rematch small { display:block; font-weight:500; font-size:11px; margin-top:2px; }
 @media(max-width:760px) and (min-height:700px) {
- #game[data-phase=play]:has(.previous-trick) .play-arena .table-area:not(:has(.last-trick)) {
-  padding-block:7px;
+ #game[data-stage=match][data-phase=play] > .round-action:has(.previous-trick) {
+  padding-block:2px;
+  & .hand-guide { padding-block:4px; }
+  & .trick-mast { padding-block:1px 3px; }
+  & .play-arena { margin-top:4px; gap:6px; }
+  & .play-arena .table-area { padding-block:7px; }
+  & .play-arena .hand-area { row-gap:2px; }
  }
 }
