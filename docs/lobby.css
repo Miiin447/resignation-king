@@ -1817,10 +1817,10 @@ html[data-game-motion=on] .motion-bids .public-bid-line { animation:event-enter 
 #game .person-heading:has(.bot-badge) > strong { flex:0 1 auto; }
 #game .person-status:has(.bot-remove) { flex:none; }
 @media(max-width:999px) {
- #game[data-stage=lobby] .people:has(.bot-badge) .person {
+ #game[data-stage=lobby] .people .person {
   grid-template-columns:36px minmax(0,1fr); align-items:center; padding:4px 6px;
  }
- #game[data-stage=lobby] .people:has(.bot-badge) .player-avatar { width:36px; height:36px; }
+ #game[data-stage=lobby] .people .player-avatar { width:36px; height:36px; }
  #game[data-stage=lobby] .bot-remove { min-height:34px; padding-inline:12px; margin:0; }
  #game[data-stage=lobby] .bot-actions { padding-bottom:12px; }
 }
@@ -2049,3 +2049,93 @@ html[data-game-motion=on] .desk-props .packing { animation:pack-up .62s .45s bot
 [data-theme=dark] .office-news b { color:#a0e5ce; }
 [data-theme=dark] #settlement-breakdown .office-file summary { color:#e2f3e7; }
 html[data-game-motion=off] .scene-flash { display:none; }
+
+/* The office day. Decorative layers never participate in layout or hit testing. */
+#game .round-action:is(.work-plan,.office-lobby) {
+ position:relative; isolation:isolate;
+ --sheet:#fffcf2; --line:#426d8710; --wash:#fffcf2ed;
+}
+html[data-theme=dark] #game .round-action:is(.work-plan,.office-lobby) {
+ --sheet:#192d28; --line:#aac5bf0e; --wash:#192d28ed;
+}
+#game .round-action.office-lobby { --window:url('./window-morning.webp'); }
+#game .round-action:is(.work-plan,.office-lobby)::before {
+ content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:-1;
+ background:linear-gradient(to bottom,var(--sheet),var(--wash) 58%,transparent 115%),var(--window) center bottom / cover;
+}
+#game .round-action.work-plan::before {
+ background:repeating-linear-gradient(transparent 0 25px,var(--line) 25px 26px),
+ linear-gradient(to bottom,var(--sheet),var(--wash) 69%,transparent 130%),var(--window) center bottom / cover;
+ box-shadow:inset 4px 0 #ac784441,inset -4px 0 #ac784441;
+}
+#game .work-plan h2::before {
+ content:"업무계획서"; font-size:10px; color:#9d422d; border:1px solid; border-radius:3px;
+ padding:1px 3px; margin-right:6px; vertical-align:middle; display:inline-block; transform:rotate(-3deg);
+}
+html[data-theme=dark] #game .work-plan h2::before { color:#ffbc96; }
+#game .table-area[data-light] > .table-heading:only-child:not(:has(.office-caption)) {
+ display:block; margin:auto; font-size:0; color:transparent; text-shadow:none;
+ width:46px; aspect-ratio:1; background:url('./office-props.webp') 33.3333% 100% / 400% 400%;
+ filter:drop-shadow(0 2px 3px #23160975);
+}
+#game .live-table .played-by { word-break:keep-all; }
+#game .play-name { display:inline-block; max-width:100%; vertical-align:bottom; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; }
+#game .play-number { overflow-wrap:normal; }
+@media(min-width:761px){ #game .play-number::before { content:' · '; } }
+@media(max-width:760px){
+ #game .live-table .played-by .play-name { display:block; margin:auto; max-width:14vw; }
+ #game .live-table .play-number { display:block; margin:auto; max-width:14vw; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+}
+#settlement.final-result #settlement-ranking h3 {
+ letter-spacing:.13em; padding-bottom:3px; border-bottom:3px double #b8976277;
+}
+#settlement.final-result #settlement-ranking { background:repeating-linear-gradient(transparent 0 23px,#a07b4211 23px 24px); }
+.mood-face { position:absolute; inset:0; background-size:300% 500%; border-radius:inherit; }
+#round-players .vacated[data-mood=free] .desk-props { inset:auto 0 0 auto; width:40%; }
+.player-avatar:has(canvas)::after {
+ position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+}
+.player-avatar[data-mood=critical]:has(canvas)::after {
+ content:""; inset:63% 24% -15%; background:url('./day-props.webp') 0 100% / 200% 200% no-repeat;
+}
+.player-avatar[data-mood=director]:has(canvas)::after {
+ content:""; inset:74% 0 0; background:url('./day-props.webp') 100% 96% / 200% 255%;
+}
+.player-avatar[data-mood=free]:has(canvas)::after {
+ content:""; background:radial-gradient(circle at 9% 35%,#ffe288 0 4%,transparent 5%),radial-gradient(circle at 89% 48%,#fa9a76 0 4%,transparent 5%);
+ box-shadow:inset 0 0 7px #ffda78;
+}
+#round-players .vacated[data-mood=free] canvas { opacity:1; }
+.day-fx { position:absolute; pointer-events:none; inset:0; z-index:2; border-radius:inherit; }
+.day-fx.blinds {
+ z-index:-1; background:repeating-linear-gradient(#baa28044,#ffffe94a 3px,#8e693a35 10px,#694e3324 12px);
+ animation:pull-up 1.52s both;
+}
+@keyframes pull-up { 0% { clip-path:inset(0); } 65% { clip-path:inset(0 0 50%); } 100% { clip-path:inset(0 0 100%); } }
+.day-fx.lunch {
+ inset:3px 5px auto auto; width:clamp(39px,6vw,80px); aspect-ratio:1;
+ background:url('./day-props.webp') 0 0 / 200% 200%; animation:meal 1.9s both;
+}
+@keyframes meal { 0%,100% { opacity:0; translate:0 -7px; } 20%,79% { opacity:1; translate:0; } }
+.day-fx.overtime {
+ inset:0 15% auto; height:3px; background:#fffee6; box-shadow:0 5px 16px 5px #fff9c999;
+ animation:lamp .89s both;
+}
+@keyframes lamp { 0%,24%,100% { opacity:0; } 13%,43%,73% { opacity:.9; } }
+.day-fx.lights-out { background:#081527; animation:dim-office 1.1s both; }
+@keyframes dim-office { 0%,100% { opacity:0; } 20%,60% { opacity:.68; } }
+.day-fx.filing {
+ inset:46% 6% auto auto; translate:0 -50%; width:54px; aspect-ratio:1;
+ background:url('./day-props.webp') 100% 0 / 200% 200%; animation:meal 1.52s both;
+}
+.day-fx.filing::before {
+ content:""; position:absolute; inset:14%; background:url('./day-props.webp') 0 100% / 200% 200%;
+ animation:file-letter .74s .23s both;
+}
+@keyframes file-letter { from { transform:translate(-66%,-50%) rotate(-18deg); } 65% { transform:translateY(-10%) scale(.94); } to { transform:scale(.76,.12); opacity:0; } }
+.day-fx.paper-tower {
+ background:url('./office-props.webp') 100% 66.6667% / 400% 400%;
+ animation:buried 1.35s both;
+}
+@keyframes buried { 0%,100% { opacity:0; clip-path:inset(100% 0 0); } 12% { opacity:1; clip-path:inset(70% 0 0); } 31% { clip-path:inset(45% 0 0); } 55%,85% { opacity:1; clip-path:inset(0); } }
+html[data-game-motion=off] .day-fx { display:none; }
