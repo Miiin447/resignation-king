@@ -30,7 +30,7 @@ export const musicTracks=[
   {file:'confidential-file-alt.mp3',instrumental:true,title:'The Sealed Dossier'},
   {file:'pretending-not-to-know.mp3',title:'모르는 척'},
   {file:'see-you-tomorrow-maybe.mp3',title:'내일 봐요 아마도'},
-  {file:'final-for-real.mp3',title:'최중, 진짜 최종'},
+  {file:'final-for-real.mp3',title:'최종, 진짜 최종',version:'final-song2'},
   {file:'innovative-afternoon.mp3',title:'혁신적인 오후'},
   {file:'ordinary-lunch.mp3',title:'평범한 점심'},
   {file:'claude-does-it-all.mp3',title:'클로드가 다 해줘'},
@@ -211,7 +211,7 @@ async function loadNextTrack(request){
   const index=shuffledIndex(options);
   const [track]=options.splice(index,1);
   try{
-   const buffer=await fetchAudio(track.file,'office-bgm3');
+   const buffer=await fetchAudio(track.file,track.version??'office-bgm3');
    if(eligibleForShuffle(track))return {track,buffer};
   }catch{
    // Try another track if this asset could not be decoded.
@@ -230,7 +230,7 @@ async function syncMusic(advance=false,selected){
   if(pausedMusic){
    const saved=pausedMusic;pausedMusic=undefined;startMusic(saved,saved.offset,false);return true;
   }
-  const next=selected?{track:selected,buffer:await fetchAudio(selected.file,'office-bgm3')}:await loadNextTrack(request);
+  const next=selected?{track:selected,buffer:await fetchAudio(selected.file,selected.version??'office-bgm3')}:await loadNextTrack(request);
   if(request!==musicRequest||!musicLevel||!next)return false;
   startMusic(next);return true;
  }catch{

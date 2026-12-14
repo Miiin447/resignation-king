@@ -65,7 +65,7 @@ test('background music starts shuffled and filters the automatic playlist withou
   ['confidential-file-alt.mp3','The Sealed Dossier'],
   ['pretending-not-to-know.mp3','모르는 척'],
   ['see-you-tomorrow-maybe.mp3','내일 봐요 아마도'],
-  ['final-for-real.mp3','최중, 진짜 최종']
+  ['final-for-real.mp3','최종, 진짜 최종']
  ]){
   assert.equal(await audio.selectMusic(file),true);
   assert.equal(actual(),file);
@@ -137,5 +137,5 @@ test('background music starts shuffled and filters the automatic playlist withou
  assert.equal(begun.length,only);
  assert.ok(JSON.parse(settings.get('resignation-king-music-exclusions')).includes('resignation-king.mp3'));
  assert.ok(fetched.some(([file,search])=>file==='office-effects.wav'&&search==='?v=door-call1'));
- assert.ok(fetched.filter(([file])=>audio.musicTracks.some(track=>track.file===file)).every(([,search])=>search==='?v=office-bgm3'));
+ assert.ok(fetched.filter(([file])=>audio.musicTracks.some(track=>track.file===file)).every(([file,search])=>search===(file==='final-for-real.mp3'?'?v=final-song2':'?v=office-bgm3')));
 });
