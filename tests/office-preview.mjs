@@ -13,6 +13,7 @@ import {act,view,advanceSettlement} from '../supabase/functions/game/rules.mjs';
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH||'playwright');
 const legacy14=process.argv.includes('--legacy14');
 const after=process.argv.find(x=>x.startsWith('--after='))?.split('=')[1];
+const music=process.argv.includes('--music');
 const dub=process.argv.includes('--dub');
 const voice=process.argv.includes('--voice');
 const stories=process.argv.includes('--stories');
@@ -30,7 +31,7 @@ const file=name=>path.join(out,prefix+'-'+name);
 const docs=fileURLToPath(new URL('../docs/',import.meta.url));
 const browser=await chromium.launch({env:{...process.env,CHROME_LOG_FILE:file('chrome.log')},executablePath:process.env.CHROME_PATH,headless:true,args:['--disable-background-networking','--disable-extensions']});
 try{
-const page=await browser.newPage({viewport:mobile?{width:412,height:915}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile&&(event34||paper||scenes),deviceScaleFactor:1,serviceWorkers:'block'});
+const page=await browser.newPage({viewport:mobile?{width:412,height:915}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile&&(event34||paper||scenes||music),deviceScaleFactor:1,serviceWorkers:'block'});
 page.setDefaultTimeout(6000);
 const errors=[];
 page.on('pageerror',e=>{errors.push(e.message);console.error(e)});
@@ -173,6 +174,40 @@ async function checkArt(selector,name,id=eventId){
  assert.ok(await art.isVisible());
  await shot(name);
 }
+const songs=[["leave-first.mp3","먼저 퇴사할게"],["flying-resignation.mp3","사직서를 날릴래"],["funky-funky-office.mp3","Funky Funky Office"]];
+const requests=[];
+if(music){
+ page.on('request',r=>{if(r.url().includes('office-bgm3'))requests.push(new URL(r.url()).pathname.split('/').at(-1))});
+ await page.addInitScript(()=>{
+  window.musicStarts=[];window.playing=new Set();
+  const start=AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start=function(...args){
+   if(this.buffer?.duration>60&&args.length===2){
+    musicStarts.push([this.buffer.duration,args[1]]);
+    playing.add(this);this.addEventListener('ended',()=>playing.delete(this));
+   }
+   return start.apply(this,args);
+  };
+ });
+}
+async function level(n){
+ await click('.sound-settings summary');
+ await page.locator('#music-volume').evaluate((e,n)=>{e.value=n;e.dispatchEvent(new Event('input'))},n);
+ await click('.sound-settings summary');await wait(350);
+}
+async function chooseSong(i){
+ await click('#music-list-open');
+ assert.equal(await page.locator('#music-list li').count(),15);
+ const [file,title]=songs[i];
+ await page.getByRole('button',{name:title,exact:true}).click();
+ await page.waitForFunction(t=>document.getElementById('music-track').textContent===t,title);
+ await wait(250);
+ assert.equal(requests.at(-1),file);
+ assert.equal(await page.evaluate(()=>playing.size),1);
+ if(i===2)await shot('songs');
+ await wait(2600);
+ await page.keyboard.press('Escape');
+}
 try{
 await page.goto('http://127.0.0.1:8732/');
 if(event34)assert.deepEqual(await page.evaluate(()=>sfx),[]);
@@ -225,6 +260,17 @@ for(const id of ['peer-review','team-reward']){
 await shot(variant?'options-'+variant:'options');
 await click('#create');await see('.lobby-ready');
 let begin;
+if(music){
+ assert.deepEqual(requests,[]);
+ await level(25);
+ await page.waitForFunction(()=>musicStarts.length===1);
+ assert.deepEqual(requests,['resignation-king.mp3']);
+ await cdp.send('Page.startScreencast',{format:'jpeg',quality:92,everyNthFrame:1});
+ begin=await page.evaluate(()=>window.begin());
+ await chooseSong(0);
+ assert.deepEqual(requests,['resignation-king.mp3',songs[0][0]]);
+ await shot('lobby-track');
+}
 if(scenes){
  await cdp.send('Page.startScreencast',{format:'jpeg',quality:92,everyNthFrame:1});
  begin=await page.evaluate(()=>window.begin());
@@ -308,8 +354,31 @@ if(event34){
  assert.equal(await page.locator('.hand-cards').count(),0);
  assert.deepEqual(errors,[]);console.log('PASS mute, reduced motion, refresh, reconnect, duplicate, saved pick');
 }else{
-if(!scenes){await cdp.send('Page.startScreencast',{format:'jpeg',quality:92,everyNthFrame:1});begin=await page.evaluate(()=>window.begin())}
-if(after){
+if(!scenes&&!music){await cdp.send('Page.startScreencast',{format:'jpeg',quality:92,everyNthFrame:1});begin=await page.evaluate(()=>window.begin())}
+if(music){
+ assert.equal(await page.innerText('#music-track'),songs[0][1]);
+ assert.equal(await page.evaluate(()=>musicStarts.length),2);
+ assert.equal(await page.evaluate(()=>playing.size),1);
+ await wait(850);
+ await chooseSong(1);await chooseSong(2);
+ assert.deepEqual(requests.slice(1),songs.map(([file])=>file));
+ await click('#music-pause');await wait(320);assert.equal(await page.evaluate(()=>playing.size),0);
+ await click('#music-pause');await wait(350);assert.equal(await page.evaluate(()=>playing.size),1);
+ assert.equal(requests.length,4);
+ await level(0);assert.equal(await page.innerText('#music-track'),'음악 꺼짐');
+ await level(25);assert.equal(requests.length,4);
+ await click('#music-next');
+ await page.waitForFunction(t=>document.getElementById('music-track').textContent!==t,songs[2][1]);
+ await wait(400);assert.equal(await page.evaluate(()=>playing.size),1);
+ assert.equal(requests.length,5);assert.notEqual(requests[4],songs[2][0]);
+ bids([1,0,0,0,0,0]);await see('.hand-cards .can-play');cards();
+ await see('[data-voice=perfect]');await shot('music-voice');
+ await page.waitForFunction(()=>lines[0]?.played>0);
+ assert.equal(await page.evaluate(()=>playing.size),1);
+ assert.equal(requests.length,5);
+ assert.deepEqual(errors,[]);
+ console.log('music PASS',requests,await page.evaluate(()=>musicStarts));
+}else if(after){
  const hear=async kind=>{
   const node=page.locator('[data-voice="'+kind+'"]');
   await node.waitFor({timeout:11000});
@@ -651,7 +720,7 @@ for(let i=0;i<(end-begin)*.06;i++){
 }
 ff.stdin.end();assert.equal((await once(ff,'exit'))[0],0);
 assert.deepEqual(errors,[]);
-if(voice||dub||after){console.log('voice',await page.evaluate(()=>lines))}else if(hold||stories){console.log('PASS',stories?'stories':'hold')}else if(scenes){
+if(voice||dub||after||music){console.log('voice',await page.evaluate(()=>lines))}else if(hold||stories){console.log('PASS',stories?'stories':'hold')}else if(scenes){
  for(const rate of [1.52,2.17,1.32,1.67])assert.ok(cues.some(c=>Math.abs(c[2]-rate)<.001),'missing '+rate);
  assert.ok(cues.some(c=>c[1]===1.49&&Math.abs(c[2]-1.35)<.001));
  assert.ok(cues.some(c=>c[1]===.4&&Math.abs(c[2]-.8)<.001));
