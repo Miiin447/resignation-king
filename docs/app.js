@@ -1,6 +1,6 @@
 import {officeReport,linkReplay,replayNotes} from './office-report.mjs?v=stories1';
 import {decorateDesk,tableScenes,cardScene,unpack,windowLight,expression,portraitMood,shiftStart,transient,react} from './office-scenes.mjs?v=stories1';
-import {officeMoment,officeOptions,officeLines,captions,reviewChoice,watchPick,missedByAll} from './office-moments.mjs?v=paper-feed1';
+import {officeMoment,officeOptions,officeLines,captions,reviewChoice,watchPick,missedByAll,voiceFor} from './office-moments.mjs?v=voice2';
 import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=event34';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js?v=teams-review1';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
@@ -12,7 +12,7 @@ import {cardArrivals,cardFlight,zeroBidBreak,wordTrapRecipient} from './card-arr
 import {pressStamp,stampContacts,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=studio-ten1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {queueRejection,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=day1';
+import {queueVoice,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=voice2';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -1098,7 +1098,10 @@ function accept(next,sentChat=false){
   const phaseChanged=freshScene&&previous?.phase!==next.phase;
   const bidSubmitted=previous?.phase==='bid' && next.myBid!=null && previous.myBid==null;
   render({moment,freshZeroBid:!!broken,freshSettlement:freshStep&&['play','teams-review'].includes(previous?.phase),trickResolved:freshStep&&historyAdded===1,newRound,newPlay,placed,arrivals,newTurn,freshStamps:freshStep||newRound,phaseChanged,bidSubmitted});
-  if(broken)queueRejection(next,()=>s);
+  if(freshStep&&(broken||moment||historyAdded===1)){
+   const line=voiceFor(next,broken,moment,historyAdded===1);
+   if(line)queueVoice(line,next,()=>s);
+  }
  }
  updateCountdown();
  updateSettlementProgress();

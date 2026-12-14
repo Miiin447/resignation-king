@@ -155,7 +155,7 @@ function updateMusicGain(){
  musicGain.gain.setTargetAtTime(musicLevel*.008,context.currentTime,.12);
 }
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden)cancelRejection();
+ if(document.hidden)cancelVoice();
  if(!document.hidden&&context?.state!=='running'&&context)unlockSound();
 });
 async function fetchAudio(file,version){
@@ -260,7 +260,7 @@ function pausePlayingMusic(){
  stopMusic();
 }
 export function toggleEmployeeRecording(onChange){
- cancelRejection();
+ cancelVoice();
  if(recording){recording.stop();return}
  const clip=new Audio(new URL('./audio/employee-recording.mp3',import.meta.url));
  clip.volume=.65;
@@ -305,7 +305,7 @@ export function setVolume(value){
  updateGain();
 }
 function updateGain(){
- if(!enabled||!volume)cancelRejection();
+ if(!enabled||!volume)cancelVoice();
  if(!master)return;
  const now=context.currentTime;
  master.gain.cancelScheduledValues(now);
@@ -350,9 +350,14 @@ async function prepareAudio(){
   return context.state==='running';
  }catch{return false}
 }
-let rejectionBuffer;
+const voiceClips={
+ zero:['retired-bid-casual.mp3','0비딩 승인 반려됐습니다.'],
+ hold:['office-hold.mp3','아, 이건 일단 보류할게요.'],
+ clock:['office-clock.mp3','저 먼저 들어갈게요!'],
+ handoff:['office-handoff.mp3','아, 가시기 전에 이것만요.'],
+ miss:['office-miss.mp3','오늘 회의는 없던 걸로 하죠.']
+};
 async function ensureEffects(){
- if(enabled&&volume&&!rejectionBuffer)loadAudio('retired-bid-casual.mp3').then(buffer=>{rejectionBuffer=buffer}).catch(()=>{});
  if(!stampContactBuffer)loadAudio('wood-stamp-contact.wav?v=wood1').then(buffer=>{stampContactBuffer=buffer}).catch(()=>{});
  if(!effectsBuffer){
   try{effectsBuffer=await loadAudio('office-effects.wav?v=door-call1')}catch{return false}
@@ -375,69 +380,79 @@ export async function setSound(value){
  playSound('enabled');
 }
 // The chat presenter can wait on the actual audio clock, including delayed cues.
-let effectsUntil=0,rejection,voiceUntil=0;
-function cancelRejection(){
- const job=rejection;
+let effectsUntil=0,voiceJob,voiceUntil=0;
+// A transient sound never owns the dialogue lifetime. Keep time-sensitive UI
+// effects synchronous, but quieter while someone is speaking.
+function effectOutput(at){
+ if(!voiceJob?.source||at>=voiceUntil)return master;
+ const soft=context.createGain();
+ soft.gain.value=.22;
+ soft.connect(master);
+ return soft;
+}
+function cancelVoice(){
+ const job=voiceJob;
  if(!job)return;
- rejection=undefined;
+ voiceJob=undefined;
  voiceUntil=0;
  clearTimeout(job.timer);
  job.observer?.disconnect();
  job.caption?.remove();
  if(job.source){job.source.onended=null;job.source.stop();job.source.disconnect()}
 }
-// Only a fresh public zero-bid break may enqueue this clip. Never replay from chat/history.
-export function queueRejection(event,current){
- cancelRejection();
- if(document.hidden||!enabled||!volume||!rejectionBuffer||context?.state!=='running'||recording)return;
- const job=rejection={};
+export function queueVoice(kind,event,current){
+ if(voiceJob?.source)return;
+ cancelVoice();
+ if(document.hidden||!enabled||!volume||context?.state!=='running'||recording)return;
+ const [file,line]=voiceClips[kind];
+ const job=voiceJob={};
  const settled=['score','end'].includes(event.phase);
  const start=performance.now();
- function check(){
-  if(rejection!==job)return;
+ function check(buffer){
+  if(voiceJob!==job)return;
   const s=current();
-  if(document.hidden||!enabled||!volume||recording||context.state!=='running'||
-    s?.code!==event.code||s.round!==event.round||s.phase!==event.phase||s.history.length!==event.history.length||
-    s.table.length!==event.table.length||s.agreedRetirement||s.forfeitEnd)return cancelRejection();
   const elapsed=performance.now()-start;
   const dialog=document.querySelector('dialog[open]');
-  if(dialog&&dialog.id!=='settlement')return cancelRejection();
-  const anchor=dialog?.querySelector('#settlement-kicker')??
-   document.querySelector('.last-trick h3,.table-heading:only-child');
-  if(elapsed>6000)return cancelRejection();
-   const delay=settled?3000:s.turn===s.me&&s.phase==='play'?2950:890;
-   const wait=Math.max(delay-elapsed,(effectsUntil-context.currentTime)*1000+95);
-   if(wait>0){job.timer=setTimeout(check,Math.ceil(wait));return}
-   if(anchor&&(!settled||dialog)){
-    const caption=document.createElement('span');
-    caption.textContent='0비딩 승인 반려됐습니다.';
-    caption.className='rejection-caption';
-    job.caption=caption;
-    anchor.append(caption);
-    const box=caption.getBoundingClientRect();
-    if(!box.width||box.bottom>innerHeight||box.top<0||!anchor.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2)))return cancelRejection();
-    const source=job.source=context.createBufferSource();
-    source.buffer=rejectionBuffer;
-    source.connect(master);
-    source.onended=()=>{if(rejection===job)cancelRejection()};
-    voiceUntil=context.currentTime+rejectionBuffer.duration;
-    duckMusic(context.currentTime,rejectionBuffer.duration);
-    job.observer=new MutationObserver(()=>{
-     if(!caption.isConnected||!caption.getClientRects().length||document.querySelector('dialog[open]')!==dialog)
-      cancelRejection();
-    });
-    job.observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
-    source.start();
-   }else cancelRejection();
+  if(document.hidden||!enabled||!volume||recording||context.state!=='running'||elapsed>6000||
+    s?.code!==event.code||s.round!==event.round||s.phase!==event.phase||s.history.length!==event.history.length||
+    s.table.length!==event.table.length||s.agreedRetirement||s.forfeitEnd||dialog&&dialog.id!=='settlement')return cancelVoice();
+  const delay=settled?3000:890;
+  const wait=Math.max(delay-elapsed,(effectsUntil-context.currentTime)*1000+95);
+  if(wait>0){job.timer=setTimeout(()=>check(buffer),Math.ceil(wait));return}
+  if(settled&&!dialog)return cancelVoice();
+  const caption=job.caption=document.createElement('span');
+  caption.className='rejection-caption';
+  caption.dataset.voice=kind;
+  caption.textContent=line;
+  // The trick panel is replaced after 2850 ms, often mid-sentence.
+  // Move the same subtitle when the surface changes. Never restart the audio.
+  function position(){
+   if(voiceJob!==job)return;
+   if(current()?.code!==event.code||document.hidden)return cancelVoice();
+   const modal=document.querySelector('dialog[open]');
+   const anchor=modal?.querySelector('#settlement-kicker')??modal??
+    document.querySelector('.table-area .last-trick h3')??document.querySelector('.table-area')??document.body;
+   if(caption.parentElement!==anchor)anchor.append(caption);
+  }
+  position();
+  if(!caption.getClientRects().length)return cancelVoice();
+  job.observer=new MutationObserver(position);
+  job.observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
+  const source=job.source=context.createBufferSource();
+  source.buffer=buffer;
+  source.connect(master);
+  source.onended=()=>{if(voiceJob===job)cancelVoice()};
+  voiceUntil=context.currentTime+buffer.duration;
+  duckMusic(context.currentTime,buffer.duration);
+  source.start();
  }
- check();
+ loadAudio(file).then(check).catch(()=>{if(voiceJob===job)cancelVoice()});
 }
 export function effectsTailMs(){
  return context?.state==='running'&&enabled&&volume?Math.max(0,(Math.max(effectsUntil,voiceUntil)-context.currentTime)*1000):0;
 }
 export function playSound(cue,delay=0){
  if(!enabled||!volume||!effectsBuffer||context?.state!=='running'||!Object.hasOwn(effects,cue))return false;
- if(rejection?.source)cancelRejection();
  const at=context.currentTime+.012+delay;
  for(const [sample,rate,level,offset=0] of effects[cue]){
   const [start,length]=sampleRanges[sample];
@@ -445,7 +460,7 @@ export function playSound(cue,delay=0){
   source.buffer=effectsBuffer;
   source.playbackRate.value=rate;
   gain.gain.value=level;
-  source.connect(gain).connect(master);
+  source.connect(gain).connect(effectOutput(at+offset));
   source.start(at+offset,start,length);
   effectsUntil=Math.max(effectsUntil,at+offset+length/rate);
  }
@@ -455,9 +470,8 @@ export function playSound(cue,delay=0){
 export function playStampContact(){
  if(!enabled||!volume||!stampContactBuffer||context?.state!=='running')return false;
  const source=context.createBufferSource();
- if(rejection?.source)cancelRejection();
  source.buffer=stampContactBuffer;
- source.connect(master);
+ source.connect(effectOutput(context.currentTime));
  source.onended=()=>source.disconnect();
  source.start();
  effectsUntil=Math.max(effectsUntil,context.currentTime+stampContactBuffer.duration);
@@ -471,11 +485,10 @@ export async function playTurnCall(isCurrent){
  try{
   if(!await ensureEffects()||!enabled||!volume||!isCurrent())return false;
   const at=context.currentTime+.012;
-  if(rejection?.source)cancelRejection();
   const [start,duration]=sampleRanges.doorKnock;
   const source=context.createBufferSource();
   source.buffer=effectsBuffer;
-  source.connect(master);
+  source.connect(effectOutput(at));
   source.onended=()=>source.disconnect();
   source.start(at,start,duration);
   effectsUntil=Math.max(effectsUntil,at+duration);
