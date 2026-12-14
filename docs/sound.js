@@ -35,7 +35,7 @@ export const musicTracks=[
   {file:'ordinary-lunch.mp3',title:'평범한 점심',version:'lunch-song2'},
   {file:'claude-does-it-all.mp3',title:'클로드가 다 해줘'},
   {file:'leave-first.mp3',title:'먼저 퇴사할게'},
-  {file:'flying-resignation.mp3',title:'사직서를 날릴래'},
+  {file:'flying-resignation.mp3',title:'사직서를 날릴래',shuffleWeight:1.7},
   {file:'funky-funky-office.mp3',title:'Funky Funky Office',shuffleWeight:0.65},
   {file:'work-my-pay.mp3',title:'월급만큼만 일하겠습니다'},
   {file:'not-my-job.mp3',title:'그건 제 업무가 아닌데요'},
