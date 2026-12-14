@@ -353,7 +353,7 @@ async function prepareAudio(){
 const voiceClips={
  zero:['retired-bid-casual.mp3','0비딩 승인 반려됐습니다.'],
  hold:['office-hold.mp3?v=casual1','어… 이건 좀 이따 보죠.'],
- clock:['office-clock.mp3?v=casual1','그럼 저 먼저 갈게요.'],
+ clock:['office-clock.mp3?v=clock1','저 먼저 갈게요!'],
  handoff:['office-handoff.mp3?v=casual1','어, 잠깐만요! 이것만 좀…'],
  miss:['office-miss.mp3?v=lunch1','점심 회식은 없던 걸로 하죠.']
 };
