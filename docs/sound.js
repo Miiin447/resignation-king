@@ -352,10 +352,10 @@ async function prepareAudio(){
 }
 const voiceClips={
  zero:['retired-bid-casual.mp3','0비딩 승인 반려됐습니다.'],
- hold:['office-hold.mp3','아, 이건 일단 보류할게요.'],
- clock:['office-clock.mp3','저 먼저 들어갈게요!'],
- handoff:['office-handoff.mp3','아, 가시기 전에 이것만요.'],
- miss:['office-miss.mp3','오늘 회의는 없던 걸로 하죠.']
+ hold:['office-hold.mp3?v=casual1','어… 이건 좀 이따 보죠.'],
+ clock:['office-clock.mp3?v=casual1','그럼 저 먼저 갈게요.'],
+ handoff:['office-handoff.mp3?v=casual1','어, 잠깐만요! 이것만 좀…'],
+ miss:['office-miss.mp3?v=casual1','뭐야, 다 틀렸어?']
 };
 async function ensureEffects(){
  if(!stampContactBuffer)loadAudio('wood-stamp-contact.wav?v=wood1').then(buffer=>{stampContactBuffer=buffer}).catch(()=>{});
