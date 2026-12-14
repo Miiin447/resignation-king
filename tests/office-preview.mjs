@@ -12,6 +12,8 @@ import {dispatch} from '../supabase/functions/game/service.mjs';
 import {act,view,advanceSettlement} from '../supabase/functions/game/rules.mjs';
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH||'playwright');
 const legacy14=process.argv.includes('--legacy14');
+const dub=process.argv.includes('--dub');
+const voice=process.argv.includes('--voice');
 const stories=process.argv.includes('--stories');
 const hold=process.argv.includes('--hold');
 const paper=process.argv.includes('--paper');
@@ -73,9 +75,14 @@ await page.route('**/*',async route=>{
 // Capture only the Web Audio graph of this tab, without microphone or system audio.
 await page.addInitScript(()=>{
  localStorage.setItem('resignation-king-music-volume','0');
- window.sfx=[];
+ window.sfx=[];window.lines=[];
  const start=AudioBufferSourceNode.prototype.start;
  AudioBufferSourceNode.prototype.start=function(when,offset,...rest){
+  if(offset===undefined&&this.buffer?.duration>1.6&&this.buffer.duration<2.6){
+   const line={duration:this.buffer.duration,start:this.context.currentTime};
+   window.lines.push(line);
+   this.addEventListener('ended',()=>line.played=this.context.currentTime-line.start);
+  }
   sfx.push([Date.now(),offset,this.playbackRate.value,Math.round(1000*(when-this.context.currentTime))]);
   return start.call(this,when,offset,...rest);
  };
@@ -298,7 +305,60 @@ if(event34){
  assert.deepEqual(errors,[]);console.log('PASS mute, reduced motion, refresh, reconnect, duplicate, saved pick');
 }else{
 if(!scenes){await cdp.send('Page.startScreencast',{format:'jpeg',quality:92,everyNthFrame:1});begin=await page.evaluate(()=>window.begin())}
-if(stories){
+if(dub){
+ const listen=async(kind,i)=>{
+  await see('[data-voice="'+kind+'"]');
+  await shot('line-'+kind);
+  await page.waitForFunction(i=>lines[i]?.played!==undefined,i);
+  const line=await page.evaluate(()=>lines.at(-1));
+  assert.ok(line.played>=line.duration-.04,kind);
+  console.log(kind,line);await wait(320);
+ };
+ // A void first trick leaves all six positive bids short.
+ s.players[1].hand=[59];bids([1,1,1,1,1,1]);await see('.hand-cards .can-play');
+ cards();await listen('miss',0);
+ deal(2,[12,1,2,3,4,5]);await see('.office-review');
+ s.players.forEach((p,i)=>p.hand[1]=i?13+i:25);
+ bids([1,0,0,0,0,0]);await see('.hand-cards .can-play');
+ cards();await see('.last-trick');await page.locator('.last-trick').waitFor({state:'detached'});
+ cards();await listen('handoff',1);
+ deal(3,[12,62,10,3,4,5]);await see('.office-review');
+ bids([1,1,1,1,1,1]);await see('.hand-cards .can-play');cards();await listen('hold',2);
+ deal(4,[12,59,10,3,4,5]);await see('.office-review');
+ bids([1,1,1,1,1,1]);await see('.hand-cards .can-play');cards();await listen('clock',3);
+ assert.equal(await page.evaluate(()=>lines.length),4);
+}else if(voice){
+ for(const [i,kind] of ['idle','next','summary','mute'].entries()){
+  const round=i+2;
+  deal(round,[1,12,2,3,4,5]);
+  await see('.office-review');bids([1,0,1,1,1,1]);await see('.hand-cards .can-play');
+  if(kind==='summary'){
+   for(let j=0;j<round-1;j++){
+    s.players.forEach((p,k)=>p.hand[0]=k===0?12:1+k);
+    cards();await see('.last-trick');await page.locator('.last-trick').waitFor({state:'detached'});
+   }
+   s.players.forEach((p,k)=>p.hand[0]=k===1?12:1+k);
+  }
+  cards();await see('.rejection-caption');await shot(kind);
+  if(kind!=='summary')assert.equal(await page.locator('.table-area .rejection-caption').count(),1);
+  if(kind==='next'){
+   const p=s.players[s.turn];act(s,p.uid,{type:'play',value:p.hand[0]});version++;
+  }
+  if(kind==='summary')await click('#settlement-breakdown summary');
+  if(kind==='idle'){
+   await page.locator('.last-trick').waitFor({state:'detached'});
+   assert.equal(await page.locator('.table-area > .rejection-caption').count(),1);
+  }
+  if(kind==='mute')await click('#sound-toggle');
+  await page.waitForFunction(i=>lines[i]?.played!==undefined,i);
+  const measured=await page.evaluate(()=>lines.at(-1));
+  console.log(kind,measured);
+  assert.ok(kind==='mute'?measured.played<1.8:measured.played>=measured.duration-.04);
+  await wait(220);
+ }
+ assert.equal(await page.locator('.rejection-caption').count(),0);
+ assert.equal(await page.evaluate(()=>lines.length),4);
+}else if(stories){
  const resolve=async(round,first,predictions,stress=[])=>{
   deal(round,first);
   if(round===3)s.turn=1;
@@ -538,7 +598,7 @@ for(let i=0;i<(end-begin)*.06;i++){
 }
 ff.stdin.end();assert.equal((await once(ff,'exit'))[0],0);
 assert.deepEqual(errors,[]);
-if(hold||stories){console.log('PASS',stories?'stories':'hold')}else if(scenes){
+if(voice||dub){console.log('voice',await page.evaluate(()=>lines))}else if(hold||stories){console.log('PASS',stories?'stories':'hold')}else if(scenes){
  for(const rate of [1.52,2.17,1.32,1.67])assert.ok(cues.some(c=>Math.abs(c[2]-rate)<.001),'missing '+rate);
  assert.ok(cues.some(c=>c[1]===1.49&&Math.abs(c[2]-1.35)<.001));
  assert.ok(cues.some(c=>c[1]===.4&&Math.abs(c[2]-.8)<.001));

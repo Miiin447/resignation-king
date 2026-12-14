@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {act,settle,view} from '../supabase/functions/game/rules.mjs';
 import {dispatch} from '../supabase/functions/game/service.mjs';
-import {officeMoment,officeLines,missedByAll} from '../docs/office-moments.mjs';
+import {officeMoment,officeLines,missedByAll,voiceFor} from '../docs/office-moments.mjs';
 import {raceBreakdown} from '../docs/race-summary.mjs';
 
 const flags={cardRulesV2:true,balanceRulesV1:true,allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true,deepGraceV1:true,specialCardsV3:true,outcomesV1:true};
@@ -238,4 +238,27 @@ test('AI seats cannot vote or defeat the minimum group size',async()=>{
  assert.equal(s.reviewCounts,undefined);
  const {reviewChoice}=await import('../docs/office-moments.mjs');
  assert.equal(reviewChoice({...read(s),phase:'bid'},{}),undefined);
+});
+
+test('one voice per public resolution, ignoring empty holds and cancelled tricks',()=>{
+ const last={table:[{seat:0,card:12},{seat:1,card:62},{seat:2,card:3}]};
+ const s={phase:'play',exitRace:true,history:[last]};
+ assert.equal(voiceFor(s,null,null,true),undefined);
+ last.table[1].holds=0;
+ assert.equal(voiceFor(s,null,null,false),undefined);
+ assert.equal(voiceFor(s,null,null,true),'hold');
+ last.voided=true;
+ assert.equal(voiceFor(s,null,null,true),undefined);
+ last.table[2].card=59;
+ assert.equal(voiceFor(s,null,'shutdown',true),'clock');
+ s.phase='score';s.players=[0,1,2].map(seat=>({seat,bid:1,points:0}));
+ assert.equal(voiceFor(s,null,'shutdown',true),'miss');
+ s.players[1].raceScore={excused:true};
+ assert.equal(voiceFor(s,null,'shutdown',true),'clock');
+});
+test('zero and official handoff take priority over secondary lines',()=>{
+ const s={phase:'score',exitRace:true,history:[]};
+ assert.equal(voiceFor(s,{seat:0},null,true),'zero');
+ assert.equal(voiceFor(s,null,'handoff',false),'handoff');
+ for(const flag of ['forfeitEnd','agreedRetirement','timedOut'])assert.equal(voiceFor({...s,[flag]:true},{seat:0},null,true),undefined);
 });

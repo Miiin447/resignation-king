@@ -1866,7 +1866,14 @@ html[data-game-motion=on] {
 @keyframes office-flash { 50% { filter:brightness(1.7); } }
 @keyframes office-copy { from { opacity:0; background:#fff9; } 45% { opacity:1; translate:5px -7px; box-shadow:4px -4px 0 #ffe7aa; } to { opacity:0; } }
 
-.rejection-caption { display:inline-block; margin-inline:6px; color:#fff1c2; background:#734329; padding:2px 6px; font-size:12px; font-weight:700; border-radius:4px; white-space:nowrap; }
+.table-area > .rejection-caption {
+ position:absolute; top:3px; left:50%; translate:-50% 0; z-index:3; pointer-events:none;
+}
+body > .rejection-caption,dialog > .rejection-caption {
+ position:fixed; z-index:50; top:max(5px,env(safe-area-inset-top)); left:50%; translate:-50% 0;
+ pointer-events:none; box-shadow:0 2px 8px #0004;
+}
+.rejection-caption { text-shadow:none; line-height:1.35; display:inline-block; margin-inline:6px; color:#fff1c2; background:#734329; padding:2px 6px; font-size:12px; font-weight:700; border-radius:4px; white-space:nowrap; }
 
 /* Chromium rounds the ink border to one physical pixel after list zoom. */
 .final-result #settlement-ranking .stamp-tool { --rim:calc(1px / .72); }
