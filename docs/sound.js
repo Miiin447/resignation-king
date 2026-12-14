@@ -31,7 +31,10 @@ export const musicTracks=[
   {file:'final-for-real.mp3',title:'최중, 진짜 최종'},
   {file:'innovative-afternoon.mp3',title:'혁신적인 오후'},
   {file:'ordinary-lunch.mp3',title:'평범한 점심'},
-  {file:'claude-does-it-all.mp3',title:'클로드가 다 해줘'}
+  {file:'claude-does-it-all.mp3',title:'클로드가 다 해줘'},
+  {file:'leave-first.mp3',title:'먼저 퇴사할게'},
+  {file:'flying-resignation.mp3',title:'사직서를 날릴래'},
+  {file:'funky-funky-office.mp3',title:'Funky Funky Office'}
 ];
 const audioBuffers=new Map();
 let effectsBuffer;
