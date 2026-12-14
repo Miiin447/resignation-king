@@ -1,5 +1,6 @@
+import {closing,scoredStaff,endingMessages} from './after-hours.mjs?v=1';
 import {officeReport,linkReplay,replayNotes} from './office-report.mjs?v=stories1';
-import {decorateDesk,tableScenes,cardScene,unpack,windowLight,expression,portraitMood,shiftStart,transient,react} from './office-scenes.mjs?v=stories1';
+import {decorateDesk,tableScenes,cardScene,unpack,windowLight,expression,portraitMood,shiftStart,transient,react} from './office-scenes.mjs?v=after1';
 import {officeMoment,officeOptions,officeLines,captions,reviewChoice,watchPick,missedByAll,voiceFor} from './office-moments.mjs?v=voice2';
 import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=event34';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js?v=teams-review1';
@@ -12,7 +13,7 @@ import {cardArrivals,cardFlight,zeroBidBreak,wordTrapRecipient} from './card-arr
 import {pressStamp,stampContacts,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=studio-ten1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {queueVoice,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=clock2';
+import {queueVoice,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=after1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -1098,8 +1099,11 @@ function accept(next,sentChat=false){
   const phaseChanged=freshScene&&previous?.phase!==next.phase;
   const bidSubmitted=previous?.phase==='bid' && next.myBid!=null && previous.myBid==null;
   render({moment,freshZeroBid:!!broken,freshSettlement:freshStep&&['play','teams-review'].includes(previous?.phase),trickResolved:freshStep&&historyAdded===1,newRound,newPlay,placed,arrivals,newTurn,freshStamps:freshStep||newRound,phaseChanged,bidSubmitted});
-  if(freshStep&&(broken||moment||historyAdded===1)){
-   const line=voiceFor(next,broken,moment,historyAdded===1);
+  const scored=freshStep&&['play','teams-review'].includes(previous?.phase)&&['score','end'].includes(next.phase);
+  if(freshStep&&(broken||moment||historyAdded===1||scored)){
+   const result=scored?closing(next,scoredStaff(next),finalRankLabels(next)):{};
+   const cue=voiceFor(next,broken,moment,historyAdded===1);
+   const line=result.role||cue||(moment==='copy'&&!next.timedOut?'copy':result.round);
    if(line)queueVoice(line,next,()=>s);
   }
  }
@@ -2013,6 +2017,42 @@ function appendOfficeReport(body,state,report){
  }
  body.append(panel);
 }
+function officeEpilogue(state,labels){
+ const lines=endingMessages(state,labels);
+ if(!lines)return;
+ const box=el('section',undefined,'office-epilogue');
+ box.append(el('strong','사내 메신저 · 에필로그'));
+ for(const [who,text] of lines){
+  const line=el('p');
+  line.append(el('b',who),el('span',text));
+  box.append(line);
+ }
+ return box;
+}
+function scoreAct(dialog,state,players,labels,allMiss){
+ const header=dialog.querySelector('.settlement-header');
+ const {role,alone}=closing(state,players,labels);
+ const act=role==='exit'?'walkout':role==='pm'?'late-worker':allMiss?'apology':alone?'glances':null;
+ if(!act)return;
+ const scene=el('span',undefined,'score-act '+act);
+ scene.setAttribute('aria-hidden','true');
+ if(act==='glances'||act==='walkout'){
+  const peers=players.filter(p=>p!==alone);
+  const cast=act==='glances'?[peers[0],alone,peers[1]]:[state.players[state.me]];
+  const portraits=roomAvatars(state.code);
+  for(const p of cast){
+   const head=el('i');
+   if(validAvatar(p.avatar))head.append(customPortrait(p.avatar));
+   else{const img=el('img');img.src='./pm-avatars/'+portraits[p.seat]+'.webp';img.alt='';head.append(img)}
+   scene.append(head);
+  }
+ }
+ if(act==='apology')scene.append(el('b','시말서'));
+ header.append(scene);
+ const clear=()=>{scene.remove();dialog.removeEventListener('close',clear)};
+ dialog.addEventListener('close',clear);
+ scene.onanimationend=scene.onanimationcancel=e=>{if(e.animationName==='score-curtain')clear()};
+}
 function settlementFinale(dialog,key,exit,print){
  const start=performance.now();
  function ready(){
@@ -2064,6 +2104,8 @@ function renderSettlement(state,title,players,freshSettlement,ranking,freshStamp
   $('settlement-kicker').textContent=state.round+'라운드';
   const body=$('settlement-breakdown');
   body.replaceChildren();
+  const epilogue=officeEpilogue(state,ranking.labels);
+  if(epilogue)body.append(epilogue);
   const report=officeReport(state,players,ranking.labels,label);
   const own=el('details');
   own.append(el('summary','내 정산 자세히'));
@@ -2090,6 +2132,13 @@ function renderSettlement(state,title,players,freshSettlement,ranking,freshStamp
     dialog.showModal();
     if(freshSettlement&&!document.hidden&&!state.timedOut){
      const print=final&&[...ranking.labels.values()].includes('만년 PM');
+     if(gameMotionAllowed()){
+      if(epilogue){
+       epilogue.classList.add('incoming');
+       dialog.addEventListener('close',()=>epilogue.classList.remove('incoming'),{once:true});
+      }
+      scoreAct(dialog,state,players,ranking.labels,allMiss);
+     }
      if(allMiss&&gameMotionAllowed())transient(dialog.querySelector('.settlement-header'),'lights-out');
      const exit=state.exitRace&&mine?.out&&mine.stress>=state.stressLimit&&!state.spectating;
      if(exit||print)settlementFinale(dialog,key,exit,print);
@@ -2656,7 +2705,7 @@ function render(motion={}){
   const resultLabel=s.exitRace&&s.winners.some(seat=>s.players[seat].out)?'퇴사 성공':s.forfeitEnd&&s.exitRace?'부전승':'승리';
   const title=s.agreedRetirement?agreedRetirementTitle:s.phase==='end'?(s.winners.length?resultLabel+' · '+s.winners.map(name).join(', '):'경기 종료'):'라운드 정산';
   heading(title);
-  const scored=s.forfeitEnd||s.agreedRetirement?[]:s.players.filter(p=>!p.left && p.bid!==null && s.history.some(h=>h.table.some(t=>t.seat===p.seat)));
+  const scored=scoredStaff(s);
   renderSettlement(s,title,scored,motion.freshSettlement,{rows:rankingRows,labels:rankLabels},motion.freshStamps);
   if(!revealing)box.append(btn(s.forfeitEnd||s.agreedRetirement?'결과 다시 보기':'정산 다시 보기',()=>$('settlement').showModal()));
   if(s.settlement){

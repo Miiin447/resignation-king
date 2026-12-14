@@ -2046,7 +2046,7 @@ html[data-game-motion=on] .desk-props .packing { animation:pack-up .62s .45s bot
 #settlement[data-light].final-result .settlement-header::before { display:none; }
 #round-players .vacated :is(img,canvas,.eye-shadow) { opacity:0; }
 #round-players .vacated .desk-props { inset:0; align-items:flex-start; justify-content:center; }
-#round-players .vacated .art-plant { width:60%; }
+
 
 .office-news { margin:8px 0 0; font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
 .office-news b { color:#176351; margin-right:7px; }
@@ -2099,7 +2099,7 @@ html[data-theme=dark] #game .work-plan h2::before { color:#ffbc96; }
 }
 #settlement.final-result #settlement-ranking { background:repeating-linear-gradient(transparent 0 23px,#a07b4211 23px 24px); }
 .mood-face { position:absolute; inset:0; background-size:300% 500%; border-radius:inherit; }
-#round-players .vacated[data-mood=free] .desk-props { inset:auto 0 0 auto; width:40%; }
+
 .player-avatar:has(canvas)::after {
  position:absolute; inset:0; pointer-events:none; border-radius:inherit;
 }
@@ -2113,7 +2113,7 @@ html[data-theme=dark] #game .work-plan h2::before { color:#ffbc96; }
  content:""; background:radial-gradient(circle at 9% 35%,#ffe288 0 4%,transparent 5%),radial-gradient(circle at 89% 48%,#fa9a76 0 4%,transparent 5%);
  box-shadow:inset 0 0 7px #ffda78;
 }
-#round-players .vacated[data-mood=free] canvas { opacity:1; }
+
 .day-fx { position:absolute; pointer-events:none; inset:0; z-index:2; border-radius:inherit; }
 .day-fx.blinds {
  z-index:-1; background:repeating-linear-gradient(#baa28044,#ffffe94a 3px,#8e693a35 10px,#694e3324 12px);
@@ -2233,3 +2233,53 @@ html[data-game-motion=on] {
 @keyframes manager-in { from { opacity:0; transform:perspective(100px) rotateY(78deg); } }
 @keyframes desk-crack { 0% { translate:0 -6px; } 60% { translate:0 4px; rotate:5deg; } 80% { rotate:-4deg; } }
 @keyframes closed-sign { 0% { rotate:14deg; } 38% { rotate:-8deg; } 72% { rotate:3deg; } }
+
+/* Office props stay inside existing portraits, table trim and result header. */
+#round-players .vacated[data-mood=free] :is(.mood-face,canvas) { opacity:0; }
+#round-players .vacated[data-mood=free] .desk-props { inset:0; width:100%; align-items:center; }
+#round-players .vacated .art-vacancy { width:94%; max-width:none; }
+#round-players .art-packed { width:63%; max-width:38px; }
+.office-reaction .art-coffee { position:absolute; width:46%; bottom:0; left:8%; animation:sip .85s .3s both; }
+.office-reaction .art-coffee::after {
+ content:""; position:absolute; width:16%; aspect-ratio:1; border-radius:50%; background:#9e522b; left:66%; top:3%;
+ box-shadow:5px 4px #91441f,8px -2px #c87542,11px 6px #71351d; animation:splutter .46s .65s both;
+}
+@keyframes sip { 0%,100% {translate:0 70%;opacity:0} 40%,65% {translate:0 -17%;rotate:20deg;opacity:1} }
+@keyframes splutter { from {scale:.15;opacity:0} 26% {opacity:1} to {translate:12px -12px;opacity:0} }
+.office-lamps { position:absolute; pointer-events:none; inset:3px 7% auto; display:flex; justify-content:space-between; }
+.office-lamps i { width:12%; height:3px; border-radius:3px; background:#17243780; }
+.office-lamps .lit { background:#fff8d6; box-shadow:0 1px 7px 2px #ffe7ac8c; }
+.office-epilogue { margin:6px 0; padding:7px 10px; border-radius:10px; background:#dfeae8; color:#213d3a; font:12px/1.35 system-ui; }
+.office-epilogue strong { color:#40645f; font-size:11px; }
+.office-epilogue p { display:flex; align-items:baseline; gap:6px; margin:3px 0 0; }
+.office-epilogue b { flex:0 0 5.2em; white-space:nowrap; text-align:right; }
+.office-epilogue span { background:#fffdf6; border-radius:1px 8px 8px; padding:3px 7px; word-break:keep-all; overflow-wrap:anywhere; }
+html[data-game-motion=on] .office-epilogue.incoming p { animation:office-ping .22s .18s both; }
+html[data-game-motion=on] .office-epilogue.incoming p:nth-of-type(2) { animation-delay:1s; }
+html[data-game-motion=on] .office-epilogue.incoming p:nth-of-type(3) { animation-delay:1.65s; }
+@keyframes office-ping { from { translate:0 4px;opacity:0 } }
+.score-act { pointer-events:none; position:absolute; right:3%; bottom:2px; width:82px; height:50px; display:flex; align-items:end; justify-content:center; animation:score-curtain 2.8s both; }
+.score-act i { width:28px; height:31px; overflow:hidden; border-radius:50%; background:#ffe9c1; border:1px solid #ffedcc; }
+.score-act :is(img,canvas) { width:100%; height:100%; object-fit:cover; }
+.score-act.glances i:nth-child(2) { transform:translateY(-7px); box-shadow:0 0 6px #ffe069; }
+.glances i:first-child { animation:look-in 1.25s .22s both; }
+.glances i:last-child { animation:look-in 1.25s .42s both; --tilt:-18deg; }
+@keyframes look-in { 35%,75% {rotate:var(--tilt,18deg)} }
+.score-act.walkout { animation-duration:3.2s; background:url(office-props.webp) 100% 100%/400% 400%; width:48px; }
+.walkout i { animation:leave-office 1.35s 1s both; }
+@keyframes leave-office {
+ 0% { translate:-65px 0 } 32% { translate:-45px -6px } 55% { translate:-28px 0 } 75% { translate:-10px -5px }
+ 100% { scale:.45; translate:0 -4px; opacity:0 }
+}
+.score-act.late-worker { height:68px; width:68px; background:url(office-after.webp) 100% 100%/200% 200%; animation-duration:4.5s; }
+.late-worker::before { content:""; position:absolute; inset:18% 33% 77%; background:#feffca; box-shadow:0 4px 13px 3px #defdff; animation:lamp-start .66s steps(2) both; }
+@keyframes lamp-start { 0%,44%,63% {opacity:.05} 32%,55%,100% {opacity:1} }
+.score-act.apology { width:56px; height:56px; background:url(office-props.webp) 33.333% 33.333%/400% 400%; }
+.apology b { background:#fff9ed; color:#723321; padding:3px; font:800 10px/1.25 system-ui; animation:issue-sheet .65s .8s both; transform-origin:top; }
+@keyframes issue-sheet { from {scale:1 0;translate:0 -8px} }
+@keyframes score-curtain { 0%,100% {opacity:0} 10%,90% {opacity:1} }
+html[data-game-motion=off] .score-act { display:none; }
+
+@media(max-width:700px){
+ #round-players .person:has(.vacated) .person-status::before { content:''; display:inline-block; width:22px; height:16px; vertical-align:middle; margin-right:4px; background:url(office-after.webp) 0 100%/200% 200%; }
+}

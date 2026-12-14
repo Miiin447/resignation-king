@@ -351,6 +351,13 @@ async function prepareAudio(){
  }catch{return false}
 }
 const voiceClips={
+ zeroWin:['office-zeroWin.mp3','아, 저 오늘 한 게 없는데요?'],
+ copy:['office-copy.mp3','이거 전에 하신 거 있죠?'],
+ alone:['office-alone.mp3','저만 못 들은 거예요?'],
+ perfect:['office-perfect.mp3','어? 오늘 왜 이렇게 잘돼?'],
+ exit:['office-exit.mp3','인수인계는 메일로 드렸어요!'],
+ pm:['office-pm.mp3','네… 제가 또 할게요.'],
+ director:['office-director.mp3','어? 이게 아닌데…'],
  zero:['retired-bid-casual.mp3','0비딩 승인 반려됐습니다.'],
  hold:['office-hold.mp3?v=casual1','어… 이건 좀 이따 보죠.'],
  clock:['office-clock.mp3?v=clock2','저 먼저 갈게요!'],
@@ -413,7 +420,7 @@ export function queueVoice(kind,event,current){
   const s=current();
   const elapsed=performance.now()-start;
   const dialog=document.querySelector('dialog[open]');
-  if(document.hidden||!enabled||!volume||recording||context.state!=='running'||elapsed>6000||
+  if(document.hidden||!enabled||!volume||recording||context.state!=='running'||elapsed>(settled?9500:6000)||
     s?.code!==event.code||s.round!==event.round||s.phase!==event.phase||s.history.length!==event.history.length||
     s.table.length!==event.table.length||s.agreedRetirement||s.forfeitEnd||dialog&&dialog.id!=='settlement')return cancelVoice();
   const delay=settled?3000:890;

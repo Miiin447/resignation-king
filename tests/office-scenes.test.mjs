@@ -37,9 +37,9 @@ test('only official low wins and uninterrupted runs trigger office deliveries',(
 });
 test('desk reflects public stress, retirement threshold and actual departures',()=>{
  const s=match();
- for(const [stress,icons] of [[-2,['plant','snack']],[-1,['plant']],[0,[]],[2,['coffee']],[4,['coffee','pile']],[5,['bag']]])
+ for(const [stress,icons] of [[-2,['plant','snack']],[-1,['plant']],[0,[]],[2,['coffee']],[3,['coffee','pile']],[4,['coffee','box']],[5,['packed']]])
   assert.deepEqual(deskState(s,{stress}),icons);
- assert.deepEqual(deskState(s,{stress:6,out:true}),['plant']);
+ assert.deepEqual(deskState(s,{stress:6,out:true}),['vacancy']);
  assert.deepEqual(deskState(s,{stress:6,out:true,left:true}),[]);
  assert.deepEqual(deskState({...s,exitRace:false},{stress:5}),[]);
 });
