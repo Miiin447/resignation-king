@@ -1,3 +1,5 @@
+import {officeReport,linkReplay} from './office-report.mjs?v=1';
+import {decorateDesk,tableScenes,cardScene,unpack} from './office-scenes.mjs?v=1';
 import {officeMoment,officeOptions,officeLines,captions,reviewChoice,watchPick,missedByAll} from './office-moments.mjs?v=paper-feed1';
 import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=event34';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js?v=teams-review1';
@@ -10,7 +12,7 @@ import {cardArrivals,cardFlight,zeroBidBreak,wordTrapRecipient} from './card-arr
 import {pressStamp,stampContacts,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=studio-ten1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {queueRejection,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=paper-feed1';
+import {queueRejection,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=office-scenes1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -1551,9 +1553,16 @@ function appendTrickStress(container,state,trick){
  if(!trick.stressEffects?.length)return;
  const list=el('ul',undefined,'trick-stress');
  list.setAttribute('aria-label','이번 트릭에서 발생한 정산 후보 효과');
- for(const {seat,amount,card} of trick.stressEffects){
+ const blessings=trick.stressEffects.filter(e=>e.card===KWON_BLESSING_CARD);
+ for(const effect of trick.stressEffects){
+  const {seat,amount,card}=effect;
+  let target=state.players[seat].name;
+  if(card===KWON_BLESSING_CARD&&blessings.length>1&&blessings.every(e=>e.amount===amount)){
+   if(effect!==blessings[0])continue;
+   target=blessings.map(e=>state.players[e.seat].name).join(', ');
+  }
   const source=card===undefined?state.event.title:face(card);
-  const item=el('li',state.players[seat].name+' · '+source+' 효과로 ');
+  const item=el('li',target+' · '+source+' 효과로 ');
   item.append(el('strong',stressEffect(amount)));
   if(state.exitRace)item.append(card===KWON_BLESSING_CARD?' · 비딩 결과와 무관하게 정산':' · 비딩 적중 시 반영');
   list.append(item);
@@ -1940,6 +1949,35 @@ function dropEmployeeBadge(dialog){
  dialog.addEventListener('close',remove);
  dialog.querySelector('.settlement-header').append(badge);
 }
+function appendOfficeReport(body,state,report){
+ if(!report)return;
+ if(report.news){
+  const news=el('p',undefined,'office-news');
+  news.append(el('b','사내 뉴스'),document.createTextNode(report.news));
+  body.append(news);
+ }
+ if(!report.reports.length&&!report.series)return;
+ const panel=el('details',undefined,'office-file');
+ const title=[report.reports.length?'퇴사자 인수인계서':'',report.series?'연속 전적 · '+report.series.games+'판':''].filter(Boolean).join(' / ');
+ panel.append(el('summary',title));
+ if(report.reports.length){
+  panel.append(el('small','이 탭에서 확인한 '+report.rounds+'개 라운드 정산 기준'));
+  for(const [heading,...lines] of report.reports){
+   const sheet=el('section');
+   sheet.append(el('strong',heading),...lines.map(line=>el('p',line)));
+   panel.append(sheet);
+  }
+ }
+ if(report.series){
+  panel.append(el('small','이 탭에서 같은 명단으로 한 판 더 · 닉네임 기준'));
+  for(const [index,row] of report.series.rows.entries()){
+   const score=el('p',undefined,'office-totals');
+   score.append(el('strong',state.players[index].name),el('span','퇴사 '+row.retired+'회 · 만년 PM '+row.pm+'회'));
+   panel.append(score);
+  }
+ }
+ body.append(panel);
+}
 function renderSettlement(state,title,players,freshSettlement,ranking,freshStamps){
  const dialog=$('settlement');
  const final=state.phase==='end';
@@ -1968,6 +2006,7 @@ function renderSettlement(state,title,players,freshSettlement,ranking,freshStamp
   $('settlement-kicker').textContent=state.round+'라운드';
   const body=$('settlement-breakdown');
   body.replaceChildren();
+  const report=officeReport(state,players,ranking.labels,label);
   const own=el('details');
   own.append(el('summary','내 정산 자세히'));
   if(mine)own.append(scoreCard(state,mine,mine.name,state.exitRace));
@@ -1975,6 +2014,7 @@ function renderSettlement(state,title,players,freshSettlement,ranking,freshStamp
    own.append(renderResignationReasons(state,[mine]));
   if(mine?.out&&state.phase==='score')own.append(el('p','퇴사 판정을 받았어요. 지금 자리에서 경기를 계속 관전할 수 있어요.','rule-hint'));
   if(mine)body.append(own);
+  appendOfficeReport(body,state,report);
   const others=$('settlement-other-scores');
   others.replaceChildren();
   $('settlement-others').open=false;
@@ -1992,6 +2032,11 @@ function renderSettlement(state,title,players,freshSettlement,ranking,freshStamp
     dialog.showModal();
     if(freshSettlement&&state.exitRace&&mine?.out&&!mine.left&&mine.stress>=state.stressLimit&&
      !state.spectating&&!document.hidden&&gameMotionAllowed())dropEmployeeBadge(dialog);
+    if(freshSettlement&&state.exitRace&&mine?.raceScore&&!mine.out&&!state.spectating&&
+     mine.stress<state.stressLimit-1&&mine.stress-mine.raceScore.change===state.stressLimit-1&&
+     !document.hidden&&gameMotionAllowed()){
+     unpack(dialog);playSound('door-close',.55);
+    }
     if(freshSettlement && notice && !document.hidden && gameMotionAllowed()){
      notice.animate([{backgroundColor:'#ffd45c',boxShadow:'inset 0 0 0 2px #b1801c'},{backgroundColor:'#fff2c6',boxShadow:'inset 0 0 0 0 transparent'}],{duration:850,easing:'ease-out'});
     }
@@ -2081,6 +2126,7 @@ $('settlement-rematch').onclick=()=>run(async()=>{
   const result=await request({type:'rematch',code,name:players[me].name,publicRoomAlias:sharedAlias});
   if(roomExitVersion!==version||s?.code!==code)return;
   if(result.phase!=='lobby'||result.code===code||result.me==null)throw Error('재경기 대기방을 확인할 수 없어요.');
+  linkReplay(code,result.code);
   returnToEntrance(false,true);
   accept(result);
   playSound('join');
@@ -2216,7 +2262,12 @@ function render(motion={}){
  const eventKey=s.event?s.code+':'+s.round+':'+s.event.id:null;
  updateEventPreview(s.event,s.round,s.code,motion.newRound);
  const tableCards=[], seatSources=new Map();
+ let sceneCue;
  const trackFlight=(entry,element,trick,fresh)=>{
+  if(fresh&&entry.card>=52&&!s.forfeitEnd&&!s.agreedRetirement){
+   const kind=cardScene(element,entry,animateCards);
+   if(kind==='halo'||(kind==='capture'&&!sceneCue))sceneCue=kind;
+  }
   if(animateCards)tableCards.push({entry,element,fresh,key:[s.code,s.round,trick,entry.seat,entry.card].join(':')});
  };
  const sidebar=$('round-sidebar'), roster=$('round-players');
@@ -2333,6 +2384,7 @@ function render(motion={}){
  seatSources.set(p.seat,avatar);
  if(['nobody','refusal'].includes(motion.moment)&&p.bid===0&&!p.left&&!p.out)item.classList.add('office-retreat');
  item.append(avatar,profile);
+ if(s.phase!=='lobby')decorateDesk(avatar,s,p,animateCards&&motion.freshSettlement);
  const playerName=el('strong',name(p.seat)+(p.seat===s.me?' (나)':''));
  const playerStatus=el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+stressValue(p.stress)+' / '+stressLimit,'person-status');
  playerName.title=playerName.textContent;
@@ -2675,6 +2727,8 @@ function render(motion={}){
    }},2450);
   }
  }
+ if(sceneCue&&!s.timedOut&&!motion.moment&&!motion.freshZeroBid)playSound(sceneCue,motion.trickResolved ? .93 : .38);
+ tableScenes(s,motion,tableArea,animateCards);
  const pick=watchPick(s);
  if(pick&&!revealing)box.append(pick);
  const hint=roundHint(s);
