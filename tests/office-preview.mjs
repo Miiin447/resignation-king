@@ -76,9 +76,12 @@ await page.route('**/*',async route=>{
 await page.addInitScript(()=>{
  localStorage.setItem('resignation-king-music-volume','0');
  window.sfx=[];window.lines=[];
+ const spoken=new WeakSet();
  const start=AudioBufferSourceNode.prototype.start;
  AudioBufferSourceNode.prototype.start=function(when,offset,...rest){
-  if(offset===undefined&&this.buffer?.duration>1.6&&this.buffer.duration<2.6){
+  const caption=document.querySelector('[data-voice]');
+  if(arguments.length===0&&this.buffer&&caption&&!spoken.has(caption)){
+   spoken.add(caption);
    const line={duration:this.buffer.duration,start:this.context.currentTime};
    window.lines.push(line);
    this.addEventListener('ended',()=>line.played=this.context.currentTime-line.start);
@@ -311,6 +314,7 @@ if(dub){
   await shot('line-'+kind);
   await page.waitForFunction(i=>lines[i]?.played!==undefined,i);
   const line=await page.evaluate(()=>lines.at(-1));
+  assert.equal(await page.evaluate(()=>lines.length),i+1);
   assert.ok(line.played>=line.duration-.04,kind);
   console.log(kind,line);await wait(320);
  };
