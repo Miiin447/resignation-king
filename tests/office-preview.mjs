@@ -311,6 +311,10 @@ if(!scenes){await cdp.send('Page.startScreencast',{format:'jpeg',quality:92,ever
 if(dub){
  const listen=async(kind,i)=>{
   await see('[data-voice="'+kind+'"]');
+  if(kind==='miss'){
+   assert.equal(await page.innerText('#settlement .missed-report'),'점심 회식은 없던 걸로 하죠.');
+   assert.equal(await page.innerText('[data-voice=miss]'),'전원 비딩 실패');
+  }
   await shot('line-'+kind);
   await page.waitForFunction(i=>lines[i]?.played!==undefined,i);
   const line=await page.evaluate(()=>lines.at(-1));

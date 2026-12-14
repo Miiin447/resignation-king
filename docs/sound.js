@@ -355,7 +355,7 @@ const voiceClips={
  hold:['office-hold.mp3?v=casual1','어… 이건 좀 이따 보죠.'],
  clock:['office-clock.mp3?v=casual1','그럼 저 먼저 갈게요.'],
  handoff:['office-handoff.mp3?v=casual1','어, 잠깐만요! 이것만 좀…'],
- miss:['office-miss.mp3?v=casual1','뭐야, 다 틀렸어?']
+ miss:['office-miss.mp3?v=lunch1','점심 회식은 없던 걸로 하죠.']
 };
 async function ensureEffects(){
  if(!stampContactBuffer)loadAudio('wood-stamp-contact.wav?v=wood1').then(buffer=>{stampContactBuffer=buffer}).catch(()=>{});
@@ -432,6 +432,10 @@ export function queueVoice(kind,event,current){
    const modal=document.querySelector('dialog[open]');
    const anchor=modal?.querySelector('#settlement-kicker')??modal??
     document.querySelector('.table-area .last-trick h3')??document.querySelector('.table-area')??document.body;
+   if(kind==='miss'){
+    const label=modal?.querySelector('.missed-report')?'전원 비딩 실패':line;
+    if(caption.textContent!==label)caption.textContent=label;
+   }
    if(caption.parentElement!==anchor)anchor.append(caption);
   }
   position();
