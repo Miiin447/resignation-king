@@ -140,7 +140,7 @@ document.addEventListener('click',event=>{
  if(cue!=='none')playInteractionSound(cue);
 },true);
 document.addEventListener('change',event=>{
- if(event.target.matches('select,input[type=radio]'))playInteractionSound('select');
+ if(event.target.matches('select,input[type=radio],#peer-review,#team-reward'))playInteractionSound('select');
 });
 document.addEventListener('cancel',()=>playSound('close'),true);
 volumeInput.addEventListener('change',previewSound);
@@ -240,6 +240,7 @@ const updatedEventArt={
  10:'./events/autonomy-approved-redraw.webp',
  11:'./events/organization-approved-face.webp',
  14:'./events/today-deadline-approved-clock.webp',
+ 34:'./events/34.webp',
 };
 function showCatalogGroup(){
  const group=$('catalog-group').value;
@@ -259,11 +260,9 @@ function showCatalogGroup(){
   const revisedText=((!s||s.fullBidRewardV1)?fullBidRewardCatalog[i]:null)??((!s||s.bidRewardV1)?bidRewardCatalog[i]:null)??((!s||s.balanceRulesV1)?balanceRulesCatalog[i]:null)??((!s||s.cardRulesV2)?cardRulesV2Catalog[i]:null)??((!s||s.rebalancedEvents)?rebalancedRaceEvents[i]:null);
   const effect=isEvent?((s?.event?.id===i?s.event.text:null)||revisedText||(showingRace()&&(raceEventText.get(usesPressure())??(usesPressure()?raceEvents:legacyRaceEvents))[i])||eventEntry[1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
   const item=el('article');
-  const art=isEvent&&i===34?eventTextArt():el('img');
-  if(art.tagName==='IMG'){
-   art.alt='';art.loading='lazy';
-   art.src=isEvent?(updatedEventArt[i]||'./events/'+i+'.webp?v='+(i===32?'leave-empty-seats1':'leave-laptop1')):cardArt[isSpecial?52+i:card];
-  }
+  const art=el('img');
+  art.alt='';art.loading='lazy';
+  art.src=isEvent?(updatedEventArt[i]||'./events/'+i+'.webp?v='+(i===32?'leave-empty-seats1':'leave-laptop1')):cardArt[isSpecial?52+i:card];
   item.append(art,isEvent?eventTitle('h3',i,title):el('h3',title));
   if((isEvent&&eventFlavor[i])||isSpecial)item.append(el('p',isEvent?eventFlavor[i]:specialFlavor[i],'card-flavor'));
   item.append(el('p',stressText(effect)));grid.append(item);
@@ -1397,11 +1396,6 @@ const specialRules = [
  '패배형 카드예요. 이 트릭에서 지면 스트레스 −2, 이기면 스트레스 +1이에요.',
 ];
 const eventImages=new Map();
-function eventTextArt(){
- const art=el('span','업무 담당','event-text-art');
- art.setAttribute('aria-hidden','true');
- return art;
-}
 function eventTitle(tag,id,title){
  const heading=el(tag);
  if(id===31){
@@ -1411,7 +1405,6 @@ function eventTitle(tag,id,title){
  return heading;
 }
 function eventIllustration(id,preview=false,animate=false){
- if(id===34)return eventTextArt();
  const image=el('img',undefined,preview?'event-preview-image':undefined);
  image.alt='';image.decoding='async';image.hidden=true;
  image.addEventListener('load',()=>{
