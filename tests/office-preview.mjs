@@ -12,6 +12,7 @@ import {dispatch} from '../supabase/functions/game/service.mjs';
 import {act,view,advanceSettlement} from '../supabase/functions/game/rules.mjs';
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH||'playwright');
 const legacy14=process.argv.includes('--legacy14');
+const paper=process.argv.includes('--paper');
 const event34=process.argv.includes('--event34')||legacy14;
 const eventId=legacy14?14:34;
 const variant=process.argv.find(x=>x.startsWith('--options='))?.split('=')[1];
@@ -23,7 +24,7 @@ const file=name=>path.join(out,prefix+'-'+name);
 const docs=fileURLToPath(new URL('../docs/',import.meta.url));
 const browser=await chromium.launch({env:{...process.env,CHROME_LOG_FILE:file('chrome.log')},executablePath:process.env.CHROME_PATH,headless:true,args:['--disable-background-networking','--disable-extensions']});
 try{
-const page=await browser.newPage({viewport:mobile?{width:412,height:915}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile&&event34,deviceScaleFactor:1,serviceWorkers:'block'});
+const page=await browser.newPage({viewport:mobile?{width:412,height:915}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile&&(event34||paper),deviceScaleFactor:1,serviceWorkers:'block'});
 page.setDefaultTimeout(6000);
 const errors=[];
 page.on('pageerror',e=>{errors.push(e.message);console.error(e)});
@@ -159,6 +160,17 @@ await page.goto('http://127.0.0.1:8732/');
 if(event34)assert.deepEqual(await page.evaluate(()=>sfx),[]);
 await page.fill('#nick',names[0]);await click('#confirm-nick');
 if(mobile)await click('[data-lobby-tab=create]');
+if(paper){
+ const checkSound=async selector=>{
+  await wait(300);await page.evaluate(()=>{sfx.length=0});
+  if(mobile)await page.locator(selector).first().tap();else await click(selector);
+  await wait(150);assert.deepEqual(await page.evaluate(()=>sfx.map(x=>x[1])),[4.55]);
+ };
+ await click('.sound-settings summary');
+ await checkSound('#game-motion');await checkSound('#game-motion');
+ await click('.sound-settings summary');await click('#music-list-open');
+ await checkSound('.music-exclude input');await page.keyboard.press('Escape');
+}
 if(event34){
  const toggle=async(id,method,audible=true)=>{
   const input=page.locator('#'+id);
@@ -262,6 +274,46 @@ if(event34){
 }else{
 await cdp.send('Page.startScreencast',{format:'jpeg',quality:92,everyNthFrame:1});
 const begin=await page.evaluate(()=>window.begin());
+if(paper){
+ await page.locator('.bid-choices button').first().click();
+ await click('.confirm-bid');await see('.bid-wait');
+ bids([0,1,1,1,1,1]);await see('.last-sheet');await shot('corner');
+ await click('.hand-cards [data-card="12"]');await see('.live-table');cards();
+ await see('#settlement[open] .missed-report');await shot('miss');
+ assert.equal(await page.locator('.exit-lanyard').count(),0);
+ await wait(900);
+ deal(2,[12,1,2,3,4,5]);s.players[0].stress=s.stressLimit-1;
+ await see('.office-review');await wait(850);
+ bids([1,1,1,1,1,1]);await see('.hand-cards .can-play');await wait(600);cards();
+ await see('.trick-victory-fresh');await wait(280);await shot('winner');
+ await see('.last-sheet .can-play');await wait(750);cards();
+ await see('#settlement[open] .exit-lanyard');await wait(170);await shot('badge');
+ assert.ok(s.players[0].out);
+ assert.equal(await page.locator('.missed-report').count(),0);
+ await wait(1400);assert.equal(await page.locator('.exit-lanyard').count(),0);
+ deal(6,[12,1,2,3,4,5]);await see('.hand-card-slot:nth-child(6)');await wait(900);
+ deal(7,[12,1,2,3,4,5]);await see('.hand-card-slot:nth-child(7)');
+ const slots=page.locator('.hand-card-slot');
+ const delays=await slots.evaluateAll(nodes=>nodes.map(n=>Math.round(1000*parseFloat(getComputedStyle(n).animationDelay))));
+ assert.deepEqual(delays,[0,43,87,130,173,217,260]);
+ await wait(850);
+ if(!mobile){
+  await slots.nth(3).hover();await wait(250);
+  const hoverTimes=()=>page.evaluate(()=>sfx.filter(x=>x[1]===1.49&&Math.abs(x[2]-.94)<.001).map(x=>x[0]));
+  const count=(await hoverTimes()).length;
+  for(let seat=1;seat<=3;seat++){
+   act(s,'P'+seat,{type:'bid',value:1});version++;await wait(1050);
+  }
+  assert.equal((await hoverTimes()).length,count);
+  const a=await slots.first().boundingBox(),b=await slots.last().boundingBox();
+  await page.mouse.move(a.x+5,a.y+a.height/2);
+  await page.mouse.move(b.x+b.width-5,b.y+b.height/2,{steps:14});
+  const times=(await hoverTimes()).slice(count);
+  console.log('sweep ms',times.map(t=>t-times[0]));
+  assert.ok(times.length&&times.every((t,i)=>!i||t-times[i-1]>=98));
+ }
+ await wait(500);
+}else{
 await shot('selection');
 await wait(650);
 await click('.confirm-bid');await see('.bid-wait');
@@ -299,6 +351,7 @@ for(let i=0;i<7;i++)cards();
 await see('#settlement.final-result[open]');await page.waitForFunction(()=>document.querySelector('#settlement-kicker').textContent==='7라운드');await shot('story');assert.equal(await page.locator('#settlement-ranking .ranking-list li').count(),6);
 assert.match(await page.innerText('#settlement-overview'),/서로 다른 내용/);
 await wait(1850);
+}
 const end=await page.evaluate(()=>Date.now());
 const audio=await page.evaluate(()=>finish());
 fs.writeFileSync(file('effects.webm'),Buffer.from(audio,'base64'));
@@ -314,7 +367,10 @@ for(let i=0;i<(end-begin)*.06;i++){
 }
 ff.stdin.end();assert.equal((await once(ff,'exit'))[0],0);
 assert.deepEqual(errors,[]);
-for(const rate of [.76,.79,1.42,.72])assert.ok(cues.some(c=>Math.abs(c[2]-rate)<.001&&c[3]>=420&&c[3]<620),'cue '+rate);
+if(paper){
+ assert.ok(cues.some(c=>c[1]===.4&&Math.abs(c[2]-1.34)<.001));
+ assert.ok(cues.some(c=>c[1]===.24&&Math.abs(c[2]-1.28)<.001));
+}else for(const rate of [.76,.79,1.42,.72])assert.ok(cues.some(c=>Math.abs(c[2]-rate)<.001&&c[3]>=420&&c[3]<620),'cue '+rate);
 }
 } catch(e){await page.screenshot({path:file('failure.png')});console.error(await page.locator('#error').textContent());throw e}
 }finally{await browser.close()}

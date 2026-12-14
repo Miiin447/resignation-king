@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {act,settle,view} from '../supabase/functions/game/rules.mjs';
 import {dispatch} from '../supabase/functions/game/service.mjs';
-import {officeMoment,officeLines} from '../docs/office-moments.mjs';
+import {officeMoment,officeLines,missedByAll} from '../docs/office-moments.mjs';
 import {raceBreakdown} from '../docs/race-summary.mjs';
 
 const flags={cardRulesV2:true,balanceRulesV1:true,allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true,deepGraceV1:true,specialCardsV3:true,outcomesV1:true};
@@ -11,6 +11,14 @@ function fixture(n=3,round=3){
  return {...flags,players,mode:'standard',exitRace:true,carryPressure:true,handGrowth:true,stressLimit:6,maxRounds:7,round,event:23,phase:'bid',trick:1,turn:0,table:[],order:players.map(p=>p.seat),history:[],winners:[]};
 }
 const read=s=>structuredClone(view(s,'P0'));
+test('incident report requires three scored misses and respects excused excess wins',()=>{
+ const two=[{bid:0,points:1},{bid:2,points:0}];
+ assert.equal(missedByAll(two),false);
+ assert.equal(missedByAll([...two,{bid:2,points:3}]),true);
+ for(const other of [{bid:2,points:3,raceScore:{excused:true}},{bid:0,points:0},{bid:null,points:1}]){
+  assert.equal(missedByAll([...two,other]),false);
+ }
+});
 const bid=(s,values,reviews=[])=>values.forEach((value,i)=>act(s,'P'+i,{type:'bid',value,review:reviews[i]},0));
 const play=(s,hand)=>hand.forEach(()=>act(s,'P'+s.turn,{type:'play',value:hand[s.turn]},0));
 function final(cards,event=23,points=2,goal=2,excuse=false){

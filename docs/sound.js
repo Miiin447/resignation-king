@@ -76,7 +76,8 @@ const effects = {
  'card-hover':[['click',.94,.34]],
  round:[['score',1.12,.84]],
  'round-end':[['scoreAlt',.96,.89]],
- trick:[['chimeAlt',1.24,.75]],
+ feed:[['click',.8,.29],['paperAlt',1.28,.42,.045],['paperAlt',1.13,.36,.17],['click',1.1,.26,.29]],
+ trick:[['click',.88,.45],['chime',1.34,.69,.045]],
  win:[['score',1,1]],
  'resign-win':[['scoreAlt',1,1,.19]],
  stress:[['stampAlt',.79,.81]],
@@ -497,7 +498,10 @@ export function soundForUpdate(previous,next,moment){
  const winCue=next.exitRace&&next.players[next.me]?.out?'resign-win':'win';
  const newSettlement=['score','end'].includes(next.phase)&&!['score','end'].includes(previous.phase)&&newTricks>oldTricks;
  if(moment)playSound(moment,ownBid ? .56 : .42);
- else if(newTricks>oldTricks)playSound(next.history.at(-1)?.voided?'blocked':'trick',.12);
+ else if(newTricks>oldTricks){
+  if(next.history.at(-1)?.voided)playSound('blocked',.12);
+  else playSound('trick',.41);
+ }
  if(!newSettlement){
   if(next.phase==='end'&&previous.phase!=='end')playSound(won?winCue:'end',.17);
   return;
