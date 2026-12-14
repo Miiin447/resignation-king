@@ -1,4 +1,4 @@
-import {officeMoment,officeOptions,officeLines,captions,reviewChoice,watchPick} from './office-moments.mjs?v=1';
+import {officeMoment,officeOptions,officeLines,captions,reviewChoice,watchPick,missedByAll} from './office-moments.mjs?v=paper-feed1';
 import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=event34';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js?v=teams-review1';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
@@ -10,7 +10,7 @@ import {cardArrivals,cardFlight,zeroBidBreak,wordTrapRecipient} from './card-arr
 import {pressStamp,stampContacts,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=studio-ten1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {queueRejection,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=studio-ten1';
+import {queueRejection,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=paper-feed1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -140,7 +140,7 @@ document.addEventListener('click',event=>{
  if(cue!=='none')playInteractionSound(cue);
 },true);
 document.addEventListener('change',event=>{
- if(event.target.matches('select,input[type=radio],#peer-review,#team-reward'))playInteractionSound('select');
+ if(event.target.matches('select,input[type=radio],#peer-review,#team-reward,#game-motion,.music-exclude input'))playInteractionSound('select');
 });
 document.addEventListener('cancel',()=>playSound('close'),true);
 volumeInput.addEventListener('change',previewSound);
@@ -946,6 +946,17 @@ $('chat-form').onsubmit=async event=>{
  }catch(error){playSound('blocked');$('chat-error').textContent=error.message}
  finally{button.disabled=false}
 };
+let lastHoverAt=-Infinity;
+function handHover(slot){
+ let entered=false;
+ slot.addEventListener('pointerleave',()=>{entered=false});
+ slot.addEventListener('pointermove',event=>{
+  if(entered||event.pointerType!=='mouse')return;
+  entered=true;
+  const now=performance.now();
+  if(now-lastHoverAt>=100&&playSound('card-hover'))lastHoverAt=now;
+ });
+}
 let trickRevealUntil=0;
 // Preserve the existing reveal window. The slowest arrival is 404ms, leaving
 // more than two seconds with the completed cards readable before the next view.
@@ -1919,6 +1930,16 @@ function settlementOverview(state,ranking,mine,freshStamps){
  overview.append(card);
  return overview;
 }
+function dropEmployeeBadge(dialog){
+ const badge=el('span',undefined,'exit-lanyard');
+ badge.setAttribute('aria-hidden','true');
+ badge.append(el('i'),el('b'));
+ const remove=()=>{badge.remove();dialog.removeEventListener('close',remove)};
+ badge.addEventListener('animationend',e=>{if(e.target===badge)remove()});
+ badge.addEventListener('animationcancel',remove);
+ dialog.addEventListener('close',remove);
+ dialog.querySelector('.settlement-header').append(badge);
+}
 function renderSettlement(state,title,players,freshSettlement,ranking,freshStamps){
  const dialog=$('settlement');
  const final=state.phase==='end';
@@ -1934,6 +1955,7 @@ function renderSettlement(state,title,players,freshSettlement,ranking,freshStamp
  const mine=players.find(player=>player.seat===state.me);
  $('settlement-overview').replaceChildren(settlementOverview(state,ranking,mine,freshStamps),
   ...officeLines(state).map(line=>el('p',line,'office-line')));
+ if(missedByAll(players))$('settlement-overview').prepend(el('p','전 직원 경위서 제출','missed-report'));
  const standings=$('settlement-ranking');
  const otherScores=$('settlement-other-scores');
  if(final&&standings.parentNode!==$('settlement-body'))$('settlement-overview').after(standings);
@@ -1968,6 +1990,8 @@ function renderSettlement(state,title,players,freshSettlement,ranking,freshStamp
   setTimeout(()=>{
    if(settlementKey===key && !dialog.open && !$('collection').open){
     dialog.showModal();
+    if(freshSettlement&&state.exitRace&&mine?.out&&!mine.left&&mine.stress>=state.stressLimit&&
+     !state.spectating&&!document.hidden&&gameMotionAllowed())dropEmployeeBadge(dialog);
     if(freshSettlement && notice && !document.hidden && gameMotionAllowed()){
      notice.animate([{backgroundColor:'#ffd45c',boxShadow:'inset 0 0 0 2px #b1801c'},{backgroundColor:'#fff2c6',boxShadow:'inset 0 0 0 0 transparent'}],{duration:850,easing:'ease-out'});
     }
@@ -2670,6 +2694,10 @@ function render(motion={}){
  warning.setAttribute('role','status');
  const row=el('div',undefined,handClass+(motion.newRound?' motion-deal':''));
  row.style.setProperty('--hand-count',s.trickCount??s.hand.length);
+ // Keep the original five-card cadence and finish longer deals in the same window.
+ const feedStep=260/Math.max(4,s.hand.length-1);
+ if(motion.newRound&&s.hand.length>1)playSound('feed');
+ if(choosingCard&&s.hand.length===1)row.classList.add('last-sheet');
  for(const c of s.hand){
   const allowed=s.phase==='choose'?!me.submitted:choosingCard&&s.legal.includes(c);
   const reason=choosingCard&&!allowed?blockedReason(s,c,symbols):'';
@@ -2688,9 +2716,8 @@ function render(motion={}){
   const slot=decorated===b?el('span'):decorated;
   if(slot!==decorated)slot.append(b);
   slot.classList.add('hand-card-slot');
-  slot.addEventListener('pointerenter',event=>{
-   if(event.pointerType==='mouse')playSound('card-hover');
-  });
+  if(motion.newRound)slot.style.setProperty('--feed-delay',row.childElementCount*feedStep+'ms');
+  handHover(slot);
   row.append(slot);
  }
  warning.id='card-play-warning';
