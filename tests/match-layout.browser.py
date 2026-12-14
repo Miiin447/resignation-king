@@ -20,6 +20,7 @@ parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parent
 parser.add_argument('--chrome', default=r'C:\Program Files\Google\Chrome\Application\chrome.exe')
 parser.add_argument('--output', type=Path)
 parser.add_argument('--observe', action='store_true')
+parser.add_argument('--color-scheme', choices=('light', 'dark'), default='light')
 args = parser.parse_args()
 docs = args.repo.resolve() / 'docs'
 if args.output:
@@ -73,7 +74,7 @@ class Fixture(http.server.SimpleHTTPRequestHandler):
 def exercise(browser, width, height, scale=1, reduced=False):
     context = browser.new_context(viewport={'width': width, 'height': height}, device_scale_factor=scale,
                                   has_touch=width <= 760 or height <= 430, is_mobile=width <= 760,
-                                  reduced_motion='reduce' if reduced else 'no-preference')
+                                  reduced_motion='reduce' if reduced else 'no-preference', color_scheme=args.color_scheme)
     context.route('**/*', lambda route: route.continue_() if route.request.url.startswith(origin) else route.abort())
     context.add_init_script("""
       localStorage.setItem('office-/--token','fixture');

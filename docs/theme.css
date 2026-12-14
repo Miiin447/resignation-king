@@ -1,0 +1,140 @@
+/* Only the new control has styling in the light theme; the existing artwork is never filtered. */
+.theme-setting {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  font-weight:650; font-size:13px; min-width:0;
+}
+.theme-setting select {
+  font:inherit; max-width:100%; min-width:0; padding:6px 7px;
+  border:1px solid var(--line); border-radius:6px; background:#fafbf8; color:#254e43;
+}
+.theme-setting select:focus-visible { outline:2px solid var(--theme-focus,#448d78); outline-offset:2px; }
+.match-theme-setting { margin:0 12px 12px; padding:8px 0 0; border-top:1px solid var(--line); }
+
+:root[data-theme="dark"] {
+  color-scheme:dark;
+  --theme-bg:#111c1b;
+  --theme-panel:#192826;
+  --theme-surface:#233633;
+  --theme-recess:#132320;
+  --theme-accent-surface:#29483e;
+  --theme-fg:#edf1e7;
+  --theme-muted:#b6c9be;
+  --theme-accent:#a7ebcb;
+  --theme-warn:#f9daa1;
+  --theme-danger:#ffb6b2;
+  --theme-focus:#85dfb8;
+  --line:#4b665e;
+  --green:#286a56;
+  color:var(--theme-fg);
+  background:var(--theme-bg);
+}
+
+[data-theme="dark"] body,
+[data-theme="dark"] body:has(#entrance:not([hidden])) {
+  color:var(--theme-fg); background:var(--theme-bg);
+}
+[data-theme="dark"] :is(header,body:has(#entrance:not([hidden])) header,.lobby-columns section,.create-room) {
+  border-color:var(--line);
+}
+[data-theme="dark"] .lobby-cover { background:#183b32; border-color:#44665a; }
+[data-theme="dark"] .lobby-controls,
+[data-theme="dark"] :is(.desk,.panel,#room-chat,#lobby-chat,dialog,.match-dialog,#collection,#lobby-guide,#settlement,#round-event-details) {
+  color:var(--theme-fg); background-color:var(--theme-panel); border-color:var(--line);
+}
+[data-theme="dark"] :is(details,.lobby-identity,.music-player,#table-chat,#settlement-footer,.settlement-footer,
+  .catalog-controls,.music-list-columns,.room-modes,.room-row,.directory #rooms>.meta,
+  .match-dialog-body,.chat-log,.lobby-feedback) {
+  color:var(--theme-fg); background-color:var(--theme-surface); border-color:var(--line);
+}
+[data-theme="dark"] :is(.sound-settings,.game-guide) { background:transparent; }
+[data-theme="dark"] .sound-settings > div {
+  color:var(--theme-fg); background:var(--theme-panel); border-color:var(--line);
+  box-shadow:0 .4rem 1rem #0008;
+}
+[data-theme="dark"] :is(.game-motion-setting,.theme-setting) { border-color:var(--line); }
+[data-theme="dark"] :is(input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),textarea,select),
+[data-theme="dark"] .lobby-identity input {
+  background:var(--theme-recess); color:var(--theme-fg); border-color:var(--line);
+}
+[data-theme="dark"] :is(input,textarea)::placeholder { color:var(--theme-muted); opacity:.9; }
+[data-theme="dark"] :is(input[type=range],input[type=checkbox],input[type=radio]) { accent-color:var(--theme-focus); }
+
+[data-theme="dark"] button:not(.playing-card):not(.event-card):not(.special-card) {
+  color:var(--theme-accent); background-color:var(--theme-surface); border-color:var(--line);
+}
+[data-theme="dark"] :is(.sound-settings summary,.sound-settings[open] summary,#sound-toggle,#open-collection,
+  body:has(#entrance:not([hidden])) #sound-toggle,.room-controls button:last-child,.catalog-filter select) {
+  color:var(--theme-accent); border-color:var(--line);
+}
+[data-theme="dark"] :is(.sound-settings[open] summary,#sound-toggle[aria-pressed=false]) { background:var(--theme-surface); }
+[data-theme="dark"] :is(#create,#settlement-next,.round-action .confirm-bid:enabled,
+  .bid-choices button[aria-pressed=true],.mobile-chat-tabs button[aria-pressed=true],#music-list button[aria-current=true],
+  .lobby-tabs button[aria-pressed=true],#game .previous-trick[aria-expanded=true]) {
+  color:#f4fff8; background:#2a6b56; border-color:#5ca58a;
+}
+[data-theme="dark"] :is(input,textarea,button,summary,select):focus-visible { outline-color:var(--theme-focus); }
+
+[data-theme="dark"] :is(#chat-log,#lobby-chat-log,#feedback-notes,#mobile-chat-body [role=log],
+  #entrance :is(#lobby-chat-log,#feedback-notes:not([hidden])),
+  #game[data-stage=match] .table-area,#game .play-arena .live-table,#game .table-area) {
+  color:var(--theme-fg); background:var(--theme-recess); border-color:var(--line);
+}
+[data-theme="dark"] :is(.person,.guide-modes > div,.lobby-identity,.bid-outcome,.chat-note,
+  #game[data-stage=match] .hand-area,#game .hand-area,#game .turn-banner,#round-sidebar .player-board,
+  .ranking-list li,.settlement-self,.trick-recap,#game .trick-recap,.trick-history-entry,
+  #mobile-chat-body [role=log] span,.music-list-item,.office-caption) {
+  color:var(--theme-fg); background:var(--theme-surface); border-color:var(--line);
+}
+[data-theme="dark"] :is(.mine,#game .my-turn,.my-score,.trick-result,.trick-status span,
+  .ranking-list .ranking-mine,.final-result .ranking-list .ranking-mine,
+  .create-room label:has(:checked),#settlement-rematch) {
+  color:var(--theme-accent); background:var(--theme-accent-surface); border-color:var(--line);
+}
+[data-theme="dark"] :is(.meta,.muted,header span,.played-by,.person-copy small,.person-status,
+  .trick-cards,.rule-hint,.match-hint,.bid-event-note,#game .bid-reveal-label,
+  .settlement-bid-short,.settlement-self small,.music-player .music-player-label,.music-player #music-track,
+  .room-row small,.create-room small,.hand-progress span,#collection .card-flavor,.office-caption small,
+  #settlement-others > summary,#settlement-breakdown > details > summary) { color:var(--theme-muted); }
+[data-theme="dark"] :is(.settlement-header,.mobile-chat-header) { color:var(--theme-fg); background:#244236; }
+[data-theme="dark"] :is(.settlement-self-stress b,.settlement-delta) { color:var(--theme-accent); }
+[data-theme="dark"] :is(.ranking-stress,.bid-badge,.bid-tally,.spectator-board,.settlement-bid-short) {
+  border-color:var(--line);
+}
+[data-theme="dark"] :is(.zero-outcome,.executive-badge,.trick-recap .recap-winner,.blessing-save,.leader-tag) {
+  color:var(--theme-warn); background:#4a3822; border-color:#80694a;
+}
+[data-theme="dark"] :is(.presence-note,.settlement-winners,.game-hint,.card-play-warning) { color:var(--theme-warn); }
+[data-theme="dark"] :is(#error,#chat-error,#lobby-chat-error,#settlement-error,#settlement-leave,#game .bot-remove) {
+  color:var(--theme-danger);
+}
+[data-theme="dark"] dialog::backdrop { background:#050a09c2; }
+/* Keep card faces, stamps, avatars and comic images in their original palette. */
+[data-theme="dark"] .comic-event { color:var(--theme-fg); background:var(--theme-panel); border-color:var(--line); }
+[data-theme="dark"] :is(.comic-caption small,.event .comic-caption .event-flavor) { color:var(--theme-muted); }
+/* Match and lobby accents that use their own light-mode colors. */
+[data-theme="dark"] :is(#entrance .lobby-columns > section,#entrance .lobby-columns > aside,
+  #current-round-event,#game .lobby-status,#game .bid-outcome,.music-list-columns,
+  #feedback-empty:not([hidden]),#lobby-notification-prompt:not([hidden]),
+  .resignation-reasons,.trick-recap .recap-winner) {
+  background-color:var(--theme-surface); color:var(--theme-fg); border-color:var(--line);
+}
+[data-theme="dark"] :is(#game .lobby-ready,#game .bot-actions button:first-child,
+  #game[data-stage=match][data-phase=play] .turn-instruction) {
+  background:var(--theme-accent-surface); color:var(--theme-accent); border-color:var(--line);
+}
+[data-theme="dark"] :is(#game[data-stage=match][data-phase=play] .trick-mast h2,
+  #game[data-stage=match][data-phase=play] .round-content > .trick-rule,
+  #game[data-stage=match][data-phase=play] .trick-status span,
+  .event-preview-caption p,.event-summary-trigger,#round-event-details .event-flavor,
+  #feedback-status,#feedback-guide,#feedback-notes time,#presence-aliases li span,
+  #entrance .lobby-presence,.ranking-stress) { color:var(--theme-muted); }
+[data-theme="dark"] :is(#game[data-stage=match][data-phase=play] .table-area .live-table,
+  #game[data-stage=match][data-phase=play] .play-arena .table-area) {
+  background:var(--theme-recess); color:var(--theme-fg);
+}
+[data-theme="dark"] :is(.final-result .ranking-winner,.trick-recap .recap-winner,.retirement-projection) {
+  background:#4a3822; color:#fff0c4; border-color:#80694a;
+}
+[data-theme="dark"] .final-result .ranking-winner .ranking-place { color:#fff0c4; }
+[data-theme="dark"] #game .bot-remove { background:#472d2c; color:var(--theme-danger); border-color:#8d5b58; }
+[data-theme="dark"] #game .bot-remove:hover { background:#573b39; }
