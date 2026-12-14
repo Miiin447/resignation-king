@@ -13,6 +13,7 @@ import {act,view,advanceSettlement} from '../supabase/functions/game/rules.mjs';
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH||'playwright');
 const legacy14=process.argv.includes('--legacy14');
 const paper=process.argv.includes('--paper');
+const scenes=process.argv.includes('--scenes');
 const event34=process.argv.includes('--event34')||legacy14;
 const eventId=legacy14?14:34;
 const variant=process.argv.find(x=>x.startsWith('--options='))?.split('=')[1];
@@ -24,7 +25,7 @@ const file=name=>path.join(out,prefix+'-'+name);
 const docs=fileURLToPath(new URL('../docs/',import.meta.url));
 const browser=await chromium.launch({env:{...process.env,CHROME_LOG_FILE:file('chrome.log')},executablePath:process.env.CHROME_PATH,headless:true,args:['--disable-background-networking','--disable-extensions']});
 try{
-const page=await browser.newPage({viewport:mobile?{width:412,height:915}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile&&(event34||paper),deviceScaleFactor:1,serviceWorkers:'block'});
+const page=await browser.newPage({viewport:mobile?{width:412,height:915}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile&&(event34||paper||scenes),deviceScaleFactor:1,serviceWorkers:'block'});
 page.setDefaultTimeout(6000);
 const errors=[];
 page.on('pageerror',e=>{errors.push(e.message);console.error(e)});
@@ -36,6 +37,10 @@ async function api(a){
   assert.equal(a.peerReview,reviewOn);assert.equal(a.teamReward,teamOn);
   await dispatch({create:async(c,state)=>{code=c;s=state;return true}},'P0',a);
   names.slice(1,variant&&!reviewOn?5:6).forEach((name,i)=>act(s,'P'+(i+1),{type:'join',name}));
+  version++;
+ }else if(scenes&&a.type==='rematch'){
+  await dispatch({get:async()=>({state:s,version}),create:async(c,state)=>{code=c;s=state;return true}},'P0',a);
+  names.slice(1).forEach((name,i)=>act(s,'P'+(i+1),{type:'join',name}));
   version++;
  }else if(['bot-add','bot-remove'].includes(a.type)){
   manageBot(s,s.players[0],a,version,Date.now());version++;
@@ -249,8 +254,14 @@ if(event34){
  assert.equal(await page.evaluate(()=>document.getAnimations().filter(x=>x.animationName?.startsWith('office-')).length),0);
  await wait(1050);
  assert.equal(await page.evaluate(()=>sfx.length),0);
+ assert.equal(await page.locator('.scene-flash').count(),0);
  await page.reload();await see('.hand-cards');assert.equal(await page.locator('.office-caption').count(),0);
  assert.equal(await page.getAttribute('#sound-toggle','aria-pressed'),'false');
+ deal(2,[57,1,2,3,4,5]);bids([1,1,1,1,1,1]);
+ await see('.hand-cards [data-card="57"]');await click('.hand-cards [data-card="57"]');
+ await see('.live-table');await wait(550);
+ assert.equal(await page.locator('.scene-flash').count(),0);
+ assert.equal(await page.evaluate(()=>sfx.length),0);
  await page.emulateMedia({reducedMotion:'no-preference'});
  await click('.sound-settings summary');await page.uncheck('#game-motion');await click('.sound-settings summary');
  assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameMotion),'off');
@@ -274,7 +285,66 @@ if(event34){
 }else{
 await cdp.send('Page.startScreencast',{format:'jpeg',quality:92,everyNthFrame:1});
 const begin=await page.evaluate(()=>window.begin());
-if(paper){
+if(scenes){
+ const setHands=hands=>s.players.forEach((p,i)=>p.hand=hands[i]);
+ const turn=()=>{
+  const p=s.players[s.turn];act(s,p.uid,{type:'play',value:p.hand[0]});version++;
+ };
+ const art=async kind=>{
+  await see('.scene-flash.art-'+kind);
+  await wait(295);await shot(kind);await wait(540);
+  if(kind==='halo')assert.equal(await page.locator('.trick-stress li').count(),1);
+ };
+ const score=async round=>{
+  await page.waitForFunction(r=>document.querySelector('#settlement').open&&document.querySelector('#settlement-kicker').textContent===r+'라운드',round);
+ };
+ s.players[0].stress=s.stressLimit-1;
+ s.players[1].stress=s.stressLimit-2;
+ bids([0,0,0,0,0,0]);await art('orbit');cards();
+ await see('.desk-props .packing');
+ await score(1);await see('.art-door');await shot('return');await wait(1200);
+ assert.match(await page.innerText('.office-news'),/짐 풀어/);
+ deal(2,[12,61,52,55,57,65]);
+ setHands([[12,0],[61,62],[52,63],[55,64],[57,60],[65,59]]);
+ await see('.office-review');bids([1,1,1,1,1,1]);await see('.hand-cards .can-play');
+ turn();await see('.live-table');
+ for(const kind of ['copy','chair','phone','capture','halo']){turn();await art(kind)}
+ await wait(2100);
+ const second=['hold','claim','chat','mail','clock'];
+ for(let i=0;i<6;i++){
+  const card=s.players[s.turn].hand[0];turn();
+  if(card===0)await wait(900);else await art(second[card===59?4:card===60?3:card-62]);
+ }
+ await score(2);await wait(600);
+ deal(3,[1,17,18,19,20,21]);
+ setHands([[1,12,25],[17,22,30],[18,23,31],[19,24,32],[20,26,33],[21,27,34]]);
+ await see('.office-review');bids([3,1,1,1,1,1]);await see('.hand-cards .can-play');
+ cards();await art('dump');await wait(2000);
+ cards();await see('.trick-victory-fresh');await wait(3000);
+ cards();await art('pile');await score(3);await wait(550);
+ deal(4,[12,1,2,3,4,5]);s.maxRounds=4;
+ s.players.forEach((p,i)=>{
+  p.stress=[5,3,-2,1,2,0][i];
+  p.hand=[0,13,26,39].map(n=>n+(i||12));
+ });
+ await see('.office-review');bids([4,1,1,1,1,1]);await see('.after-hours');await shot('sunset');
+ const sky=()=>page.locator('.after-hours').evaluate(e=>getComputedStyle(e).backgroundImage);
+ const sunset=await sky();assert.match(sunset,/radial-gradient/);
+ for(let i=0;i<4;i++){
+  cards();await see('.trick-victory-fresh');
+  if(i===2){await shot('night');assert.notEqual(await sky(),sunset)}
+  await wait(3000);
+ }
+ await score(4);await wait(650);await click('.office-file summary');
+ await page.locator('.office-file').evaluate(n=>n.scrollIntoView({block:'nearest'}));await shot('report');
+ assert.match(await page.innerText('.office-file'),/보류·호출 차단/);
+ await wait(1200);await click('#settlement-rematch');await see('.lobby-ready');
+ await page.getByRole('button',{name:'게임 시작',exact:true}).click();await see('.bid-choices');
+ s.maxRounds=1;bids([1,1,1,1,1,1]);await see('.hand-cards .can-play');cards();
+ await score(1);await click('.office-file summary');
+ assert.match(await page.innerText('.office-file'),/연속 전적 · 2판/);
+ await page.locator('.office-file').evaluate(n=>n.scrollIntoView({block:'nearest'}));await shot('series');await wait(1200);
+}else if(paper){
  await page.locator('.bid-choices button').first().click();
  await click('.confirm-bid');await see('.bid-wait');
  bids([0,1,1,1,1,1]);await see('.last-sheet');await shot('corner');
@@ -367,7 +437,10 @@ for(let i=0;i<(end-begin)*.06;i++){
 }
 ff.stdin.end();assert.equal((await once(ff,'exit'))[0],0);
 assert.deepEqual(errors,[]);
-if(paper){
+if(scenes){
+ assert.ok(cues.some(c=>c[1]===1.49&&Math.abs(c[2]-1.35)<.001));
+ assert.ok(cues.some(c=>c[1]===.4&&Math.abs(c[2]-.8)<.001));
+}else if(paper){
  assert.ok(cues.some(c=>c[1]===.4&&Math.abs(c[2]-1.34)<.001));
  assert.ok(cues.some(c=>c[1]===.24&&Math.abs(c[2]-1.28)<.001));
 }else for(const rate of [.76,.79,1.42,.72])assert.ok(cues.some(c=>Math.abs(c[2]-rate)<.001&&c[3]>=420&&c[3]<620),'cue '+rate);
