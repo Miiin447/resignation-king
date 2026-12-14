@@ -138,3 +138,30 @@
 [data-theme="dark"] .final-result .ranking-winner .ranking-place { color:#fff0c4; }
 [data-theme="dark"] #game .bot-remove { background:#472d2c; color:var(--theme-danger); border-color:#8d5b58; }
 [data-theme="dark"] #game .bot-remove:hover { background:#573b39; }
+
+/* Match the lobby selectors at the desktop breakpoint, including the #lobby-chat branch.
+   A lower-specificity surface here would leave the base ivory background behind light type. */
+:root[data-theme="dark"] #entrance .lobby-columns > :is(.create-room,.directory,#lobby-chat,.feedback-board) {
+  background:var(--theme-panel); color:var(--theme-fg); border-color:var(--line);
+}
+:root[data-theme="dark"] #entrance .lobby-columns > :is(.create-room,.directory,#lobby-chat,.feedback-board) h2 {
+  color:var(--theme-fg);
+}
+:root[data-theme="dark"] #entrance .create-room .office-options label {
+  background:var(--theme-surface); color:var(--theme-fg); border-color:var(--line);
+}
+:root[data-theme="dark"] #entrance .create-room .office-options label:has(:checked) {
+  background:var(--theme-accent-surface); color:var(--theme-accent); border-color:var(--line);
+}
+:root[data-theme="dark"] #entrance .office-options small {
+  color:var(--theme-muted);
+}
+:root[data-theme="dark"] #entrance .directory #rooms > .meta {
+  background:transparent; color:var(--theme-muted);
+}
+:root[data-theme="dark"] :is(#mobile-chat[open],#presence-dialog,#avatar-editor,#notification-help,#trick-history,#music-list-dialog,#teams-review-dialog) {
+  background:var(--theme-panel); color:var(--theme-fg); border-color:var(--line);
+}
+:root[data-theme="dark"] :is(.office-review,.last-trick,.match-dialog-body,.game-feedback,.feedback-entry) {
+  background:var(--theme-surface); color:var(--theme-fg); border-color:var(--line);
+}
