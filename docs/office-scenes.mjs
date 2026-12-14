@@ -82,5 +82,40 @@ export function cardScene(card,entry,enabled){
 }
 export function unpack(dialog){
  const host=dialog.querySelector('.settlement-header');
- flash(host,'door');flash(host,'bag');
+ transient(host,'filing');
+}
+
+export function portraitMood(stress,limit,retired,title){
+ if(retired)return 'free';
+ if(title==='임원 등기')return 'director';
+ if(!limit||stress<=0)return 'calm';
+ if(stress>=limit-1)return 'critical';
+ if(stress>=Math.ceil(limit*2/3))return 'high';
+ return stress>=Math.ceil(limit/3)?'tired':'calm';
+}
+export function expression(avatar,portrait,mood,custom){
+ avatar.dataset.mood=mood;
+ const row=['tired','high','critical','free','director'].indexOf(mood);
+ if(row<0)return;
+ if(!custom){
+  const face=document.createElement('span');
+  face.className='mood-face';
+  face.style.backgroundImage='url("./pm-avatars/moods-'+Math.floor(portrait/3)+'.webp")';
+  face.style.backgroundPosition=(portrait%3)*50+'% '+row*25+'%';
+  avatar.append(face);
+ }
+}
+export function transient(host,kind){
+ const art=document.createElement('span');
+ art.className='day-fx '+kind;
+ art.setAttribute('aria-hidden','true');
+ host.append(art);
+ const clear=()=>art.remove();
+ art.onanimationend=e=>{if(e.target===art)clear()};
+ art.onanimationcancel=clear;
+ setTimeout(clear,3500);
+}
+export function shiftStart(s){
+ if(s.round===1)return 'blinds';
+ if(s.maxRounds&&s.round===Math.floor(s.maxRounds/2)+1)return 'lunch';
 }

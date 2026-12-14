@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {roundRecord,winScene,streak,headline,nextSeries,officeReport,linkReplay} from '../docs/office-report.mjs';
-import {deskState,specialScene,windowLight} from '../docs/office-scenes.mjs';
+import {deskState,specialScene,windowLight,portraitMood,shiftStart} from '../docs/office-scenes.mjs';
 
 const trick=(winner=0)=>({winner,table:[{seat:0,card:1},{seat:1,card:23},{seat:2,card:41}]});
 test('the painted window follows the shown trick, including round results',()=>{
@@ -82,4 +82,21 @@ test('reopening does not add games, only an explicit rematch carries public tota
   s.code='C';assert.equal(report().series.games,1);
   s.agreedRetirement=true;assert.equal(report(),undefined);
  }finally{if(old)globalThis.sessionStorage=old;else delete globalThis.sessionStorage}
+});
+
+test('stress portraits follow public stress and official outcomes',()=>{
+ assert.deepEqual([-1,0,1,2,3,4,5].map(x=>portraitMood(x,6)),['calm','calm','calm','tired','tired','high','critical']);
+ for(const limit of [3,5,6,10]){
+  assert.equal(portraitMood(limit-1,limit),'critical');
+  assert.equal(portraitMood(limit,limit,true),'free');
+  assert.equal(portraitMood(-3,limit,false,'임원 등기'),'director');
+  assert.equal(portraitMood(-3,limit,false,'임원 후보'),'calm');
+ }
+});
+test('day scenes occur only at opening and first afternoon round',()=>{
+ for(const maxRounds of [3,4,5,7,10]){
+  const shifts=Array.from({length:maxRounds},(_,i)=>shiftStart({round:i+1,maxRounds}));
+  assert.deepEqual(shifts.filter(Boolean),['blinds','lunch']);
+  assert.equal(shifts.indexOf('lunch'),Math.floor(maxRounds/2));
+ }
 });
