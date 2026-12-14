@@ -2283,3 +2283,7 @@ html[data-game-motion=off] .score-act { display:none; }
 @media(max-width:700px){
  #round-players .person:has(.vacated) .person-status::before { content:''; display:inline-block; width:22px; height:16px; vertical-align:middle; margin-right:4px; background:url(office-after.webp) 0 100%/200% 200%; }
 }
+
+#music-list-dialog .music-pool { display:flex; flex:none; align-items:center; gap:8px; padding:7px 0; font-size:13px; cursor:pointer; }
+#instrumental-only { width:17px; height:17px; margin:0; padding:0; accent-color:#235847; }
+#music-list li[hidden] { display:none; }
