@@ -76,7 +76,7 @@
 
 [data-theme="dark"] :is(#chat-log,#lobby-chat-log,#feedback-notes,#mobile-chat-body [role=log],
   #entrance :is(#lobby-chat-log,#feedback-notes:not([hidden])),
-  #game[data-stage=match] .table-area,#game .play-arena .live-table,#game .table-area) {
+  #game .table-area:not([data-light]),#game .table-area:not([data-light]) .live-table) {
   color:var(--theme-fg); background:var(--theme-recess); border-color:var(--line);
 }
 [data-theme="dark"] :is(.person,.guide-modes > div,.lobby-identity,.bid-outcome,.chat-note,
@@ -128,8 +128,8 @@
   .event-preview-caption p,.event-summary-trigger,#round-event-details .event-flavor,
   #feedback-status,#feedback-guide,#feedback-notes time,#presence-aliases li span,
   #entrance .lobby-presence,.ranking-stress) { color:var(--theme-muted); }
-[data-theme="dark"] :is(#game[data-stage=match][data-phase=play] .table-area .live-table,
-  #game[data-stage=match][data-phase=play] .play-arena .table-area) {
+[data-theme="dark"] :is(#game[data-stage=match][data-phase=play] .table-area:not([data-light]) .live-table,
+  #game[data-stage=match][data-phase=play] .play-arena .table-area:not([data-light])) {
   background:var(--theme-recess); color:var(--theme-fg);
 }
 [data-theme="dark"] :is(.final-result .ranking-winner,.trick-recap .recap-winner,.retirement-projection) {
