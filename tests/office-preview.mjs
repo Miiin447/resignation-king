@@ -12,6 +12,7 @@ import {dispatch} from '../supabase/functions/game/service.mjs';
 import {act,view,advanceSettlement} from '../supabase/functions/game/rules.mjs';
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH||'playwright');
 const legacy14=process.argv.includes('--legacy14');
+const hold=process.argv.includes('--hold');
 const paper=process.argv.includes('--paper');
 const scenes=process.argv.includes('--scenes');
 const event34=process.argv.includes('--event34')||legacy14;
@@ -296,7 +297,33 @@ if(event34){
  assert.deepEqual(errors,[]);console.log('PASS mute, reduced motion, refresh, reconnect, duplicate, saved pick');
 }else{
 if(!scenes){await cdp.send('Page.startScreencast',{format:'jpeg',quality:92,everyNthFrame:1});begin=await page.evaluate(()=>window.begin())}
-if(scenes){
+if(hold){
+ const play=()=>{const p=s.players[s.turn];act(s,p.uid,{type:'play',value:p.hand[0]});version++};
+ const ink=page.locator('.hold-stamp');
+ const tool=ink.locator('[data-grip=hold]');
+ deal(2,[12,1,62,3,4,5]);await see('.office-review');
+ bids([1,1,1,1,1,1]);await see('.hand-cards .can-play');
+ play();play();await see('.live-table .trick-entry:nth-child(2)');await wait(650);
+ play();await tool.waitFor({state:'attached'});await wait(540);
+ await page.screenshot({path:file('press.png')});
+ await wait(550);await shot('held');
+ const fits=()=>ink.evaluate(n=>{
+  const r=n.getBoundingClientRect(),c=n.parentElement.querySelector('.playing-card').getBoundingClientRect();
+  return r.left>=c.left&&r.right<=c.right&&r.top>=c.top&&r.bottom<=c.bottom&&n.offsetHeight<parseFloat(getComputedStyle(n).lineHeight)*2;
+ });
+ assert.ok(await fits());
+ assert.equal(await ink.count(),1);
+ assert.equal(await page.locator('.live-table .trick-entry:first-child .hold-stamp').count(),1);
+ cards();await see('.last-trick .hold-stamp');await wait(880);await shot('result');assert.ok(await fits());
+ await see('.previous-trick');await click('.previous-trick');await shot('recap');
+ assert.equal(await page.locator('.trick-recap li:first-child .hold-record').count(),1);
+ await click('.trick-recap button');
+ await page.getByRole('button',{name:'트릭 기록',exact:true}).click();
+ await see('#trick-history-body .hold-record');await page.keyboard.press('Escape');
+ deal(3,[12,59,62,3,4,5]);await see('.office-review');bids([1,1,1,1,1,1]);await see('.hand-cards');
+ play();play();play();await see('.live-table .trick-entry:nth-child(3)');assert.equal(await ink.count(),0);
+ cards();await see('.last-trick');assert.equal(await ink.count(),0);
+}else if(scenes){
  const setHands=hands=>s.players.forEach((p,i)=>p.hand=hands[i]);
  const turn=()=>{
   const p=s.players[s.turn];act(s,p.uid,{type:'play',value:p.hand[0]});version++;
@@ -469,7 +496,7 @@ for(let i=0;i<(end-begin)*.06;i++){
 }
 ff.stdin.end();assert.equal((await once(ff,'exit'))[0],0);
 assert.deepEqual(errors,[]);
-if(scenes){
+if(hold){console.log('PASS hold')}else if(scenes){
  for(const rate of [1.52,2.17,1.32,1.67])assert.ok(cues.some(c=>Math.abs(c[2]-rate)<.001),'missing '+rate);
  assert.ok(cues.some(c=>c[1]===1.49&&Math.abs(c[2]-1.35)<.001));
  assert.ok(cues.some(c=>c[1]===.4&&Math.abs(c[2]-.8)<.001));
