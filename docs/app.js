@@ -1437,6 +1437,7 @@ function eventPanel(id, title, rule, round){
  const label=([20,28,30].includes(id)?'팀장':id<16||id===25||id===26||id===29||id>=31?'대표':'부대표')+' 이벤트';
  text.append(el('small',round?round+'라운드 · '+label:label),
   eventTitle(round?'h2':'strong',id,title));
+ if(eventFlavor[id])text.append(el('p',eventFlavor[id],'event-flavor'));
  text.append(el('p',stressText(rule)));
  card.append(img,text);return card;
 }
