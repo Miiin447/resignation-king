@@ -1,5 +1,5 @@
 import {officeMoment,officeOptions,officeLines,captions,reviewChoice,watchPick} from './office-moments.mjs?v=1';
-import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=ai-thought2';
+import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=event34';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js?v=teams-review1';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=hair-mask1';
@@ -1437,6 +1437,7 @@ function eventPanel(id, title, rule, round){
  const label=([20,28,30].includes(id)?'팀장':id<16||id===25||id===26||id===29||id>=31?'대표':'부대표')+' 이벤트';
  text.append(el('small',round?round+'라운드 · '+label:label),
   eventTitle(round?'h2':'strong',id,title));
+ if(eventFlavor[id])text.append(el('p',eventFlavor[id],'event-flavor'));
  text.append(el('p',stressText(rule)));
  card.append(img,text);return card;
 }
