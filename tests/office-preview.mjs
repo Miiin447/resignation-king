@@ -297,11 +297,18 @@ if(scenes){
  };
  const score=async round=>{
   await page.waitForFunction(r=>document.querySelector('#settlement').open&&document.querySelector('#settlement-kicker').textContent===r+'라운드',round);
+  const board=page.locator('.settled-arena .table-area');
+  const light=await board.getAttribute('data-light');
+  assert.equal(await page.getAttribute('#settlement','data-light'),light);
+  for(const node of [board,page.locator('.settlement-header')]){
+   assert.ok((await node.evaluate(n=>getComputedStyle(n).backgroundImage)).includes('window-'+light+'.webp'));
+  }
+  assert.equal(await board.locator('.last-trick .playing-card').count(),6);
  };
  s.players[0].stress=s.stressLimit-1;
  s.players[1].stress=s.stressLimit-2;
  bids([0,0,0,0,0,0]);await art('orbit');cards();
- await see('.desk-props .packing');
+ await see('.desk-props .packing');await shot('morning-score');
  await score(1);await see('.art-door');await shot('return');await wait(1200);
  assert.match(await page.innerText('.office-news'),/짐 풀어/);
  deal(2,[12,61,52,55,57,65]);
@@ -329,10 +336,11 @@ if(scenes){
  });
  await see('.office-review');bids([4,1,1,1,1,1]);await see('.after-hours');await shot('sunset');
  const sky=()=>page.locator('.after-hours').evaluate(e=>getComputedStyle(e).backgroundImage);
- const sunset=await sky();assert.match(sunset,/radial-gradient/);
+ const sunset=await sky();assert.match(sunset,/window-sunset/);
  for(let i=0;i<4;i++){
   cards();await see('.trick-victory-fresh');
-  if(i===2){await shot('night');assert.notEqual(await sky(),sunset)}
+  if(i===2){await shot('night');assert.match(await sky(),/window-night/)}
+  if(i===3){await shot('night-score');assert.match(await sky(),/window-night/)}
   await wait(3000);
  }
  await score(4);await wait(650);await click('.office-file summary');
@@ -361,6 +369,16 @@ if(scenes){
  assert.ok(s.players[0].out);
  assert.equal(await page.locator('.missed-report').count(),0);
  await wait(1400);assert.equal(await page.locator('.exit-lanyard').count(),0);
+ await click('#settlement-next');await see('.settled-arena .last-trick');
+ await page.emulateMedia({colorScheme:'dark'});
+ const settledBoard=page.locator('.settled-arena .table-area');
+ assert.match(await settledBoard.evaluate(el=>getComputedStyle(el).backgroundImage),/window-morning/);
+ assert.equal(await settledBoard.locator('.playing-card').count(),6);
+ await shot('after-close');
+ await page.getByRole('button',{name:'정산 다시 보기',exact:true}).click();
+ await see('#settlement[open]');
+ assert.equal(await page.locator('.exit-lanyard,.scene-flash').count(),0);
+ await page.emulateMedia({colorScheme:'light'});
  deal(6,[12,1,2,3,4,5]);await see('.hand-card-slot:nth-child(6)');await wait(900);
  deal(7,[12,1,2,3,4,5]);await see('.hand-card-slot:nth-child(7)');
  const slots=page.locator('.hand-card-slot');

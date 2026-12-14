@@ -1,5 +1,5 @@
 import {officeReport,linkReplay} from './office-report.mjs?v=1';
-import {decorateDesk,tableScenes,cardScene,unpack} from './office-scenes.mjs?v=1';
+import {decorateDesk,tableScenes,cardScene,unpack,windowLight} from './office-scenes.mjs?v=paint1';
 import {officeMoment,officeOptions,officeLines,captions,reviewChoice,watchPick,missedByAll} from './office-moments.mjs?v=paper-feed1';
 import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=event34';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js?v=teams-review1';
@@ -1982,6 +1982,7 @@ function renderSettlement(state,title,players,freshSettlement,ranking,freshStamp
  const dialog=$('settlement');
  const final=state.phase==='end';
  dialog.classList.toggle('final-result',final);
+ dialog.dataset.light=windowLight(state,state.history.length);
  const again=$('settlement-rematch');
  again.hidden=!final||state.spectating||!state.players[state.me]||state.players[state.me].left||
   (state.players.some(p=>p.bot)&&state.players.filter(p=>!p.bot&&!p.left&&!p.timedOut).length<3);
@@ -2505,7 +2506,8 @@ function render(motion={}){
   box.append(el('p','이번 라운드 이벤트 · '+s.event.title+'　/　첫 선: '+starter.name+(starter.left?' (자동)':''),'first-lead-note'));
  }
  if(s.phase==='choose')heading(retiredWatching?'다른 참가자가 카드를 고르는 중':s.event.id===11?'오른쪽에 건넬 한 장':'공개할 한 장');
- const arena=s.phase==='play'||reviewing?el('div',undefined,'play-arena'):null;
+ const settledTable=['score','end'].includes(s.phase)&&!s.forfeitEnd&&!s.agreedRetirement&&s.history.length>0;
+ const arena=s.phase==='play'||reviewing||settledTable?el('div',undefined,'play-arena'):null;
  const tableArea=arena?el('div',undefined,'table-area'):box;
  const handArea=s.hand.length&&!me.out?el('div',undefined,'hand-area'):box;
  if(s.phase==='play'||reviewing){
@@ -2633,7 +2635,11 @@ function render(motion={}){
  });
  if(results.length && (['play','teams-review','bid-revision'].includes(s.phase) || (!s.forfeitEnd&&!s.agreedRetirement && ['score','end'].includes(s.phase)))){
   const last=s.history.at(-1);
-  if(revealing||reviewing){
+  if(settledTable){
+   arena.classList.add('settled-arena');
+   arena.append(tableArea);box.append(arena);
+  }
+  if(revealing||reviewing||settledTable){
    const result=el('section',undefined,'last-trick');
    const title=el('h3',reviewing?'트릭 결과':'직전 트릭');
    const effects=motion.trickResolved?triggeredEffects(last,s):[];
