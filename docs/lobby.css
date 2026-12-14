@@ -1911,3 +1911,140 @@ html[data-game-motion=on] .last-sheet .playing-card::after {
 }
 @keyframes badge-away { 0%,85% { opacity:1; } 100% { opacity:0; } }
 html[data-game-motion=off] .exit-lanyard { display:none; }
+
+/* Public office vignettes stay inside the painted surface, never in the input path. */
+.office-art {
+ --paper:#fff3cf; --pen:#244b43;
+ display:block; color:var(--pen); background:var(--paper); pointer-events:none;
+ border-radius:25%; aspect-ratio:1; box-shadow:0 2px 5px #10201842,inset 0 0 0 1px #fff8;
+}
+.office-art svg {
+ width:100%; height:100%; display:block; fill:none; stroke:currentColor; stroke-width:2.2;
+ stroke-linejoin:round; stroke-linecap:round; padding:8%; box-sizing:border-box;
+}
+.art-phone,.art-hold,.art-door { --paper:#ffe3cd; --pen:#a03124; }
+.art-chat,.art-copy { --paper:#ece4ff; --pen:#48439a; }
+.art-halo,.art-bag,.art-pile { --paper:#ffe09b; --pen:#714320; }
+.art-plant,.art-claim { --paper:#dcf1cb; --pen:#225c45; }
+.scene-flash {
+ position:absolute; z-index:3; width:clamp(26px,57%,65px); left:50%; top:47%;
+ translate:-50% -50%; animation:office-in-out .94s .37s both; opacity:0;
+}
+@keyframes office-in-out {
+ 0% { opacity:0; scale:.6; }
+ 16% { opacity:1; scale:1.08; }
+ 28%,72% { opacity:1; scale:1; }
+ 100% { opacity:0; scale:.85; }
+}
+.scene-flash svg { animation:office-pulse .65s .43s both; }
+@keyframes office-pulse { 35% { scale:1.12; } }
+.scene-flash.art-phone svg { animation:phone-ring .105s .43s 6; }
+@keyframes phone-ring { 25% { rotate:-14deg; } 75% { rotate:14deg; } }
+.art-chair svg { animation:roll-back .65s .48s both; }
+@keyframes roll-back { to { translate:27% -8%; rotate:8deg; scale:.75; } }
+.scene-flash.art-capture { background:#ffffffdf; animation:shutter .68s .36s both; }
+@keyframes shutter { 0% { opacity:0; scale:1.45; } 22%,70% { opacity:1; scale:1; box-shadow:0 0 0 4px white; } 100% { opacity:0; } }
+.art-clock::after {
+ content:""; position:absolute; left:48%; top:24%; width:5%; height:27%; border-radius:4px;
+ background:currentColor; box-shadow:0 0 0 0 currentColor; transform-origin:bottom; animation:six-pm .52s .43s both;
+}
+.art-clock::before {
+ content:""; position:absolute; left:48%; top:50%; width:5%; height:19%; background:currentColor; border-radius:4px;
+}
+@keyframes six-pm { from { rotate:-145deg; } to { rotate:0deg; } }
+.art-mail::after {
+ content:""; position:absolute; right:8%; top:12%; width:32%; aspect-ratio:1; border-radius:50%;
+ background:radial-gradient(circle at 50% 36%,white 0 21%,transparent 23%),radial-gradient(ellipse at 50% 96%,white 0 32%,transparent 34%),#ac4430;
+ animation:mail-out .55s .62s both;
+}
+@keyframes mail-out { to { translate:95% -76%; rotate:35deg; opacity:0; } }
+.art-copy svg { animation:duplicate-sheet .55s .48s both; }
+@keyframes duplicate-sheet { from { translate:-13% 14%; } to { translate:8% -7%; filter:drop-shadow(-4px 4px 0 #6553b86b); } }
+.art-hold svg { animation:pause-press .48s .43s both; }
+@keyframes pause-press { from { scale:1.4; } 48% { scale:.8; } }
+.art-claim svg { animation:raise-flag .55s .43s both; }
+@keyframes raise-flag { from { translate:0 30%; rotate:-24deg; } }
+.art-chat svg { animation:chat-bump .32s .45s 2; }
+@keyframes chat-bump { 50% { translate:0 -13%; } }
+.art-halo {
+ background:radial-gradient(ellipse,#fffbe6,#ffdf81); border-radius:50%;
+ box-shadow:0 0 0 3px #ffcf56,0 0 15px 7px #ffea80; animation-duration:1.22s;
+}
+.art-halo svg { animation:grace .8s .4s both; }
+@keyframes grace { 50% { translate:0 -10%; filter:drop-shadow(0 0 4px white); } }
+.scene-flash:is(.art-pile,.art-dump) { animation-delay:.6s; animation-duration:1.22s; }
+.scene-flash i {
+ position:absolute; width:33%; height:43%; left:var(--sheet-x); top:0; rotate:var(--tilt);
+ border:1px solid #766340; border-radius:1px; background:repeating-linear-gradient(#fffbea 0 3px,#ab9d85 3px 4px);
+ animation:fly-sheet .58s ease-in both;
+}
+@keyframes fly-sheet {
+ from { translate:-50% -125%; opacity:0; }
+ 30%,70% { opacity:1; }
+ to { translate:-50% 110%; rotate:0deg; opacity:0; }
+}
+.scene-flash:is(.art-pile,.art-dump) svg { animation:paper-rain .28s .78s 3 both; }
+@keyframes paper-rain { from { translate:0 -50%; rotate:-18deg; opacity:.2; } to { translate:0 5%; } }
+#round-players .desk-props {
+ position:absolute; inset:auto 0 0; display:flex; justify-content:flex-end;
+ pointer-events:none; gap:1px;
+}
+.desk-props .office-art { width:44%; max-width:25px; box-shadow:0 0 0 1px #31513c44; position:relative; }
+.desk-props svg { stroke-width:2.7; }
+.desk-props [data-count]::after {
+ content:attr(data-count); position:absolute; bottom:60%; right:0; background:#944731;
+ color:white; border-radius:4px; font:700 9px/11px system-ui; padding:0 2px;
+}
+#round-players .desk-props:has(.art-bag) { transform:rotate(-9deg); }
+#round-players .desk-props .art-bag { width:52%; }
+html[data-game-motion=on] .desk-props .packing { animation:pack-up .62s .45s both; }
+@keyframes pack-up {
+ from { translate:-55% 105%; rotate:-25deg; }
+ 65% { translate:0 -20%; rotate:12deg; }
+ to { translate:0 0; rotate:0deg; }
+}
+#game .table-area:has(.art-orbit) { position:relative; }
+.scene-flash.art-orbit { width:22px; top:17%; animation:lost-paper 1.35s .35s both; }
+@keyframes lost-paper {
+ 0% { opacity:0; translate:-140% -50%; }
+ 20% { opacity:1; translate:-115% -82%; rotate:25deg; }
+ 50% { opacity:1; translate:180% -50%; rotate:185deg; }
+ 80% { opacity:1; translate:-50% -14%; rotate:340deg; }
+ 100% { opacity:0; translate:-145% -50%; rotate:385deg; }
+}
+.settlement-header .scene-flash { top:50%; left:auto; right:7%; width:40px; translate:0 -50%; animation-delay:.14s; }
+.settlement-header .art-bag { width:25px; right:calc(7% + 44px); top:62%; }
+.settlement-header .art-bag svg { animation:unpack .55s .27s both; }
+@keyframes unpack { from { translate:45% -44%; rotate:24deg; } 76% { translate:0 8%; } }
+.art-door svg { animation:office-slam .4s .28s both; transform-origin:left; }
+@keyframes office-slam { from { transform:perspective(70px) rotateY(72deg); } 80% { transform:rotateY(-12deg); } }
+#game[data-stage=match][data-phase] > .round-action .play-arena .table-area.after-hours {
+ position:relative; isolation:isolate;
+ background:radial-gradient(circle at 90% 16%,#ffdc96 0 9px,#f5ac6560 10px,transparent 38px),
+ linear-gradient(#514060,#975542 55%,#413044);
+ box-shadow:inset 0 0 0 4px #221d3555,inset 0 0 0 5px #efcc984d;
+}
+#game[data-stage=match][data-phase] > .round-action .play-arena .table-area.after-hours.night {
+ background:radial-gradient(circle at 92% 12%,#ffe3a8 0 5px,transparent 6px),
+ radial-gradient(circle at 7% 18%,#ffe5a0 0 1px,transparent 2px),linear-gradient(#152340,#344966);
+}
+#game[data-stage=match][data-phase] > .round-action .play-arena .after-hours .live-table { background:transparent; }
+.after-hours::before {
+ content:""; position:absolute; inset:auto 5px 5px; height:36%; z-index:-1; pointer-events:none;
+ background:repeating-linear-gradient(90deg,#162136 0 6px,transparent 6px 9px),
+ repeating-linear-gradient(#162136 0 6px,#baa16e 6px 8px); opacity:.43;
+ clip-path:polygon(0 35%,8% 35%,8% 4%,13% 4%,13% 32%,19% 32%,19% 65%,27% 65%,27% 49%,33% 49%,33% 78%,66% 78%,66% 56%,73% 56%,73% 35%,79% 35%,79% 60%,87% 60%,87% 12%,93% 12%,93% 42%,100% 42%,100% 100%,0 100%);
+}
+#round-players .vacated :is(img,canvas,.eye-shadow) { opacity:0; }
+#round-players .vacated .desk-props { inset:0; align-items:flex-start; justify-content:center; }
+#round-players .vacated .art-plant { width:60%; }
+#game .table-area.after-hours .table-heading { color:#fff6df; }
+.office-news { margin:8px 0 0; font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+.office-news b { color:#176351; margin-right:7px; }
+.office-file section { margin:8px 0; padding:8px 10px; border-inline-start:3px solid #d9b572; background:#c1933b12; }
+.office-file p,.office-file small { margin:4px 0; font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+.office-file small { display:block; opacity:.85; }
+.office-totals { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+[data-theme=dark] .office-news b { color:#a0e5ce; }
+[data-theme=dark] #settlement-breakdown .office-file summary { color:#e2f3e7; }
+html[data-game-motion=off] .scene-flash { display:none; }
