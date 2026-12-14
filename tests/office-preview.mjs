@@ -12,6 +12,7 @@ import {dispatch} from '../supabase/functions/game/service.mjs';
 import {act,view,advanceSettlement} from '../supabase/functions/game/rules.mjs';
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH||'playwright');
 const legacy14=process.argv.includes('--legacy14');
+const stories=process.argv.includes('--stories');
 const hold=process.argv.includes('--hold');
 const paper=process.argv.includes('--paper');
 const scenes=process.argv.includes('--scenes');
@@ -270,7 +271,7 @@ if(event34){
  s.players[0].stress=5;
  bids([1,1,1,1,1,1]);
  await see('#round-players [data-mood=critical] canvas[data-ready]');
- assert.equal(await page.locator('.day-fx').count(),0);
+ assert.equal(await page.locator('.day-fx,.office-reaction').count(),0);
  await see('.hand-cards [data-card="57"]');await click('.hand-cards [data-card="57"]');
  await see('.live-table');await wait(550);
  assert.equal(await page.locator('.scene-flash').count(),0);
@@ -297,14 +298,44 @@ if(event34){
  assert.deepEqual(errors,[]);console.log('PASS mute, reduced motion, refresh, reconnect, duplicate, saved pick');
 }else{
 if(!scenes){await cdp.send('Page.startScreencast',{format:'jpeg',quality:92,everyNthFrame:1});begin=await page.evaluate(()=>window.begin())}
-if(hold){
+if(stories){
+ const resolve=async(round,first,predictions,stress=[])=>{
+  deal(round,first);
+  if(round===3)s.turn=1;
+  s.players.forEach((p,i)=>{
+   p.stress=stress[i]||0;
+   p.hand=[first[i],...[13,19,26,32].slice(0,round-1).map(base=>base+i)];
+  });
+  await see('.office-review');bids(predictions);await see('.play-arena .table-area');
+  for(let i=0;i<round;i++){
+   cards();
+   if(i===0&&round<=3){await see('.last-trick');await wait(380);await shot('reaction-'+round)}
+   if(round===3&&i===2)await see('[data-reaction=slump]');
+   if(i<round-1){await see('.last-trick');await page.locator('.last-trick').waitFor({state:'detached'})}
+  }
+  await see('#settlement[open]');
+ };
+ await resolve(1,[12,62,11,1,2,3],[1,1,0,1,1,1]);
+ await resolve(2,[12,62,11,1,2,3],[1,1,0,1,1,1]);
+ await see('.office-relations');
+ assert.match(await page.innerText('#settlement-breakdown'),/서운한/);
+ assert.match(await page.innerText('#settlement-breakdown'),/인사팀/);
+ await shot('rivals');
+ await resolve(3,[62,12,11,1,2,3],[1,1,1,1,1,1]);
+ await see('.office-relations');assert.match(await page.innerText('#settlement-breakdown'),/잘 기억/);
+ await shot('revenge');
+ await resolve(4,[1,2,3,4,5,12],[0,0,0,0,0,4],[5,5]);
+ await see('[data-art="8"]');await page.locator('.office-surprise').scrollIntoViewIfNeeded();assert.match(await page.innerText('#settlement-breakdown'),/이직처/);await shot('pizza');
+ await resolve(5,[1,2,3,4,5,12],[0,0,0,0,0,5],[5,5,5,5,5,5]);
+ await see('[data-art="9"]');await page.locator('.office-surprise').scrollIntoViewIfNeeded();await shot('closed');
+}else if(hold){
  const play=()=>{const p=s.players[s.turn];act(s,p.uid,{type:'play',value:p.hand[0]});version++};
  const ink=page.locator('.hold-stamp');
  const tool=ink.locator('[data-grip=hold]');
  deal(2,[12,1,62,3,4,5]);await see('.office-review');
  bids([1,1,1,1,1,1]);await see('.hand-cards .can-play');
  play();play();await see('.live-table .trick-entry:nth-child(2)');await wait(650);
- play();await tool.waitFor({state:'attached'});await wait(540);
+ play();await tool.waitFor({state:'attached'});await see('[data-reaction=shock]');await wait(540);
  await page.screenshot({path:file('press.png')});
  await wait(550);await shot('held');
  const fits=()=>ink.evaluate(n=>{
@@ -330,6 +361,8 @@ if(hold){
  };
  const art=async kind=>{
   await see('.scene-flash.art-'+kind);
+  if(kind==='phone')await see('[data-reaction=sweat]');
+  if(kind==='clock')await see('[data-reaction=cheer]');
   await wait(295);await shot(kind);await wait(540);
   if(kind==='halo')assert.equal(await page.locator('.trick-stress li').count(),1);
  };
@@ -345,7 +378,8 @@ if(hold){
  };
  s.players[0].stress=s.stressLimit-1;
  s.players[1].stress=s.stressLimit-2;
- bids([0,0,0,0,0,0]);await art('orbit');cards();
+ bids([0,0,0,0,0,0]);await see('.office-caption [data-art="6"]');await art('orbit');cards();
+ await see('[data-reaction=soul]');
  await see('.desk-props .packing');await shot('morning-score');
  await score(1);await see('.filing');await shot('return');await wait(1200);
  assert.match(await page.innerText('.office-news'),/짐 풀어/);
@@ -378,16 +412,24 @@ if(hold){
  for(let i=0;i<4;i++){
   cards();await see('.trick-victory-fresh');
   if(i===2){await shot('night');assert.match(await sky(),/window-night/)}
-  if(i===3){await shot('night-score');assert.match(await sky(),/window-night/)}
+  if(i===3){await see('.last-light');
+   assert.equal(await page.locator('.last-light').evaluate(n=>getComputedStyle(n,'::before').zIndex),'-1');
+   await shot('night-score');assert.match(await sky(),/window-night/)}
   if(i===1)await see('.overtime');
   await wait(i===1?450:3000);
  }
  await score(4);await see('.paper-tower');await wait(420);await shot('personnel');
  assert.equal(await page.innerText('#settlement-title'),'인사발령 공고');
- await wait(1000);await shot('appointments');await click('.office-file summary');
+ await wait(1000);await shot('appointments');
+ await see('.office-surprise [data-art="7"]');
+ await click('.office-awards summary');
+ await page.locator('.office-awards').evaluate(n=>n.scrollIntoView({block:'start'}));
+ assert.ok(await page.locator('.prize-row').count()>=3);await shot('awards');
+ await click('.office-awards summary');await click('.office-file summary');
  await page.locator('.office-file').evaluate(n=>n.scrollIntoView({block:'nearest'}));await shot('report');
  assert.match(await page.innerText('.office-file'),/보류·호출 차단/);
  await wait(1200);await click('#settlement-rematch');await see('.lobby-ready');
+ await see('.replay-memo');await shot('replay');
  await page.getByRole('button',{name:'게임 시작',exact:true}).click();await see('.bid-choices');
  s.maxRounds=1;bids([1,1,1,1,1,1]);await see('.hand-cards .can-play');cards();
  await score(1);await click('.office-file summary');
@@ -496,7 +538,7 @@ for(let i=0;i<(end-begin)*.06;i++){
 }
 ff.stdin.end();assert.equal((await once(ff,'exit'))[0],0);
 assert.deepEqual(errors,[]);
-if(hold){console.log('PASS hold')}else if(scenes){
+if(hold||stories){console.log('PASS',stories?'stories':'hold')}else if(scenes){
  for(const rate of [1.52,2.17,1.32,1.67])assert.ok(cues.some(c=>Math.abs(c[2]-rate)<.001),'missing '+rate);
  assert.ok(cues.some(c=>c[1]===1.49&&Math.abs(c[2]-1.35)<.001));
  assert.ok(cues.some(c=>c[1]===.4&&Math.abs(c[2]-.8)<.001));

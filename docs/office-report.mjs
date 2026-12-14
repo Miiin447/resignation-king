@@ -1,3 +1,4 @@
+import {holdEvents,relationships,awards,surprise} from './office-stories.mjs?v=1';
 import {retirementRecap} from './race-summary.mjs?v=office1';
 
 const storageKey='rk-office-report-v1';
@@ -38,7 +39,7 @@ export function nextSeries(previous,s,labels){
  const same=previous?.rows?.length===names.length&&names.every(key=>previous.rows.some(r=>r.key===key));
  return {games:(same?previous.games:0)+1,rows:s.players.map(p=>{
   const key=member(p),prior=same&&previous.rows.find(r=>r.key===key),title=labels.get(p.seat);
-  return {key,retired:(prior?.retired||0)+Number(title==='퇴사 성공'),pm:(prior?.pm||0)+Number(title==='만년 PM')};
+  return {key,title,pmRun:title==='만년 PM'?(prior?.pmRun||0)+1:0,retired:(prior?.retired||0)+Number(title==='퇴사 성공'),pm:(prior?.pm||0)+Number(title==='만년 PM')};
  })};
 }
 export function roundRecord(s,players,label){
@@ -59,7 +60,7 @@ export function roundRecord(s,players,label){
   const card=recap&&recap.trick.table.find(t=>t.seat===p.seat)?.card;
   const reason=retired?(Number.isInteger(card)?recap.number+'트릭 '+label(card)+' · '+recap.label:
    score?.teamBonus?'전원 적중 보상 포함':score?.excused?'초과 1승 인정':p.bid===0&&p.points===0?'0비딩 적중':'라운드 정산'):'';
-  rows.push({seat:p.seat,bid:p.bid,wins,blocked,miss:p.bid!==p.points&&!score?.excused,
+  rows.push({...holdEvents(s,p),seat:p.seat,bid:p.bid,wins,blocked,miss:p.bid!==p.points&&!score?.excused,
    back:!p.out&&p.stress<s.stressLimit-1&&p.stress-score?.change===s.stressLimit-1,
    exit:reason&&reason+' · '+p.stress+'/'+s.stressLimit+'칸'});
  }
@@ -113,6 +114,20 @@ export function officeReport(s,players,labels,label){
  rounds[s.round]=roundRecord(s,players,label);
  if(s.phase==='end')book.series=nextSeries(book.previous,s,labels);
  save(book);
- return {news:headline(s,rounds),reports:handovers(s,rounds,label),rounds:Object.keys(rounds).length,
+ return {relations:relationships(s,rounds),egg:surprise(s,rounds[s.round]),
+  prizes:s.phase==='end'?awards(s,rounds):[],news:headline(s,rounds),reports:handovers(s,rounds,label),rounds:Object.keys(rounds).length,
   series:s.phase==='end'?book.series:null};
+}
+
+export function replayNotes(s){
+ if(s.phase!=='lobby'||s.spectating||s.players.some(p=>p.left))return [];
+ const book=read(),rows=book?.code===s.code&&book.previous?.rows;
+ const names=roster(s);
+ if(!rows||rows.length!==names.length||new Set(names).size!==names.length||!names.every(key=>rows.some(r=>r.key===key)))return [];
+ const notes=[];
+ for(const [title,text] of [['퇴사 성공','지난 경기 퇴사자가 재입사했습니다.'],['임원 등기','임원 등기 후 다시 신입으로 발령되었습니다.'],['만년 PM','만년 PM 3회 연속 달성. 근속 축하드립니다.']]){
+  const staff=s.players.filter(p=>rows.some(r=>r.key===member(p)&&r.title===title&&(title!=='만년 PM'||r.pmRun===3)));
+  if(staff.length)notes.push(staff.map(p=>p.name).join(' · ')+' — '+text);
+ }
+ return notes;
 }
