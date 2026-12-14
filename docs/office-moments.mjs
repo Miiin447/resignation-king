@@ -89,6 +89,11 @@ export function watchPick(s){
  }
  return box;
 }
+// Use only this round's scored participants. The final office story may refer to an earlier round.
+export function missedByAll(players){
+ return players.length>=3&&players.every(p=>Number.isInteger(p.bid)&&Number.isInteger(p.points)&&
+  p.bid!==p.points&&!p.raceScore?.excused);
+}
 export function officeLines(s){
  if(!settled(s))return [];
  const lines=[];
