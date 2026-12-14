@@ -137,5 +137,8 @@ test('background music starts shuffled and filters the automatic playlist withou
  assert.equal(begun.length,only);
  assert.ok(JSON.parse(settings.get('resignation-king-music-exclusions')).includes('resignation-king.mp3'));
  assert.ok(fetched.some(([file,search])=>file==='office-effects.wav'&&search==='?v=door-call1'));
- assert.ok(fetched.filter(([file])=>audio.musicTracks.some(track=>track.file===file)).every(([file,search])=>search===(file==='final-for-real.mp3'?'?v=final-song2':'?v=office-bgm3')));
+ const updatedVersions={'final-for-real.mp3':'final-song2','ordinary-lunch.mp3':'lunch-song2'};
+ for(const [file,search] of fetched.filter(([file])=>audio.musicTracks.some(track=>track.file===file))){
+  assert.equal(search,'?v='+(updatedVersions[file]??'office-bgm3'),file);
+ }
 });
