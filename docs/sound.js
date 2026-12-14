@@ -32,7 +32,7 @@ export const musicTracks=[
   {file:'see-you-tomorrow-maybe.mp3',title:'내일 봐요 아마도'},
   {file:'final-for-real.mp3',title:'최종, 진짜 최종',version:'final-song2'},
   {file:'innovative-afternoon.mp3',title:'혁신적인 오후'},
-  {file:'ordinary-lunch.mp3',title:'평범한 점심',version:'lunch-song2'},
+  {file:'ordinary-lunch.mp3',title:'평범한 점심',version:'lunch-song2',shuffleWeight:1.7},
   {file:'claude-does-it-all.mp3',title:'클로드가 다 해줘'},
   {file:'leave-first.mp3',title:'먼저 퇴사할게'},
   {file:'flying-resignation.mp3',title:'사직서를 날릴래',shuffleWeight:1.7},
