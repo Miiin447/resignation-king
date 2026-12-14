@@ -1511,6 +1511,9 @@ function trumpSuit(event,trick,trickCount=5){
  return event<4?event:event===22?2:event===8?(trick<=Math.ceil(trickCount/2)?0:1):-1;
 }
 function lowWins(event,suit){return event===6||(event===17&&suit===2)}
+function heldIn(table,seat,voided){
+ return !voided&&table.some(play=>play.holds===seat);
+}
 function playedEffect(entry,table,silencedCall){
  if(silencedCall===entry.seat)return ' · 호출 우선권 없음';
  if(entry.copiedCard!==undefined)return ' · '+label(entry.copiedCard)+' 복사';
@@ -2604,7 +2607,7 @@ function render(motion={}){
      tag.dataset.seat=t.seat;
      played.append(tag);
     }
-    if(!s.tableVoiding&&s.table.some(entry=>entry.holds===t.seat)){
+    if(heldIn(s.table,t.seat,s.tableVoiding)){
      played.append(tableStamp(el('strong','보류','hold-stamp'),'hold',s.trick,t.seat,
       motion.arrivals?.live.length>0,performance.now()+(animateCards?trickCardsLandMs:0)));
     }
@@ -2652,6 +2655,7 @@ function render(motion={}){
     const won=!last.voided&&entry.seat===last.winner;
     const line=el('li',undefined,won?'recap-winner':'');
     line.append(el('span',name(entry.seat)),el('b',playedLabel(entry.card)+(last.voided?'':playedEffect(entry,last.table,last.silencedCall))+(won?' · 승리':'')));
+    if(heldIn(last.table,entry.seat,last.voided))line.lastElementChild.append(el('span','보류','hold-record'));
     list.append(line);
    }
    panel.append(list);
@@ -2711,7 +2715,7 @@ function render(motion={}){
     }
     const stampAt=performance.now()+cueDelay;
     const stampTrick=s.history.length;
-    if(!last.voided&&last.table.some(play=>play.holds===entry.seat)){
+    if(heldIn(last.table,entry.seat,last.voided)){
      item.append(tableStamp(el('strong','보류','hold-stamp'),'hold',stampTrick,entry.seat,motion.trickResolved,stampAt));
     }
     const playedBy=s.players[entry.seat].name+(last.voided?'':playedEffect(entry,last.table,last.silencedCall));
@@ -2883,7 +2887,13 @@ function render(motion={}){
    const log=$('trick-history-body');
    log.replaceChildren(...s.history.map((h,i)=>{
     const entry=el('article');
-    entry.append(el('p',results[i]),el('small',h.table.map(t=>name(t.seat)+' '+playedLabel(t.card)+(h.voided||t.copiedCard===undefined?'':' ('+label(t.copiedCard)+' 복사)')).join(' / '),'trick-cards'));
+    const cards=el('small',undefined,'trick-cards');
+    for(const t of h.table){
+     if(cards.hasChildNodes())cards.append(' / ');
+     cards.append(name(t.seat)+' '+playedLabel(t.card)+(h.voided||t.copiedCard===undefined?'':' ('+label(t.copiedCard)+' 복사)'));
+     if(heldIn(h.table,t.seat,h.voided))cards.append(el('span','보류','hold-record'));
+    }
+    entry.append(el('p',results[i]),cards);
     appendTrickStress(entry,s,h);
     for(const {card} of h.table)if(card>=52)entry.append(specialCardInfo(card));
     return entry;
