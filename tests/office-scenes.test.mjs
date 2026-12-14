@@ -1,9 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {roundRecord,winScene,streak,headline,nextSeries,officeReport,linkReplay} from '../docs/office-report.mjs';
-import {deskState,specialScene} from '../docs/office-scenes.mjs';
+import {deskState,specialScene,windowLight} from '../docs/office-scenes.mjs';
 
 const trick=(winner=0)=>({winner,table:[{seat:0,card:1},{seat:1,card:23},{seat:2,card:41}]});
+test('the painted window follows the shown trick, including round results',()=>{
+ for(const maxRounds of [3,5,7,10]){
+  const s={maxRounds,round:1,trickCount:1};
+  assert.equal(windowLight(s,1),'morning');
+  s.round=maxRounds-1;s.trickCount=s.round;
+  assert.equal(windowLight(s,s.trickCount),'sunset');
+  s.round=s.trickCount=maxRounds;
+  const half=Math.ceil(maxRounds/2);
+  assert.equal(windowLight(s,half),'sunset');
+  assert.equal(windowLight(s,half+1),'night');
+  assert.equal(windowLight({...s,phase:'end'},maxRounds),'night');
+ }
+});
 function match(){
  return {code:'A',phase:'end',exitRace:true,round:3,stressLimit:6,history:[trick()],
   players:['Kim','Park','Min'].map((name,seat)=>({seat,name,bid:0,points:seat?0:1,stress:0,raceScore:{change:0}}))};
