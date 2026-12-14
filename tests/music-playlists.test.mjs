@@ -20,7 +20,7 @@ test('background music starts shuffled and filters the automatic playlist withou
   }
   async decodeAudioData(file){return {file,duration:180}}
  }
- t.mock.method(Math,'random',()=>.4);
+ t.mock.method(Math,'random',()=>.27);
  t.mock.method(globalThis,'fetch',async url=>{
   const file=url.pathname.split('/').at(-1);
   fetched.push([file,url.search]);
@@ -109,6 +109,8 @@ test('background music starts shuffled and filters the automatic playlist withou
  assert.equal(titles.at(-1).paused,false);
  assert.equal(begun.at(-1).buffer,beforePause.buffer);
  assert.equal(begun.at(-1).offset,12);
+ const byWeight=new Map(audio.musicTracks.map(t=>[t.file,t.shuffleWeight??1]));
+ assert.deepEqual([...byWeight].filter(([,weight])=>weight!==1),[["funky-funky-office.mp3",0.65],["we-worked-hard.mp3",1.7],["evening-freedom.mp3",1.7],["uneventful-day.mp3",1.7],["my-midnight.mp3",1.7]]);
  const instrumentalFiles=audio.musicTracks.filter(t=>t.instrumental).map(t=>t.file);
  assert.equal(instrumentalFiles.length,5);
  audio.setInstrumentalPreference(true);await settle();
@@ -137,6 +139,23 @@ test('background music starts shuffled and filters the automatic playlist withou
  assert.equal(begun.length,only);
  assert.ok(JSON.parse(settings.get('resignation-king-music-exclusions')).includes('resignation-king.mp3'));
  assert.ok(fetched.some(([file,search])=>file==='office-effects.wav'&&search==='?v=door-call1'));
+ for(const track of audio.musicTracks)audio.setMusicExcluded(track.file,false);
+ await settle();
+ let seed=27321;
+ t.mock.method(Math,'random',()=>{
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  return seed/2**32;
+ });
+ const distribution=new Map();
+ for(let draw=0;draw<1600;draw++){
+  begun.at(-1).onended();await settle();
+  distribution.set(actual(),(distribution.get(actual())??0)+1);
+ }
+ const average=weight=>{
+  const files=[...byWeight].filter(([,w])=>w===weight).map(([file])=>file).filter(file=>distribution.has(file));
+  return files.reduce((sum,file)=>sum+distribution.get(file),0)/files.length;
+ };
+ assert.ok(average(1.7)>average(1)&&average(1)>average(.65),JSON.stringify([...distribution]));
  const updatedVersions={'final-for-real.mp3':'final-song2','ordinary-lunch.mp3':'lunch-song2'};
  for(const [file,search] of fetched.filter(([file])=>audio.musicTracks.some(track=>track.file===file))){
   assert.equal(search,'?v='+(updatedVersions[file]??'office-bgm3'),file);

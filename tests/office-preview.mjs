@@ -174,7 +174,7 @@ async function checkArt(selector,name,id=eventId){
  assert.ok(await art.isVisible());
  await shot(name);
 }
-const songs=[["leave-first.mp3","먼저 퇴사할게"],["flying-resignation.mp3","사직서를 날릴래"],["funky-funky-office.mp3","Funky Funky Office"],["work-my-pay.mp3","월급만큼만 일하겠습니다"],["not-my-job.mp3","그건 제 업무가 아닌데요"]];
+const songs=[["leave-first.mp3","먼저 퇴사할게"],["flying-resignation.mp3","사직서를 날릴래"],["funky-funky-office.mp3","Funky Funky Office"],["work-my-pay.mp3","월급만큼만 일하겠습니다"],["not-my-job.mp3","그건 제 업무가 아닌데요"],["we-worked-hard.mp3","우리 참 열심히 살았죠"],["evening-freedom.mp3","저녁이라는 자유"],["uneventful-day.mp3","아무 일도 없는 하루"],["my-midnight.mp3","나만의 Midnight"]];
 const instrumentalFiles=['lobby-jazz.mp3','lobby-alt.mp3','match.mp3','confidential-file.mp3','confidential-file-alt.mp3'];
 const requests=[];
 if(music){
@@ -198,7 +198,7 @@ async function level(n){
 }
 async function chooseSong(i){
  await click('#music-list-open');
- assert.equal(await page.locator('#music-list li:visible').count(),12);
+ assert.equal(await page.locator('#music-list li:visible').count(),16);
  const [file,title]=songs[i];
  await page.getByRole('button',{name:title,exact:true}).click();
  await page.waitForFunction(t=>document.getElementById('music-track').textContent===t,title);
@@ -372,8 +372,9 @@ if(music){
  await click('#music-next');
  await page.waitForFunction(t=>document.getElementById('music-track').textContent!==t,songs.at(-1)[1]);
  await wait(400);assert.equal(await page.evaluate(()=>playing.size),1);
- assert.equal(requests.length,7);assert.notEqual(requests[6],songs.at(-1)[0]);
- assert.ok(!instrumentalFiles.includes(requests[6]));
+ const shuffleIndex=songs.length+1;
+ assert.equal(requests.length,shuffleIndex+1);assert.notEqual(requests[shuffleIndex],songs.at(-1)[0]);
+ assert.ok(!instrumentalFiles.includes(requests[shuffleIndex]));
  await click('#music-list-open');
  const pref=page.locator('#instrumental-only');
  assert.equal(await pref.isChecked(),false);
@@ -381,19 +382,19 @@ if(music){
  assert.equal(await page.locator('#music-list li:visible').count(),5);
  assert.equal(await page.getByRole('button',{name:'Checking the Time',exact:true}).count(),1);
  await page.waitForFunction(()=>playing.size===1);
- assert.ok(instrumentalFiles.includes(requests[7]));
+ assert.ok(instrumentalFiles.includes(requests[shuffleIndex+1]));
  await shot('instrumentals');
  await pref.uncheck();
- assert.equal(await page.locator('#music-list li:visible').count(),12);
+ assert.equal(await page.locator('#music-list li:visible').count(),16);
  assert.equal(await page.getByRole('button',{name:'Checking the Time',exact:true}).count(),0);
  await page.waitForFunction(()=>playing.size===1);
- assert.ok(!instrumentalFiles.includes(requests[8]));
+ assert.ok(!instrumentalFiles.includes(requests[shuffleIndex+2]));
  await page.keyboard.press('Escape');
  bids([1,0,0,0,0,0]);await see('.hand-cards .can-play');cards();
  await see('[data-voice=perfect]');await shot('music-voice');
  await page.waitForFunction(()=>lines[0]?.played>0);
  assert.equal(await page.evaluate(()=>playing.size),1);
- assert.equal(requests.length,9);
+ assert.equal(requests.length,shuffleIndex+3);
  assert.deepEqual(errors,[]);
  console.log('music PASS',requests,await page.evaluate(()=>musicStarts));
 }else if(after){
