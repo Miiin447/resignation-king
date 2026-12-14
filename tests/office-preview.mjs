@@ -6,11 +6,14 @@ import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import assert from 'node:assert/strict';
+import {eventFlavor,specialFlavor} from '../docs/card-flavor.mjs';
 import {manageBot} from '../supabase/functions/game/office-bots.mjs';
 import {dispatch} from '../supabase/functions/game/service.mjs';
 import {act,view,advanceSettlement} from '../supabase/functions/game/rules.mjs';
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH||'playwright');
-const event34=process.argv.includes('--event34');
+const legacy14=process.argv.includes('--legacy14');
+const event34=process.argv.includes('--event34')||legacy14;
+const eventId=legacy14?14:34;
 const variant=process.argv.find(x=>x.startsWith('--options='))?.split('=')[1];
 const reviewOn=!variant||variant==='review',teamOn=!variant||variant==='team';
 const mobile=process.argv.includes('--mobile'),prefix=mobile?'mobile':'desktop';
@@ -86,7 +89,8 @@ await page.addInitScript(()=>{
  };
 });
 function deal(round,cards,out=false){
- Object.assign(s,{round,phase:'bid',event:event34?34:23,turn:out?1:0,trick:1,history:[],table:[],order:[],winners:[],boundedBids:true,rankGroups:out?[[0]]:[]});
+ if(legacy14)delete s.outcomesV1;
+ Object.assign(s,{round,phase:'bid',event:event34?eventId:23,turn:out?1:0,trick:1,history:[],table:[],order:[],winners:[],boundedBids:true,rankGroups:out?[[0]]:[]});
  for(const k of ['scoreUntil','scoreConfirmed','reviewCounts','reviewResult','officeStory'])delete s[k];
  for(const p of s.players){
   const i=p.seat,retired=out&&i===0;
@@ -129,11 +133,24 @@ cdp.on('Page.screencastFrame',f=>{
  cdp.send('Page.screencastFrameAck',{sessionId:f.sessionId}).catch(()=>{});
  frames.push([f.metadata.timestamp*1000,Buffer.from(f.data,'base64')]);
 });
-async function checkArt(selector,name){
- const art=page.locator(selector+'[src*="events/34.webp"]');
+async function checkCatalog(legacy){
+ await click('#open-collection');
+ for(const [group,expected] of [['special',specialFlavor],['event',eventFlavor.slice(0,34)]]){
+  if(group==='event'&&!legacy)expected[14]=eventFlavor[34];
+  await page.selectOption('#catalog-group',group);
+  const cards=page.locator('#collected-cards article');
+  const lines=await cards.evaluateAll(items=>items.map(item=>item.querySelector('.card-flavor')?.innerText));
+  assert.ok(lines.every(line=>line?.trim()));
+  assert.deepEqual(lines,expected);
+  assert.equal(await cards.locator('.card-flavor:visible').count(),expected.length);
+ }
+}
+async function checkArt(selector,name,id=eventId){
+ const src=id===34?'events/34.webp':'events/today-deadline-approved-clock.webp';
+ const art=page.locator(selector+'[src*="'+src+'"]');
  await art.scrollIntoViewIfNeeded();
  await art.evaluate(img=>img.decode());
- assert.deepEqual(await art.evaluate(img=>[img.naturalWidth,img.naturalHeight]),[672,672]);
+ if(id===34)assert.deepEqual(await art.evaluate(img=>[img.naturalWidth,img.naturalHeight]),[672,672]);
  assert.ok(await art.isVisible());
  await shot(name);
 }
@@ -169,8 +186,8 @@ if(event34){
  await setVolume(original);
  await page.evaluate(()=>{for(const id of ['peer-review','team-reward'])document.getElementById(id).checked=false});
  await wait(200);assert.deepEqual(await page.evaluate(()=>sfx),[]);
- await click('#open-collection');await page.selectOption('#catalog-group','event');
- await checkArt('#collected-cards img','catalog');await page.keyboard.press('Escape');
+ await checkCatalog(false);
+ await checkArt('#collected-cards img','catalog',34);await page.keyboard.press('Escape');
 }
 for(const id of ['peer-review','team-reward']){
  assert.equal(await page.isChecked('#'+id),false);if(id==='peer-review'?reviewOn:teamOn)await page.check('#'+id);
@@ -192,11 +209,15 @@ if(reviewOn)await page.selectOption('.office-review','1');
 await page.locator('.bid-choices button').nth(1).click();
 await shot(variant?variant+'-bid':'bid');
 if(event34){
+ await checkCatalog(legacy14);
+ await checkArt('#collected-cards img','room-catalog');await page.keyboard.press('Escape');
+ assert.equal(await page.innerText('.event-preview-caption .card-flavor'),eventFlavor[eventId]);
  await checkArt('.event-preview-image','preview');
  const trigger=page.locator('.event-summary-trigger');
  if(mobile)await trigger.tap();else await trigger.hover();
  await checkArt('.comic-event img','detail');
- assert.deepEqual(errors,[]);console.log('PASS',prefix,'event34');
+ assert.equal(await page.innerText('.comic-event .event-flavor'),eventFlavor[eventId]);
+ assert.deepEqual(errors,[]);console.log('PASS',prefix,'event',eventId);
 }else if(variant){
  await click('.confirm-bid');await see('.bid-wait');
  bids([1,0,0,0,0,0]);await see('[data-office=refusal]');await click('.hand-cards [data-card="12"]');await see('.live-table');cards();
