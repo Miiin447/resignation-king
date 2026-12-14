@@ -36,9 +36,13 @@ export const musicTracks=[
   {file:'claude-does-it-all.mp3',title:'클로드가 다 해줘'},
   {file:'leave-first.mp3',title:'먼저 퇴사할게'},
   {file:'flying-resignation.mp3',title:'사직서를 날릴래'},
-  {file:'funky-funky-office.mp3',title:'Funky Funky Office'},
+  {file:'funky-funky-office.mp3',title:'Funky Funky Office',shuffleWeight:0.65},
   {file:'work-my-pay.mp3',title:'월급만큼만 일하겠습니다'},
-  {file:'not-my-job.mp3',title:'그건 제 업무가 아닌데요'}
+  {file:'not-my-job.mp3',title:'그건 제 업무가 아닌데요'},
+  {file:'we-worked-hard.mp3',title:'우리 참 열심히 살았죠',shuffleWeight:1.7},
+  {file:'evening-freedom.mp3',title:'저녁이라는 자유',shuffleWeight:1.7},
+  {file:'uneventful-day.mp3',title:'아무 일도 없는 하루',shuffleWeight:1.7},
+  {file:'my-midnight.mp3',title:'나만의 Midnight',shuffleWeight:1.7}
 ];
 const audioBuffers=new Map();
 let effectsBuffer;
@@ -197,7 +201,7 @@ function loadAudio(file){
  return audioBuffers.get(file);
 }
 function shuffledIndex(tracks){
- const weights=tracks.map(track=>(recentTracks.includes(track)?.35:1)/(1+(playCounts.get(track)??0)));
+ const weights=tracks.map(track=>(track.shuffleWeight??1)*(recentTracks.includes(track)?.35:1)/(1+(playCounts.get(track)??0)));
  let pick=Math.random()*weights.reduce((sum,weight)=>sum+weight,0);
  for(const [index,weight] of weights.entries()){
   pick-=weight;
