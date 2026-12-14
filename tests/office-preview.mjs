@@ -211,6 +211,12 @@ for(const id of ['peer-review','team-reward']){
 }
 await shot(variant?'options-'+variant:'options');
 await click('#create');await see('.lobby-ready');
+let begin;
+if(scenes){
+ await cdp.send('Page.startScreencast',{format:'jpeg',quality:92,everyNthFrame:1});
+ begin=await page.evaluate(()=>window.begin());
+ await shot('lobby');
+}
 if(variant&&!reviewOn){
  await page.getByRole('button',{name:'AI 추가'}).click();await see('.bot-remove');
  assert.equal(s.players.at(-1).bot,true);
@@ -224,6 +230,7 @@ assert.equal(await page.locator('.office-review').count(),Number(reviewOn));
 assert.equal(await page.locator('.office-rule').count(),Number(teamOn));
 if(reviewOn)await page.selectOption('.office-review','1');
 await page.locator('.bid-choices button').nth(1).click();
+if(scenes){await see('.blinds');await shot('opening');await wait(1250)}
 await shot(variant?variant+'-bid':'bid');
 if(event34){
  await checkCatalog(legacy14);
@@ -257,7 +264,12 @@ if(event34){
  assert.equal(await page.locator('.scene-flash').count(),0);
  await page.reload();await see('.hand-cards');assert.equal(await page.locator('.office-caption').count(),0);
  assert.equal(await page.getAttribute('#sound-toggle','aria-pressed'),'false');
- deal(2,[57,1,2,3,4,5]);bids([1,1,1,1,1,1]);
+ deal(2,[57,1,2,3,4,5]);
+ s.players[0].avatar={gender:0,hair:1,face:0,glasses:1,hairColor:0,outfit:0};
+ s.players[0].stress=5;
+ bids([1,1,1,1,1,1]);
+ await see('#round-players [data-mood=critical] canvas[data-ready]');
+ assert.equal(await page.locator('.day-fx').count(),0);
  await see('.hand-cards [data-card="57"]');await click('.hand-cards [data-card="57"]');
  await see('.live-table');await wait(550);
  assert.equal(await page.locator('.scene-flash').count(),0);
@@ -283,8 +295,7 @@ if(event34){
  assert.equal(await page.locator('.hand-cards').count(),0);
  assert.deepEqual(errors,[]);console.log('PASS mute, reduced motion, refresh, reconnect, duplicate, saved pick');
 }else{
-await cdp.send('Page.startScreencast',{format:'jpeg',quality:92,everyNthFrame:1});
-const begin=await page.evaluate(()=>window.begin());
+if(!scenes){await cdp.send('Page.startScreencast',{format:'jpeg',quality:92,everyNthFrame:1});begin=await page.evaluate(()=>window.begin())}
 if(scenes){
  const setHands=hands=>s.players.forEach((p,i)=>p.hand=hands[i]);
  const turn=()=>{
@@ -309,7 +320,7 @@ if(scenes){
  s.players[1].stress=s.stressLimit-2;
  bids([0,0,0,0,0,0]);await art('orbit');cards();
  await see('.desk-props .packing');await shot('morning-score');
- await score(1);await see('.art-door');await shot('return');await wait(1200);
+ await score(1);await see('.filing');await shot('return');await wait(1200);
  assert.match(await page.innerText('.office-news'),/짐 풀어/);
  deal(2,[12,61,52,55,57,65]);
  setHands([[12,0],[61,62],[52,63],[55,64],[57,60],[65,59]]);
@@ -323,9 +334,9 @@ if(scenes){
   if(card===0)await wait(900);else await art(second[card===59?4:card===60?3:card-62]);
  }
  await score(2);await wait(600);
- deal(3,[1,17,18,19,20,21]);
+ deal(3,[1,17,18,19,20,21]);s.maxRounds=4;
  setHands([[1,12,25],[17,22,30],[18,23,31],[19,24,32],[20,26,33],[21,27,34]]);
- await see('.office-review');bids([3,1,1,1,1,1]);await see('.hand-cards .can-play');
+ await see('.office-review');await see('.lunch');await shot('lunch');bids([3,1,1,1,1,1]);await see('.hand-cards .can-play');
  cards();await art('dump');await wait(2000);
  cards();await see('.trick-victory-fresh');await wait(3000);
  cards();await art('pile');await score(3);await wait(550);
@@ -341,9 +352,12 @@ if(scenes){
   cards();await see('.trick-victory-fresh');
   if(i===2){await shot('night');assert.match(await sky(),/window-night/)}
   if(i===3){await shot('night-score');assert.match(await sky(),/window-night/)}
-  await wait(3000);
+  if(i===1)await see('.overtime');
+  await wait(i===1?450:3000);
  }
- await score(4);await wait(650);await click('.office-file summary');
+ await score(4);await see('.paper-tower');await wait(420);await shot('personnel');
+ assert.equal(await page.innerText('#settlement-title'),'인사발령 공고');
+ await wait(1000);await shot('appointments');await click('.office-file summary');
  await page.locator('.office-file').evaluate(n=>n.scrollIntoView({block:'nearest'}));await shot('report');
  assert.match(await page.innerText('.office-file'),/보류·호출 차단/);
  await wait(1200);await click('#settlement-rematch');await see('.lobby-ready');
@@ -357,7 +371,7 @@ if(scenes){
  await click('.confirm-bid');await see('.bid-wait');
  bids([0,1,1,1,1,1]);await see('.last-sheet');await shot('corner');
  await click('.hand-cards [data-card="12"]');await see('.live-table');cards();
- await see('#settlement[open] .missed-report');await shot('miss');
+ await see('#settlement[open] .missed-report');await see('.lights-out');await shot('miss');
  assert.equal(await page.locator('.exit-lanyard').count(),0);
  await wait(900);
  deal(2,[12,1,2,3,4,5]);s.players[0].stress=s.stressLimit-1;
@@ -456,9 +470,11 @@ for(let i=0;i<(end-begin)*.06;i++){
 ff.stdin.end();assert.equal((await once(ff,'exit'))[0],0);
 assert.deepEqual(errors,[]);
 if(scenes){
+ for(const rate of [1.52,2.17,1.32,1.67])assert.ok(cues.some(c=>Math.abs(c[2]-rate)<.001),'missing '+rate);
  assert.ok(cues.some(c=>c[1]===1.49&&Math.abs(c[2]-1.35)<.001));
  assert.ok(cues.some(c=>c[1]===.4&&Math.abs(c[2]-.8)<.001));
 }else if(paper){
+ assert.ok(cues.some(c=>c[1]===1.55&&Math.abs(c[2]-1.87)<.001));
  assert.ok(cues.some(c=>c[1]===.4&&Math.abs(c[2]-1.34)<.001));
  assert.ok(cues.some(c=>c[1]===.24&&Math.abs(c[2]-1.28)<.001));
 }else for(const rate of [.76,.79,1.42,.72])assert.ok(cues.some(c=>Math.abs(c[2]-rate)<.001&&c[3]>=420&&c[3]<620),'cue '+rate);
