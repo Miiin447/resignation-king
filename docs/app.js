@@ -1,5 +1,5 @@
 import {officeMoment,officeOptions,officeLines,captions,reviewChoice,watchPick} from './office-moments.mjs?v=1';
-import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=ai-thought2';
+import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=event34';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js?v=teams-review1';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
 import {avatarOptions,defaultAvatar,validAvatar,customPortrait} from './avatar.js?v=hair-mask1';
