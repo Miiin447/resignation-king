@@ -10,6 +10,7 @@ import {manageBot} from '../supabase/functions/game/office-bots.mjs';
 import {dispatch} from '../supabase/functions/game/service.mjs';
 import {act,view,advanceSettlement} from '../supabase/functions/game/rules.mjs';
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH||'playwright');
+const event34=process.argv.includes('--event34');
 const variant=process.argv.find(x=>x.startsWith('--options='))?.split('=')[1];
 const reviewOn=!variant||variant==='review',teamOn=!variant||variant==='team';
 const mobile=process.argv.includes('--mobile'),prefix=mobile?'mobile':'desktop';
@@ -19,7 +20,7 @@ const file=name=>path.join(out,prefix+'-'+name);
 const docs=fileURLToPath(new URL('../docs/',import.meta.url));
 const browser=await chromium.launch({env:{...process.env,CHROME_LOG_FILE:file('chrome.log')},executablePath:process.env.CHROME_PATH,headless:true,args:['--disable-background-networking','--disable-extensions']});
 try{
-const page=await browser.newPage({viewport:mobile?{width:412,height:915}:{width:1440,height:900},isMobile:mobile,deviceScaleFactor:1,serviceWorkers:'block'});
+const page=await browser.newPage({viewport:mobile?{width:412,height:915}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile&&event34,deviceScaleFactor:1,serviceWorkers:'block'});
 page.setDefaultTimeout(6000);
 const errors=[];
 page.on('pageerror',e=>{errors.push(e.message);console.error(e)});
@@ -37,7 +38,7 @@ async function api(a){
  }else if(['start','play','bid','next'].includes(a.type)){
   if(a.type==='bid'&&s.round===1)assert.equal(a.review,reviewOn?1:undefined);
   act(s,'P0',a);version++;
-  if(a.type==='start')deal(1,[12,1,2,3,4,5]);
+  if(a.type==='start')deal(event34?2:1,[12,1,2,3,4,5]);
  }else if(!['read','pulse'].includes(a.type))return {rooms:[],notes:[],messages:[],version:0,image:''};
  return snapshot();
 }
@@ -85,7 +86,7 @@ await page.addInitScript(()=>{
  };
 });
 function deal(round,cards,out=false){
- Object.assign(s,{round,phase:'bid',event:23,turn:out?1:0,trick:1,history:[],table:[],order:[],winners:[],boundedBids:true,rankGroups:out?[[0]]:[]});
+ Object.assign(s,{round,phase:'bid',event:event34?34:23,turn:out?1:0,trick:1,history:[],table:[],order:[],winners:[],boundedBids:true,rankGroups:out?[[0]]:[]});
  for(const k of ['scoreUntil','scoreConfirmed','reviewCounts','reviewResult','officeStory'])delete s[k];
  for(const p of s.players){
   const i=p.seat,retired=out&&i===0;
@@ -128,10 +129,49 @@ cdp.on('Page.screencastFrame',f=>{
  cdp.send('Page.screencastFrameAck',{sessionId:f.sessionId}).catch(()=>{});
  frames.push([f.metadata.timestamp*1000,Buffer.from(f.data,'base64')]);
 });
+async function checkArt(selector,name){
+ const art=page.locator(selector+'[src*="events/34.webp"]');
+ await art.scrollIntoViewIfNeeded();
+ await art.evaluate(img=>img.decode());
+ assert.deepEqual(await art.evaluate(img=>[img.naturalWidth,img.naturalHeight]),[672,672]);
+ assert.ok(await art.isVisible());
+ await shot(name);
+}
 try{
 await page.goto('http://127.0.0.1:8732/');
+if(event34)assert.deepEqual(await page.evaluate(()=>sfx),[]);
 await page.fill('#nick',names[0]);await click('#confirm-nick');
 if(mobile)await click('[data-lobby-tab=create]');
+if(event34){
+ const toggle=async(id,method,audible=true)=>{
+  const input=page.locator('#'+id);
+  const before=await input.isChecked();
+  await page.evaluate(()=>{sfx.length=0});
+  if(method==='keyboard')await input.press('Space');
+  else await input.locator('..')[method]();
+  await wait(220);
+  assert.equal(await input.isChecked(),!before);
+  assert.deepEqual(await page.evaluate(()=>sfx.map(x=>x[1])),audible?[4.55]:[],id+' '+method);
+ };
+ await wait(350);
+ for(const id of ['peer-review','team-reward']){
+  for(const method of mobile?['tap']:['click','keyboard']){
+   await toggle(id,method);await toggle(id,method);
+  }
+ }
+ await click('#sound-toggle');
+ await toggle('peer-review',mobile?'tap':'click',false);
+ await click('#sound-toggle');
+ const volume=page.locator('#sound-volume');
+ const setVolume=value=>volume.evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('input'))},value);
+ const original=await volume.inputValue();
+ await setVolume('0');await toggle('team-reward',mobile?'tap':'click',false);
+ await setVolume(original);
+ await page.evaluate(()=>{for(const id of ['peer-review','team-reward'])document.getElementById(id).checked=false});
+ await wait(200);assert.deepEqual(await page.evaluate(()=>sfx),[]);
+ await click('#open-collection');await page.selectOption('#catalog-group','event');
+ await checkArt('#collected-cards img','catalog');await page.keyboard.press('Escape');
+}
 for(const id of ['peer-review','team-reward']){
  assert.equal(await page.isChecked('#'+id),false);if(id==='peer-review'?reviewOn:teamOn)await page.check('#'+id);
 }
@@ -151,7 +191,13 @@ assert.equal(await page.locator('.office-rule').count(),Number(teamOn));
 if(reviewOn)await page.selectOption('.office-review','1');
 await page.locator('.bid-choices button').nth(1).click();
 await shot(variant?variant+'-bid':'bid');
-if(variant){
+if(event34){
+ await checkArt('.event-preview-image','preview');
+ const trigger=page.locator('.event-summary-trigger');
+ if(mobile)await trigger.tap();else await trigger.hover();
+ await checkArt('.comic-event img','detail');
+ assert.deepEqual(errors,[]);console.log('PASS',prefix,'event34');
+}else if(variant){
  await click('.confirm-bid');await see('.bid-wait');
  bids([1,0,0,0,0,0]);await see('[data-office=refusal]');await click('.hand-cards [data-card="12"]');await see('.live-table');cards();
  await see('#settlement[open]');
