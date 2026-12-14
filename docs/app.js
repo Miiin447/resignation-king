@@ -13,7 +13,7 @@ import {cardArrivals,cardFlight,zeroBidBreak,wordTrapRecipient} from './card-arr
 import {pressStamp,stampContacts,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=studio-ten1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {queueVoice,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=playlist15';
+import {queueVoice,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,prefersInstrumentals,setInstrumentalPreference,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=lyrics1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -48,6 +48,12 @@ reducedMotion.addEventListener('change',syncGameMotion);
 const musicTrack=$('music-track'), musicNext=$('music-next'), musicPause=$('music-pause');
 const musicDialog=$('music-list-dialog'), musicListOpen=$('music-list-open'), musicListStatus=$('music-list-status');
 let musicSelection=0;
+const instrumentals=$('instrumental-only');
+instrumentals.checked=prefersInstrumentals();
+instrumentals.onchange=()=>{
+ setInstrumentalPreference(instrumentals.checked);
+ renderMusicChoices();
+};
 const musicChoices=musicTracks.map(track=>{
  const row=el('li'), button=el('button');
  button.append(el('span',track.title));
@@ -66,12 +72,17 @@ const musicChoices=musicTracks.map(track=>{
  exclude.onchange=()=>setMusicExcluded(track.file,exclude.checked);
  label.append(exclude);
  row.append(button,label);$('music-list').append(row);
- return {file:track.file,button};
+ return {file:track.file,instrumental:Boolean(track.instrumental),row,button};
 });
+function renderMusicChoices(){
+ for(const choice of musicChoices)choice.row.hidden=choice.instrumental!==prefersInstrumentals();
+}
+renderMusicChoices();
 musicListOpen.onclick=()=>{
  musicListStatus.hidden=true;musicDialog.showModal();
- const current=musicChoices.find(({button})=>button.hasAttribute('aria-current'))??musicChoices[0];
- current.button.focus();
+ const visible=musicChoices.filter(({row})=>!row.hidden);
+ const current=visible.find(({button})=>button.hasAttribute('aria-current'))??visible[0];
+ (current?.button??instrumentals).focus();
 };
 musicDialog.onclose=()=>musicListOpen.focus({preventScroll:true});
 musicPause.onclick=toggleMusicPause;
@@ -143,7 +154,7 @@ document.addEventListener('click',event=>{
  if(cue!=='none')playInteractionSound(cue);
 },true);
 document.addEventListener('change',event=>{
- if(event.target.matches('select,input[type=radio],#peer-review,#team-reward,#game-motion,.music-exclude input'))playInteractionSound('select');
+ if(event.target.matches('select,input[type=radio],#peer-review,#team-reward,#game-motion,#instrumental-only,.music-exclude input'))playInteractionSound('select');
 });
 document.addEventListener('cancel',()=>playSound('close'),true);
 volumeInput.addEventListener('change',previewSound);

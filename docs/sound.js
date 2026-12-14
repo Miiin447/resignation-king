@@ -6,6 +6,8 @@ const volumePreference='resignation-king-volume';
 const defaultVolume=100;
 const outputGain=()=>.80*(volume/100)**1.15;
 const musicPreference='resignation-king-music-volume';
+const instrumentalPreference='resignation-king-instrumental-only';
+let instrumentalOnly=localStorage.getItem(instrumentalPreference)==='on';
 const storedMusic=localStorage.getItem(musicPreference);
 let musicLevel=storedMusic!==null&&Number.isFinite(Number(storedMusic))
  ? Math.min(100,Math.max(0,Number(storedMusic))) : 50;
@@ -21,11 +23,11 @@ try{
 const playCounts=new Map(), recentTracks=[];
 export const musicTracks=[
   {file:'resignation-king.mp3',title:'퇴사킹'},
-  {file:'lobby-jazz.mp3',title:'Checking the Time'},
-  {file:'lobby-alt.mp3',title:'One More Glance at the Clock'},
-  {file:'match.mp3',title:'Cheeky Four-Note Hook'},
-  {file:'confidential-file.mp3',title:'The Confidential File'},
-  {file:'confidential-file-alt.mp3',title:'The Sealed Dossier'},
+  {file:'lobby-jazz.mp3',instrumental:true,title:'Checking the Time'},
+  {file:'lobby-alt.mp3',instrumental:true,title:'One More Glance at the Clock'},
+  {file:'match.mp3',instrumental:true,title:'Cheeky Four-Note Hook'},
+  {file:'confidential-file.mp3',instrumental:true,title:'The Confidential File'},
+  {file:'confidential-file-alt.mp3',instrumental:true,title:'The Sealed Dossier'},
   {file:'pretending-not-to-know.mp3',title:'모르는 척'},
   {file:'see-you-tomorrow-maybe.mp3',title:'내일 봐요 아마도'},
   {file:'final-for-real.mp3',title:'최중, 진짜 최종'},
@@ -34,7 +36,9 @@ export const musicTracks=[
   {file:'claude-does-it-all.mp3',title:'클로드가 다 해줘'},
   {file:'leave-first.mp3',title:'먼저 퇴사할게'},
   {file:'flying-resignation.mp3',title:'사직서를 날릴래'},
-  {file:'funky-funky-office.mp3',title:'Funky Funky Office'}
+  {file:'funky-funky-office.mp3',title:'Funky Funky Office'},
+  {file:'work-my-pay.mp3',title:'월급만큼만 일하겠습니다'},
+  {file:'not-my-job.mp3',title:'그건 제 업무가 아닌데요'}
 ];
 const audioBuffers=new Map();
 let effectsBuffer;
@@ -104,7 +108,22 @@ const effects = {
 const duckedCues=new Set(['turn','bids','bid-confirm','round','round-end','win','resign-win']);
 export const musicVolume=()=>musicLevel;
 export const musicExcluded=file=>excludedTracks.has(file);
-const randomCandidates=()=>musicTracks.filter(track=>track!==lastTrack&&!musicExcluded(track.file));
+const matchesMusicPreference=track=>Boolean(track.instrumental)===instrumentalOnly;
+const eligibleForShuffle=track=>matchesMusicPreference(track)&&!musicExcluded(track.file);
+const randomCandidates=()=>musicTracks.filter(track=>track!==lastTrack&&eligibleForShuffle(track));
+export const prefersInstrumentals=()=>instrumentalOnly;
+export function setInstrumentalPreference(value){
+ if(instrumentalOnly===value)return;
+ instrumentalOnly=value;
+ localStorage.setItem(instrumentalPreference,value?'on':'off');
+ // An old decode must not start a track after the listener changes the pool.
+ ++musicRequest;
+ loadingMusic=false;
+ if(pausedMusic&&!matchesMusicPreference(pausedMusic.track))pausedMusic=undefined;
+ if(playingMusic&&!matchesMusicPreference(playingMusic.track))stopMusic();
+ publishMusic();
+ if(context?.state==='running')syncMusic();
+}
 export function setMusicExcluded(file,excluded){
  if(excluded)excludedTracks.add(file);else excludedTracks.delete(file);
  localStorage.setItem(exclusionPreference,JSON.stringify([...excludedTracks]));
@@ -188,14 +207,12 @@ function shuffledIndex(tracks){
 }
 async function loadNextTrack(request){
  const options=randomCandidates();
- let first=!lastTrack&&options[0]===musicTracks[0];
  while(request===musicRequest&&options.length){
-  const index=first?0:shuffledIndex(options);
-  first=false;
+  const index=shuffledIndex(options);
   const [track]=options.splice(index,1);
   try{
    const buffer=await fetchAudio(track.file,'office-bgm3');
-   if(!musicExcluded(track.file))return {track,buffer};
+   if(eligibleForShuffle(track))return {track,buffer};
   }catch{
    // Try another track if this asset could not be decoded.
   }

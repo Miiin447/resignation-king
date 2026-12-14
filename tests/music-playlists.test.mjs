@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-test('background music starts with the theme and shuffles the unified playlist without immediate repeats',async t=>{
+test('background music starts shuffled and filters the automatic playlist without immediate repeats',async t=>{
  const begun=[], fetched=[], titles=[], delayed=new Map();
  let context;
  const settings=new Map();
@@ -20,7 +20,7 @@ test('background music starts with the theme and shuffles the unified playlist w
   }
   async decodeAudioData(file){return {file,duration:180}}
  }
- t.mock.method(Math,'random',()=>0);
+ t.mock.method(Math,'random',()=>.4);
  t.mock.method(globalThis,'fetch',async url=>{
   const file=url.pathname.split('/').at(-1);
   fetched.push([file,url.search]);
@@ -47,12 +47,14 @@ test('background music starts with the theme and shuffles the unified playlist w
  const actual=()=>begun.at(-1)?.buffer.file;
  audio.onMusicChange(info=>titles.push(info));
  await audio.unlockSound();await settle();
- assert.equal(actual(),'resignation-king.mp3');
- assert.equal(titles.at(-1).title,'퇴사킹');
+ assert.equal(actual(),'innovative-afternoon.mp3');
+ assert.equal(audio.prefersInstrumentals(),false);
  assert.equal(titles.at(-1).canSkip,true);
  assert.equal(begun.at(-1).loop,false);
  const visited=new Set([actual()]);
  for(const [file,title] of [
+  ['work-my-pay.mp3','월급만큼만 일하겠습니다'],
+  ['not-my-job.mp3','그건 제 업무가 아닌데요'],
   ['leave-first.mp3','먼저 퇴사할게'],
   ['flying-resignation.mp3','사직서를 날릴래'],
   ['funky-funky-office.mp3','Funky Funky Office'],
@@ -107,6 +109,18 @@ test('background music starts with the theme and shuffles the unified playlist w
  assert.equal(titles.at(-1).paused,false);
  assert.equal(begun.at(-1).buffer,beforePause.buffer);
  assert.equal(begun.at(-1).offset,12);
+ const instrumentalFiles=audio.musicTracks.filter(t=>t.instrumental).map(t=>t.file);
+ assert.equal(instrumentalFiles.length,5);
+ audio.setInstrumentalPreference(true);await settle();
+ assert.ok(instrumentalFiles.includes(actual()));
+ assert.equal(settings.get('resignation-king-instrumental-only'),'on');
+ const firstInstrumental=actual();
+ audio.nextMusic();await settle();
+ assert.ok(instrumentalFiles.includes(actual()));
+ assert.notEqual(actual(),firstInstrumental);
+ audio.setInstrumentalPreference(false);await settle();
+ assert.ok(!instrumentalFiles.includes(actual()));
+ assert.equal(settings.get('resignation-king-instrumental-only'),'off');
  for(const track of audio.musicTracks)audio.setMusicExcluded(track.file,true);
  assert.equal(titles.at(-1).canSkip,false);
  begun.at(-1).onended();await settle();
