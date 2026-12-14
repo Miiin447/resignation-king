@@ -1,5 +1,5 @@
-import {officeReport,linkReplay} from './office-report.mjs?v=1';
-import {decorateDesk,tableScenes,cardScene,unpack,windowLight,expression,portraitMood,shiftStart,transient} from './office-scenes.mjs?v=day1';
+import {officeReport,linkReplay,replayNotes} from './office-report.mjs?v=stories1';
+import {decorateDesk,tableScenes,cardScene,unpack,windowLight,expression,portraitMood,shiftStart,transient,react} from './office-scenes.mjs?v=stories1';
 import {officeMoment,officeOptions,officeLines,captions,reviewChoice,watchPick,missedByAll} from './office-moments.mjs?v=paper-feed1';
 import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=event34';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js?v=teams-review1';
@@ -1952,8 +1952,37 @@ function dropEmployeeBadge(dialog){
  dialog.addEventListener('close',remove);
  dialog.querySelector('.settlement-header').append(badge);
 }
+function officeIllustration(index){
+ const art=el('span',undefined,'office-illustration');
+ art.dataset.art=index;
+ art.setAttribute('aria-hidden','true');
+ art.style.backgroundPosition=(index%5)*25+'% '+(index<5?0:100)+'%';
+ return art;
+}
 function appendOfficeReport(body,state,report){
  if(!report)return;
+ if(report.egg){
+  const [index,title,message]=report.egg;
+  const strip=el('div',undefined,'office-surprise');
+  const copy=el('div');
+  copy.append(el('strong',title),el('div',message));
+  strip.append(officeIllustration(index),copy);
+  body.append(strip);
+ }
+ for(const text of report.relations)body.append(el('p',text,'office-relations'));
+ if(report.prizes.length){
+  const ceremony=el('details',undefined,'office-awards');
+  ceremony.append(el('summary','사내 시상식 · '+report.prizes.length+'개 부문'),
+   el('small','이 탭에서 확인한 '+report.rounds+'개 라운드 정산 기준 · 동률은 공동 수상'));
+  for(const prize of report.prizes){
+   const row=el('div',undefined,'prize-row');
+   const copy=el('div');
+   copy.append(el('strong',prize.title),el('small',prize.reason),el('div',prize.names.join(' · ')));
+   row.append(officeIllustration(prize.icon),copy);
+   ceremony.append(row);
+  }
+  body.append(ceremony);
+ }
  if(report.news){
   const news=el('p',undefined,'office-news');
   news.append(el('b','사내 뉴스'),document.createTextNode(report.news));
@@ -2419,6 +2448,7 @@ function render(motion={}){
  if(['nobody','refusal'].includes(motion.moment)&&p.bid===0&&!p.left&&!p.out)item.classList.add('office-retreat');
  item.append(avatar,profile);
  if(s.phase!=='lobby')decorateDesk(avatar,s,p,animateCards&&motion.freshSettlement);
+ if(animateCards&&s.exitRace)react(avatar,portraits[p.seat],s,motion,p,zeroBidCue);
  const playerName=el('strong',name(p.seat)+(p.seat===s.me?' (나)':''));
  const playerStatus=el('div',p.left?(p.timedOut?'연결 끊김으로 탈락':'방 나감'):s.phase==='lobby'?(p.seat===0?'방장':'참가자'):p.out?'퇴사':'스트레스 '+stressValue(p.stress)+' / '+stressLimit,'person-status');
  playerName.title=playerName.textContent;
@@ -2523,6 +2553,7 @@ function render(motion={}){
    actions.append(add,btn('게임 시작',()=>action('start',s.quoteEvents?'round-hand-ai-events-v5':'round-hand-ai-events-v4'),!canStart,'none'));
    box.append(actions);
   }else box.append(el('p','방장이 시작하면 손패를 받아요.'));
+  for(const note of replayNotes(s))box.append(el('p',note,'replay-memo'));
   return;
  }
  if(s.phase==='bid-revision'){
@@ -2763,6 +2794,7 @@ function render(motion={}){
   if(host){
    const tag=el('span',captions[kind],'office-caption');
    tag.setAttribute('role','status');
+   if(kind==='nobody')tag.prepend(officeIllustration(6));
    if(late)host.append(tag);
    else if(host.matches('.first-lead-note,h2'))host.after(tag);
    else{

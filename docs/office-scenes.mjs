@@ -1,4 +1,5 @@
-import {streak,winScene} from './office-report.mjs?v=1';
+import {reaction} from './office-stories.mjs?v=1';
+import {streak,winScene} from './office-report.mjs?v=stories1';
 
 const kinds=['chair','phone','capture','clock','mail','copy','hold','claim','chat','halo'];
 export function specialScene(card){
@@ -66,6 +67,7 @@ export function tableScenes(s,motion,area,enabled){
  if(area.classList.contains('table-area')){
   const light=windowLight(s,area.querySelector('.last-trick')?s.history.length:s.trick);
   area.dataset.light=light;
+  if(light==='night'&&s.round===s.maxRounds&&(area.querySelector('.last-trick')?s.history.length:s.trick)===s.trickCount)area.classList.add('last-light');
   if(light!=='morning')area.classList.add('after-hours');
   if(motion.moment==='nobody'&&enabled&&area.querySelector('.table-heading .office-caption'))flash(area,'orbit');
  }
@@ -118,4 +120,24 @@ export function transient(host,kind){
 export function shiftStart(s){
  if(s.round===1)return 'blinds';
  if(s.maxRounds&&s.round===Math.floor(s.maxRounds/2)+1)return 'lunch';
+}
+
+export function react(avatar,portrait,s,motion,p,broken){
+ const kind=reaction(s,motion,p.seat,broken);
+ if(!kind)return;
+ const face=document.createElement('span');
+ face.className='office-reaction';
+ face.dataset.reaction=kind;
+ face.setAttribute('aria-hidden','true');
+ if(avatar.querySelector('canvas')){
+  face.classList.add('personal');
+  face.textContent={shock:'?!',soul:'…',sweat:';;',cheer:'!',slump:'…'}[kind];
+ }else{
+  const row=['shock','soul','sweat','cheer','slump'].indexOf(kind);
+  face.style.backgroundImage='url("./pm-avatars/react-'+Math.floor(portrait/3)+'.webp")';
+  face.style.backgroundPosition=(portrait%3)*50+'% '+row*25+'%';
+ }
+ avatar.append(face);
+ face.onanimationend=()=>face.remove();
+ face.onanimationcancel=()=>face.remove();
 }
