@@ -1,5 +1,5 @@
 import {officeReport,linkReplay} from './office-report.mjs?v=1';
-import {decorateDesk,tableScenes,cardScene,unpack,windowLight} from './office-scenes.mjs?v=paint1';
+import {decorateDesk,tableScenes,cardScene,unpack,windowLight,expression,portraitMood,shiftStart,transient} from './office-scenes.mjs?v=day1';
 import {officeMoment,officeOptions,officeLines,captions,reviewChoice,watchPick,missedByAll} from './office-moments.mjs?v=paper-feed1';
 import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=event34';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js?v=teams-review1';
@@ -12,7 +12,7 @@ import {cardArrivals,cardFlight,zeroBidBreak,wordTrapRecipient} from './card-arr
 import {pressStamp,stampContacts,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=studio-ten1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {queueRejection,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=office-scenes1';
+import {queueRejection,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=day1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -1978,6 +1978,27 @@ function appendOfficeReport(body,state,report){
  }
  body.append(panel);
 }
+function settlementFinale(dialog,key,exit,print){
+ const start=performance.now();
+ function ready(){
+  if(closed||!dialog.open||settlementKey!==key||document.hidden||performance.now()-start>4400)return;
+  const tail=effectsTailMs();
+  if(tail>0){setTimeout(ready,tail+65);return}
+  if(exit){
+   exit=false;
+   playSound('badge-return');
+   if(print)setTimeout(ready,790);
+   return;
+  }
+  if(print){
+   if(gameMotionAllowed())for(const face of dialog.querySelectorAll('.ranking-identity .player-avatar:has([data-seal="만년 PM"])'))transient(face,'paper-tower');
+   playSound('printer');
+  }
+ }
+ dialog.addEventListener('close',()=>{closed=true},{once:true});
+ let closed=false;
+ setTimeout(ready,1250);
+}
 function renderSettlement(state,title,players,freshSettlement,ranking,freshStamps){
  const dialog=$('settlement');
  const final=state.phase==='end';
@@ -1994,7 +2015,8 @@ function renderSettlement(state,title,players,freshSettlement,ranking,freshStamp
  const mine=players.find(player=>player.seat===state.me);
  $('settlement-overview').replaceChildren(settlementOverview(state,ranking,mine,freshStamps),
   ...officeLines(state).map(line=>el('p',line,'office-line')));
- if(missedByAll(players))$('settlement-overview').prepend(el('p','전 직원 경위서 제출','missed-report'));
+ const allMiss=missedByAll(players);
+ if(allMiss)$('settlement-overview').prepend(el('p','오늘 회의는 없던 걸로 하겠습니다.','missed-report'));
  const standings=$('settlement-ranking');
  const otherScores=$('settlement-other-scores');
  if(final&&standings.parentNode!==$('settlement-body'))$('settlement-overview').after(standings);
@@ -2003,7 +2025,7 @@ function renderSettlement(state,title,players,freshSettlement,ranking,freshStamp
  if(settlementKey!==key){
   settlementKey=key;
   $('settlement-error').textContent='';
-  $('settlement-title').textContent=final?(state.agreedRetirement?title:'최종 결과'):'라운드 정산';
+  $('settlement-title').textContent=final?(state.agreedRetirement?title:state.outcomesV1&&state.exitRace&&!state.forfeitEnd?'인사발령 공고':'최종 결과'):'라운드 정산';
   $('settlement-kicker').textContent=state.round+'라운드';
   const body=$('settlement-breakdown');
   body.replaceChildren();
@@ -2031,6 +2053,12 @@ function renderSettlement(state,title,players,freshSettlement,ranking,freshStamp
   setTimeout(()=>{
    if(settlementKey===key && !dialog.open && !$('collection').open){
     dialog.showModal();
+    if(freshSettlement&&!document.hidden&&!state.timedOut){
+     const print=final&&[...ranking.labels.values()].includes('만년 PM');
+     if(allMiss&&gameMotionAllowed())transient(dialog.querySelector('.settlement-header'),'lights-out');
+     const exit=state.exitRace&&mine?.out&&mine.stress>=state.stressLimit&&!state.spectating;
+     if(exit||print)settlementFinale(dialog,key,exit,print);
+    }
     if(freshSettlement&&state.exitRace&&mine?.out&&!mine.left&&mine.stress>=state.stressLimit&&
      !state.spectating&&!document.hidden&&gameMotionAllowed())dropEmployeeBadge(dialog);
     if(freshSettlement&&state.exitRace&&mine?.raceScore&&!mine.out&&!state.spectating&&
@@ -2148,15 +2176,16 @@ function roomAvatars(code){
 function playerAvatar(player,portrait,stressLimit,hasFinalTitle,stressStamp,finalTitle){
  const avatar=el('div',undefined,'player-avatar');
  const stress=player.stress;
- const [tired,high,critical]=stressLimit===3?[1,2,3]:stressLimit===5?[2,3,4]:stressLimit===6?[2,4,5]:[3,6,9];
- avatar.dataset.stress=stress>=critical?'critical':stress>=high?'high':stress>=tired?'tired':'calm';
- if(validAvatar(player.avatar))avatar.append(customPortrait(player.avatar));
+ const retired=finalTitle==='퇴사 성공'||(!hasFinalTitle&&player.out&&stress>=stressLimit);
+ const mood=portraitMood(stress,stressLimit,retired,finalTitle);
+ avatar.dataset.stress=mood;
+ if(validAvatar(player.avatar))avatar.append(customPortrait(mood==='director'?{...player.avatar,outfit:3}:player.avatar));
  else{
   const image=el('img');image.src='./pm-avatars/'+portrait+'.webp';image.alt='';
   avatar.append(image);
  }
  avatar.append(el('span',undefined,'eye-shadow'));
- const retired=finalTitle==='퇴사 성공'||(!hasFinalTitle&&player.out&&stress>=stressLimit);
+ expression(avatar,portrait,mood,validAvatar(player.avatar));
  const stamp=retired?'사직 수리':finalTitle||stressStamp;
  if(stamp){
   const badge=el('strong',undefined,'resignation-stamp');
@@ -2274,6 +2303,7 @@ function render(motion={}){
  const sidebar=$('round-sidebar'), roster=$('round-players');
  const previousRoster=roster.firstElementChild;
  const previousAction=game.querySelector(':scope > .round-action');
+ const lastLight=previousAction?.querySelector('.table-area')?.dataset.light;
  const actionKey=[s.code,s.round,s.phase,(revealing||reviewing)?'result-'+s.history.length:s.trick].join(':');
  const oldLead=animateCards&&motion.arrivals?.live.length&&previousAction?.dataset.view===actionKey
   ?previousAction.querySelector('.leader-tag'):null;
@@ -2468,9 +2498,17 @@ function render(motion={}){
  actionPanel.dataset.view=actionKey;
  const box=el('div',undefined,'round-content'),heading=t=>box.append(el('h2',t));
  actionPanel.append(box);
+ if(s.phase==='bid'||s.phase==='choose'){
+  actionPanel.classList.add('work-plan');
+  actionPanel.dataset.light=windowLight(s,0);
+  const shift=motion.newRound&&shiftStart(s);
+  if(shift&&animateCards)transient(actionPanel,shift);
+  if(shift==='blinds'&&!s.timedOut)playSound('blinds',1.04);
+ }
  if(s.phase==='lobby'){
   const count=roomPlayerCount(s), canStart=count>=3;
   heading('출근 대기 · '+count+'/6명');
+  actionPanel.classList.add('office-lobby');
   const status=el('p',canStart?'게임 시작 가능 · '+count+'명 참가':'3명이 모이면 시작할 수 있어요.',canStart?'lobby-status lobby-ready':'lobby-status');
   status.setAttribute('role','status');
   box.append(status);
@@ -2556,8 +2594,10 @@ function render(motion={}){
    for(const [index,t] of s.table.entries()){
     const played=el('div',undefined,'trick-entry'), card=el('span');
     card.setAttribute('role','img');cardFace(card,t.card);
-    const caption=el('small',name(t.seat)+(s.tableVoiding?'':playedEffect(t,s.table,s.tableSilencedCall)),'played-by');
-    caption.title=caption.textContent;
+    const effect=s.tableVoiding?'':playedEffect(t,s.table,s.tableSilencedCall);
+    const caption=el('small',undefined,'played-by');
+    caption.title=name(t.seat)+effect;
+    caption.append(el('span',s.players[t.seat].name,'play-name'),el('span',(t.seat+1)+'번'+effect,'play-number'));
     if(t===leader){
      played.classList.add('table-front-runner');
      const tag=el('span','현재 우세','leader-tag');
@@ -2735,6 +2775,10 @@ function render(motion={}){
  }
  if(sceneCue&&!s.timedOut&&!motion.moment&&!motion.freshZeroBid)playSound(sceneCue,motion.trickResolved ? .93 : .38);
  tableScenes(s,motion,tableArea,animateCards);
+ if(lastLight==='sunset'&&tableArea.dataset.light==='night'&&(motion.nextTrick||motion.trickResolved||motion.placed)){
+  if(animateCards)transient(tableArea,'overtime');
+  if(!s.timedOut&&!motion.freshZeroBid&&!motion.moment)playSound('fluorescent',effectsTailMs()/1000+.07);
+ }
  const pick=watchPick(s);
  if(pick&&!revealing)box.append(pick);
  const hint=roundHint(s);
@@ -2756,7 +2800,7 @@ function render(motion={}){
  row.style.setProperty('--hand-count',s.trickCount??s.hand.length);
  // Keep the original five-card cadence and finish longer deals in the same window.
  const feedStep=260/Math.max(4,s.hand.length-1);
- if(motion.newRound&&s.hand.length>1)playSound('feed');
+ if(motion.newRound&&s.hand.length>1&&s.round!==1)playSound('feed');
  if(choosingCard&&s.hand.length===1)row.classList.add('last-sheet');
  for(const c of s.hand){
   const allowed=s.phase==='choose'?!me.submitted:choosingCard&&s.legal.includes(c);
