@@ -43,7 +43,8 @@ export const musicTracks=[
   {file:'evening-freedom.mp3',title:'저녁이라는 자유',shuffleWeight:1.7},
   {file:'uneventful-day.mp3',title:'아무 일도 없는 하루',shuffleWeight:1.7},
   {file:'my-midnight.mp3',title:'나만의 Midnight',shuffleWeight:1.7},
-  {file:'rain-on-glass.mp3',title:'유리 위의 새벽 (Rain on Glass)',shuffleWeight:1.7}
+  {file:'rain-on-glass.mp3',title:'유리 위의 새벽 (Rain on Glass)',shuffleWeight:1.7},
+  {file:'last-train-blue-hour.mp3',title:'막차 전의 블루아워',shuffleWeight:1.7}
 ];
 const audioBuffers=new Map();
 let effectsBuffer;

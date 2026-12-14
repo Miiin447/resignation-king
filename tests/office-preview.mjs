@@ -174,7 +174,7 @@ async function checkArt(selector,name,id=eventId){
  assert.ok(await art.isVisible());
  await shot(name);
 }
-const songs=[["leave-first.mp3","먼저 퇴사할게"],["flying-resignation.mp3","사직서를 날릴래"],["funky-funky-office.mp3","Funky Funky Office"],["work-my-pay.mp3","월급만큼만 일하겠습니다"],["not-my-job.mp3","그건 제 업무가 아닌데요"],["we-worked-hard.mp3","우리 참 열심히 살았죠"],["evening-freedom.mp3","저녁이라는 자유"],["uneventful-day.mp3","아무 일도 없는 하루"],["my-midnight.mp3","나만의 Midnight"],["rain-on-glass.mp3","유리 위의 새벽 (Rain on Glass)"]];
+const songs=[["leave-first.mp3","먼저 퇴사할게"],["flying-resignation.mp3","사직서를 날릴래"],["funky-funky-office.mp3","Funky Funky Office"],["work-my-pay.mp3","월급만큼만 일하겠습니다"],["not-my-job.mp3","그건 제 업무가 아닌데요"],["we-worked-hard.mp3","우리 참 열심히 살았죠"],["evening-freedom.mp3","저녁이라는 자유"],["uneventful-day.mp3","아무 일도 없는 하루"],["my-midnight.mp3","나만의 Midnight"],["rain-on-glass.mp3","유리 위의 새벽 (Rain on Glass)"],["last-train-blue-hour.mp3","막차 전의 블루아워"]];
 const instrumentalFiles=['lobby-jazz.mp3','lobby-alt.mp3','match.mp3','confidential-file.mp3','confidential-file-alt.mp3'];
 const requests=[];
 if(music){
@@ -182,7 +182,7 @@ if(music){
  await page.addInitScript(()=>{
   // Start on a track outside the manual selections below.
   const random=Math.random;
-  Math.random=()=>.22;
+  Math.random=()=>.20;
   window.restoreMusicRandom=()=>{Math.random=random};
   window.musicStarts=[];window.playing=new Set();
   const start=AudioBufferSourceNode.prototype.start;
@@ -202,7 +202,7 @@ async function level(n){
 }
 async function chooseSong(i){
  await click('#music-list-open');
- assert.equal(await page.locator('#music-list li:visible').count(),17);
+ assert.equal(await page.locator('#music-list li:visible').count(),18);
  const [file,title]=songs[i];
  await page.getByRole('button',{name:title,exact:true}).click();
  await page.waitForFunction(t=>document.getElementById('music-track').textContent===t,title);
@@ -389,7 +389,7 @@ if(music){
  await page.waitForFunction(titles=>titles.includes(document.getElementById('music-track').textContent),instrumentalTitles);
  await shot('instrumentals');
  await pref.uncheck();
- assert.equal(await page.locator('#music-list li:visible').count(),17);
+ assert.equal(await page.locator('#music-list li:visible').count(),18);
  assert.equal(await page.getByRole('button',{name:'Checking the Time',exact:true}).count(),0);
  await page.waitForFunction(()=>playing.size===1);
  await page.waitForFunction(titles=>!titles.includes(document.getElementById('music-track').textContent),instrumentalTitles);
