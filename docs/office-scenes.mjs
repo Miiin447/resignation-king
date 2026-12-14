@@ -10,10 +10,15 @@ function icon(kind){
  const node=document.createElement('span');
  node.className='office-art art-'+kind;
  node.setAttribute('aria-hidden','true');
+ const extra=['box','packed','vacancy'].indexOf(kind);
  const index=props.indexOf(kind==='dump'?'pile':kind==='orbit'?'mail':kind);
  const sprite=document.createElement('span');
  sprite.className='office-prop';
- sprite.style.backgroundPosition=(index%4)*100/3+'% '+Math.floor(index/4)*100/3+'%';
+ if(extra>=0){
+  sprite.style.backgroundImage='url(./office-after.webp)';
+  sprite.style.backgroundSize='200% 200%';
+  sprite.style.backgroundPosition=(extra%2)*100+'% '+Math.floor(extra/2)*100+'%';
+ }else sprite.style.backgroundPosition=(index%4)*100/3+'% '+Math.floor(index/4)*100/3+'%';
  node.append(sprite);
  return node;
 }
@@ -35,8 +40,9 @@ function flash(host,kind){
 }
 export function deskState(s,p){
  if(!s.exitRace||s.phase==='lobby'||p.left)return [];
- if(p.out)return p.stress>=s.stressLimit?['plant']:[];
- if(p.stress===s.stressLimit-1)return ['bag'];
+ if(p.out)return p.stress>=s.stressLimit?['vacancy']:[];
+ if(p.stress===s.stressLimit-1)return ['packed'];
+ if(p.stress===s.stressLimit-2&&p.stress>1)return ['coffee','box'];
  if(p.stress<0)return p.stress<=-2?['plant','snack']:['plant'];
  if(p.stress>=Math.ceil(s.stressLimit/2))return ['coffee','pile'];
  return p.stress>0?['coffee']:[];
@@ -51,7 +57,7 @@ export function decorateDesk(avatar,s,p,fresh){
  rail.className='desk-props';rail.setAttribute('aria-hidden','true');
  for(const kind of desk){
   const art=icon(kind);
-  if(kind==='bag'&&fresh&&p.raceScore?.change>0)art.classList.add('packing');
+  if(kind==='packed'&&fresh&&p.raceScore?.change>0)art.classList.add('packing');
   if(kind==='pile'&&run>=3&&s.history.at(-1).winner===p.seat)art.dataset.count=Math.min(run,10);
   rail.append(art);
  }
@@ -68,6 +74,19 @@ export function tableScenes(s,motion,area,enabled){
   const light=windowLight(s,area.querySelector('.last-trick')?s.history.length:s.trick);
   area.dataset.light=light;
   if(light==='night'&&s.round===s.maxRounds&&(area.querySelector('.last-trick')?s.history.length:s.trick)===s.trickCount)area.classList.add('last-light');
+  if(s.exitRace&&s.maxRounds&&s.round===s.maxRounds){
+   const shown=area.querySelector('.last-trick')?s.history.length:s.trick;
+   const lamps=document.createElement('span');
+   lamps.className='office-lamps';
+   lamps.setAttribute('aria-hidden','true');
+   const count=Math.ceil(5*Math.max(0,s.trickCount-shown)/Math.max(1,s.trickCount-1));
+   for(let i=0;i<5;i++){
+    const lamp=document.createElement('i');
+    if(i<count)lamp.className='lit';
+    lamps.append(lamp);
+   }
+   area.append(lamps);
+  }
   if(light!=='morning')area.classList.add('after-hours');
   if(motion.moment==='nobody'&&enabled&&area.querySelector('.table-heading .office-caption'))flash(area,'orbit');
  }
@@ -137,6 +156,7 @@ export function react(avatar,portrait,s,motion,p,broken){
   face.style.backgroundImage='url("./pm-avatars/react-'+Math.floor(portrait/3)+'.webp")';
   face.style.backgroundPosition=(portrait%3)*50+'% '+row*25+'%';
  }
+ if(kind==='soul')face.append(icon('coffee'));
  avatar.append(face);
  face.onanimationend=()=>face.remove();
  face.onanimationcancel=()=>face.remove();

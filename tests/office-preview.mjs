@@ -12,6 +12,7 @@ import {dispatch} from '../supabase/functions/game/service.mjs';
 import {act,view,advanceSettlement} from '../supabase/functions/game/rules.mjs';
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH||'playwright');
 const legacy14=process.argv.includes('--legacy14');
+const after=process.argv.find(x=>x.startsWith('--after='))?.split('=')[1];
 const dub=process.argv.includes('--dub');
 const voice=process.argv.includes('--voice');
 const stories=process.argv.includes('--stories');
@@ -298,7 +299,7 @@ if(event34){
  await wait(1200);
  assert.equal(await page.evaluate(()=>sfx.filter(x=>x[1]===.92&&Math.abs(x[2]-.79)<.01).length),1);
  deal(5,[0,12,2,3,4,5],true);bids([0,5,0,0,0,0]);
- await see('.watch-pick button');await click('.watch-pick button');await page.reload();
+ await see('.watch-pick button');await see('.vacated .art-vacancy');await shot('vacant');await click('.watch-pick button');await page.reload();
  await see('.watch-pick');assert.match(await page.innerText('.watch-pick'),/구름PM/);
  assert.equal(await page.locator('.watch-pick button').count(),0);
  watching=true;version++;await page.reload();await see('.watch-pick button');
@@ -308,7 +309,49 @@ if(event34){
  assert.deepEqual(errors,[]);console.log('PASS mute, reduced motion, refresh, reconnect, duplicate, saved pick');
 }else{
 if(!scenes){await cdp.send('Page.startScreencast',{format:'jpeg',quality:92,everyNthFrame:1});begin=await page.evaluate(()=>window.begin())}
-if(dub){
+if(after){
+ const hear=async kind=>{
+  const node=page.locator('[data-voice="'+kind+'"]');
+  await node.waitFor({timeout:11000});
+  await shot('spoken-'+kind);
+  await page.waitForFunction(()=>lines.at(-1)?.played>0);
+  const line=await page.evaluate(()=>lines.at(-1));
+  assert.ok(line.played>=line.duration-.04,kind);
+  console.log(kind,line);await wait(220);
+ };
+ const play=async values=>{bids(values);await see('.hand-cards .can-play');await wait(200);cards()};
+ if(after==='exit'){
+  await play([1,0,0,0,0,0]);await hear('perfect');
+  deal(2,[12,61,3,4,5,6]);await see('.office-review');
+  await play([1,1,1,1,1,1]);await hear('copy');
+  // Start an independent one-card fixture, without the earlier round's reward marker.
+  delete s.rewardRound;deal(1,[12,1,2,3,4,5]);await see('.office-review');
+  await play([1,1,0,0,0,0]);await see('.glances');await shot('glances');await hear('alone');
+  deal(2,[1,12,2,3,4,5]);await see('.office-review');
+  await play([0,1,1,1,1,1]);await see('.last-trick');await page.locator('.last-trick').waitFor({state:'detached'});
+  cards();await hear('zeroWin');
+ }
+ deal(3,[12,1,2,3,4,5]);s.maxRounds=3;
+ s.players.forEach((p,i)=>{
+  p.stress=[after==='exit'?5:after==='pm'?1:-2,4,3,2,1,0][i];
+  p.hand=[0,13,26].map(base=>base+(i||12));
+ });
+ await see('.office-review');
+ await play([after==='director'?1:3,1,1,1,1,1]);
+ await see('.last-trick');await shot('lamps-'+after);
+ await page.locator('.last-trick').waitFor({state:'detached'});
+ cards();await see('.last-trick');await page.locator('.last-trick').waitFor({state:'detached'});
+ cards();await see('.last-light');
+ assert.equal(await page.locator('.last-light .lit').count(),0);
+ await see('#settlement.final-result[open]');
+ if(after!=='director'){await see(after==='exit'?'.walkout':'.late-worker');await wait(360);await shot('act-'+after);assert.equal(await page.locator('.score-act').count(),1)}
+ await hear(after);
+ assert.equal(await page.locator('#settlement-ranking li').count(),6);
+ await page.locator('.office-epilogue').scrollIntoViewIfNeeded();
+ await shot('ending-'+after);
+ assert.match(await page.innerText('.office-epilogue'),after==='exit'?/전화 좀/:after==='pm'?/아직 회사/:/등기/);
+ assert.equal(await page.evaluate(()=>lines.length),after==='exit'?5:1);
+}else if(dub){
  const listen=async(kind,i)=>{
   await see('[data-voice="'+kind+'"]');
   if(kind==='miss'){
@@ -347,7 +390,9 @@ if(dub){
    }
    s.players.forEach((p,k)=>p.hand[0]=k===1?12:1+k);
   }
-  cards();await see('.rejection-caption');await shot(kind);
+  cards();
+  if(kind==='idle')await see('[data-reaction=soul] .art-coffee');
+  await see('.rejection-caption');await shot(kind);
   if(kind!=='summary')assert.equal(await page.locator('.table-area .rejection-caption').count(),1);
   if(kind==='next'){
    const p=s.players[s.turn];act(s,p.uid,{type:'play',value:p.hand[0]});version++;
@@ -606,7 +651,7 @@ for(let i=0;i<(end-begin)*.06;i++){
 }
 ff.stdin.end();assert.equal((await once(ff,'exit'))[0],0);
 assert.deepEqual(errors,[]);
-if(voice||dub){console.log('voice',await page.evaluate(()=>lines))}else if(hold||stories){console.log('PASS',stories?'stories':'hold')}else if(scenes){
+if(voice||dub||after){console.log('voice',await page.evaluate(()=>lines))}else if(hold||stories){console.log('PASS',stories?'stories':'hold')}else if(scenes){
  for(const rate of [1.52,2.17,1.32,1.67])assert.ok(cues.some(c=>Math.abs(c[2]-rate)<.001),'missing '+rate);
  assert.ok(cues.some(c=>c[1]===1.49&&Math.abs(c[2]-1.35)<.001));
  assert.ok(cues.some(c=>c[1]===.4&&Math.abs(c[2]-.8)<.001));
