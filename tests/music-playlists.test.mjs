@@ -53,6 +53,9 @@ test('background music starts with the theme and shuffles the unified playlist w
  assert.equal(begun.at(-1).loop,false);
  const visited=new Set([actual()]);
  for(const [file,title] of [
+  ['leave-first.mp3','먼저 퇴사할게'],
+  ['flying-resignation.mp3','사직서를 날릴래'],
+  ['funky-funky-office.mp3','Funky Funky Office'],
   ['lobby-jazz.mp3','Checking the Time'],
   ['lobby-alt.mp3','One More Glance at the Clock'],
   ['match.mp3','Cheeky Four-Note Hook'],
