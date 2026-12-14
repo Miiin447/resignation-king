@@ -12,7 +12,7 @@ import {cardArrivals,cardFlight,zeroBidBreak,wordTrapRecipient} from './card-arr
 import {pressStamp,stampContacts,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=studio-ten1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {queueVoice,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=casual1';
+import {queueVoice,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=lunch1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -2051,7 +2051,7 @@ function renderSettlement(state,title,players,freshSettlement,ranking,freshStamp
  $('settlement-overview').replaceChildren(settlementOverview(state,ranking,mine,freshStamps),
   ...officeLines(state).map(line=>el('p',line,'office-line')));
  const allMiss=missedByAll(players);
- if(allMiss)$('settlement-overview').prepend(el('p','오늘 회의는 없던 걸로 하겠습니다.','missed-report'));
+ if(allMiss)$('settlement-overview').prepend(el('p','점심 회식은 없던 걸로 하죠.','missed-report'));
  const standings=$('settlement-ranking');
  const otherScores=$('settlement-other-scores');
  if(final&&standings.parentNode!==$('settlement-body'))$('settlement-overview').after(standings);
