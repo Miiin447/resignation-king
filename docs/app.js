@@ -93,7 +93,10 @@ function formatMusicTime(seconds){
  return Math.floor(whole/60)+':'+String(whole%60).padStart(2,'0');
 }
 function displayMusicTime(time,duration){
- const label=formatMusicTime(time)+' / '+formatMusicTime(duration);
+ const total=Math.ceil(duration);
+ const elapsed=time>=duration?total:time;
+ const label=formatMusicTime(elapsed)+' / '+formatMusicTime(total);
+ musicSeek.style.setProperty('--music-progress',100*time/duration+'%');
  if(musicTime.textContent!==label)musicTime.textContent=label;
  musicSeek.setAttribute('aria-valuetext',label);
 }
@@ -108,6 +111,7 @@ function updateMusicPosition(){
  else{
   musicTime.textContent='–:–– / –:––';
   musicSeek.removeAttribute('aria-valuetext');
+  musicSeek.style.removeProperty('--music-progress');
  }
 }
 musicPrevious.onkeydown=event=>{
@@ -121,10 +125,34 @@ musicSeek.oninput=()=>{
  seekingMusic=true;
  displayMusicTime(Number(musicSeek.value),Number(musicSeek.max));
 };
-musicSeek.onchange=()=>{
+function commitMusicSeek(){
  seekMusic(Number(musicSeek.value));
  seekingMusic=false;
  updateMusicPosition();
+}
+musicSeek.onchange=commitMusicSeek;
+function previewPointerSeek(event){
+ const bounds=musicSeek.getBoundingClientRect();
+ const inset=parseFloat(getComputedStyle(musicSeek).getPropertyValue('--music-thumb'))/2;
+ const fraction=(event.clientX-bounds.left-inset)/Math.max(1,bounds.width-inset*2);
+ const duration=Number(musicSeek.max);
+ musicSeek.value=Math.min(1,Math.max(0,fraction))*duration;
+ musicSeek.oninput();
+}
+musicSeek.onpointerdown=event=>{
+ if(event.button!==0||!event.isPrimary||musicSeek.disabled)return;
+ event.preventDefault();
+ musicSeek.focus({preventScroll:true});
+ musicSeek.setPointerCapture(event.pointerId);
+ previewPointerSeek(event);
+};
+musicSeek.onpointermove=event=>{
+ if(musicSeek.hasPointerCapture(event.pointerId)&&!musicSeek.disabled)previewPointerSeek(event);
+};
+musicSeek.onpointerup=event=>{
+ if(!musicSeek.hasPointerCapture(event.pointerId)||musicSeek.disabled)return;
+ previewPointerSeek(event);
+ commitMusicSeek();
 };
 musicSeek.onpointercancel=musicSeek.onblur=()=>{
  seekingMusic=false;

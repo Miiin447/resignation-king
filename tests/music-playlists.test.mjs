@@ -172,6 +172,8 @@ test('background music starts shuffled and filters the automatic playlist withou
  await first.selectMusic('final-for-real.mp3');
  await first.toggleMusicPause();
  const pausedCount=begun.length;
+ first.seekMusic(180);
+ assert.deepEqual(first.musicPosition(),{time:180,duration:180});
  first.seekMusic(90);
  assert.equal(first.musicPosition().time,90);
  await first.previousMusic(500);
