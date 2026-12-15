@@ -237,7 +237,7 @@ test('background music starts shuffled and filters the automatic playlist withou
  await first.previousMusic(2900);
  assert.equal(actual(),'ordinary-lunch.mp3');
 
- const updatedVersions={'final-for-real.mp3':'final-song2','ordinary-lunch.mp3':'lunch-song2'};
+ const updatedVersions={'final-for-real.mp3':'final-song2','ordinary-lunch.mp3':'lunch-song2','dont-turn-it-off.mp3':'replacement1'};
  for(const [file,search] of fetched.filter(([file])=>audio.musicTracks.some(track=>track.file===file))){
   assert.equal(search,'?v='+(updatedVersions[file]??'office-bgm3'),file);
  }
