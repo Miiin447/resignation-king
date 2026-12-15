@@ -972,6 +972,10 @@ body:has(#game[data-stage=match]) #mobile-chat-toggle { display:none; }
 #game[data-stage=match] > .round-action { grid-area:action; min-height:0; overflow:visible; }
 @media(max-width:760px), (max-height:620px) {
  #game[data-stage=match] > .round-action { overflow:auto; overscroll-behavior:contain; }
+ #game[data-stage=match] .room-controls .hand-jump {
+  position:static; min-height:32px; white-space:nowrap; box-shadow:none; background:#215e49; color:#fff;
+ }
+ #game[data-stage=match] .hand-jump span { display:none; }
 }
 
 #game[data-stage=match] .player-board { grid-area:players; overflow:visible; margin:0; padding:8px; }
