@@ -18,9 +18,9 @@ function fixture(phase){
  const s={phase,round:3,code:'TEST',chat:[],history:[]};
  const ctx={s,context,performance:{now:()=>now},document:{hidden:false},$:()=>({}),chatCursors:new Map(),
   soundEnabled:()=>true,soundVolume:()=>100,enabled:true,volume:100,effectsBuffer:{},stampContactBuffer:{duration:.3},
-  master:{},duckMusic:()=>{},prepareAudio:async()=>true,ensureEffects:async()=>true,
+  master:{},prepareAudio:async()=>true,ensureEffects:async()=>true,
   setTimeout:(fn,ms)=>{due=now+ms},clearTimeout:()=>{},appendMessages:(_,msgs)=>{visible=msgs.map(m=>m.id)}};
- vm.runInNewContext((slice(sound,'const sampleRanges','const duckedCues')+'\nconst duckedCues=new Set();\n'+
+ vm.runInNewContext((slice(sound,'const sampleRanges','export const musicVolume')+'\n'+
   slice(sound,'let effectsUntil','export function roomPlayerCount')+slice(app,'const botChatQueue','function renderChat')).replaceAll('export ',''),ctx);
  ctx.presentRoomChat([],1,false,false,s);
  s.chat=[{id:1,bot:true}];ctx.presentRoomChat(s.chat,2,false,true,s);

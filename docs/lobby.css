@@ -1768,9 +1768,7 @@ html[data-game-motion=on] .motion-bids .public-bid-line { animation:event-enter 
 .trick-recap .recap-winner { background:#faedc4; color:#694208; }
 #game .event-hit { color:#90f4df; font-size:.88em; }
 #game .event-card-hit { outline:3px solid #72edcf; outline-offset:-2px; }
-@media(prefers-reduced-motion:no-preference){
- #game .event-card-fresh { animation:effect-ink 700ms ease-out var(--trick-cue-delay,0ms); }
-}
+html[data-game-motion=on] #game .event-card-fresh { animation:effect-ink 700ms ease-out var(--trick-cue-delay,0ms); }
 @keyframes effect-ink { from { outline-color:white; } to { outline-color:#72edcf; } }
 #game .card-note:has(.blocked-reason) { width:max-content; max-width:min(280px,calc(100vw - 16px)); padding:8px 10px; }
 #game .blocked-reason { color:#ffe3a0; font-size:13px; }

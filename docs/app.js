@@ -14,7 +14,7 @@ import {cardArrivals,cardFlight,zeroBidBreak,wordTrapRecipient} from './card-arr
 import {pressStamp,stampContacts,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=studio-ten1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {queueVoice,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,previousMusic,musicPosition,seekMusic,musicTracks,prefersInstrumentals,setInstrumentalPreference,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=clock-458';
+import {queueVoice,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,previousMusic,musicPosition,seekMusic,musicTracks,prefersInstrumentals,setInstrumentalPreference,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=independent-music-volume';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -25,8 +25,7 @@ $('settlement').addEventListener('close',()=>{
  contactSounds.cancel();
  stopStampPresses($('settlement'));
 });
-const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-const gameMotionAllowed=()=>motionSetting.checked&&!reducedMotion.matches;
+const gameMotionAllowed=()=>motionSetting.checked;
 const gameMotionKey='resignation-king-game-motion';
 motionSetting.checked=localStorage.getItem(gameMotionKey)!=='off';
 function updateGameMotion(){
@@ -45,7 +44,6 @@ function syncGameMotion(){
   stopStampPresses(document.documentElement);
  }
 }
-reducedMotion.addEventListener('change',syncGameMotion);
 const musicTrack=$('music-track'), musicNext=$('music-next'), musicPause=$('music-pause');
 const musicDialog=$('music-list-dialog'), musicListOpen=$('music-list-open'), musicListStatus=$('music-list-status');
 let musicSelection=0;

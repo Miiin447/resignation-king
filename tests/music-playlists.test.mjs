@@ -5,8 +5,8 @@ test('background music starts shuffled and filters the automatic playlist withou
  const begun=[], fetched=[], titles=[], delayed=new Map(), unavailable=new Set();
  let context;
  const settings=new Map();
- const node=()=>({connect(destination){return destination},disconnect(){}});
- const param=()=>({setTargetAtTime(){},setValueAtTime(){},linearRampToValueAtTime(){},cancelAndHoldAtTime(){}});
+ const node=()=>({connect(destination){this.output=destination;return destination},disconnect(){}});
+ const param=()=>({events:[],setTargetAtTime(...args){this.events.push(['target',...args])},setValueAtTime(){},linearRampToValueAtTime(){},cancelAndHoldAtTime(){},cancelScheduledValues(...args){this.events.push(['cancel',...args])}});
  class AudioContext {
   constructor(){context=this}
   state='running';
@@ -16,7 +16,7 @@ test('background music starts shuffled and filters the automatic playlist withou
   createWaveShaper(){return node()}
   createGain(){return {...node(),gain:param()}}
   createBufferSource(){
-   return {...node(),loop:false,start(at,offset){this.offset=offset;begun.push(this)},stop(){this.stopped=true}};
+   return {...node(),loop:false,playbackRate:{value:1},start(at,offset){this.offset=offset;begun.push(this)},stop(){this.stopped=true}};
   }
   async decodeAudioData(file){return {file,duration:180}}
  }
@@ -241,4 +241,21 @@ test('background music starts shuffled and filters the automatic playlist withou
  for(const [file,search] of fetched.filter(([file])=>audio.musicTracks.some(track=>track.file===file))){
   assert.equal(search,'?v='+(updatedVersions[file]??'office-bgm3'),file);
  }
+
+ // All game cues, including the door knock, must leave the playing BGM's
+ // gain automation untouched, even at maximum effects volume.
+ const activeMusic=begun.at(-1), musicGains=[];
+ for(let route=activeMusic.output;route;route=route.output){
+  if(route.gain)musicGains.push(route.gain);
+ }
+ assert.equal(musicGains.length,2);
+ const before=musicGains.map(gain=>gain.events.slice());
+ const position=first.musicPosition();
+ for(const cue of ['turn','bids','bid-confirm','round','round-end','win','resign-win'])assert.ok(first.playSound(cue),cue);
+ assert.equal(await first.playTurnCall(()=>true),true);
+ assert.deepEqual(musicGains.map(gain=>gain.events),before);
+ assert.deepEqual(first.musicPosition(),position);
+ assert.ok(!activeMusic.stopped);
+ first.setMusicVolume(25);
+ assert.deepEqual(musicGains[1].events.at(-1),['target',.2,context.currentTime,.12]);
 });

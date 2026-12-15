@@ -320,6 +320,16 @@ if(event34){
  await click('#sound-toggle');
  assert.equal(await page.getAttribute('#sound-toggle','aria-pressed'),'false');
  await page.emulateMedia({reducedMotion:'reduce'});
+ assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameMotion),'on');
+ const eventAnimationName=()=>page.evaluate(()=>{
+  const card=document.createElement('div');card.className='event-card-fresh';
+  document.querySelector('#game').append(card);
+  const name=getComputedStyle(card).animationName;card.remove();return name;
+ });
+ assert.equal(await eventAnimationName(),'effect-ink');
+ await click('.sound-settings summary');await page.uncheck('#game-motion');await click('.sound-settings summary');
+ assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameMotion),'off');
+ assert.equal(await eventAnimationName(),'none');
  await click('.confirm-bid');await see('.bid-wait');
  await page.evaluate(()=>{sfx.length=0});
  bids([1,0,0,0,0,0]);await see('.office-caption');
@@ -341,6 +351,10 @@ if(event34){
  assert.equal(await page.locator('.scene-flash').count(),0);
  assert.equal(await page.evaluate(()=>sfx.length),0);
  await page.emulateMedia({reducedMotion:'no-preference'});
+ assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameMotion),'off');
+ await click('.sound-settings summary');await page.check('#game-motion');await click('.sound-settings summary');
+ assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameMotion),'on');
+ assert.equal(await eventAnimationName(),'effect-ink');
  await click('.sound-settings summary');await page.uncheck('#game-motion');await click('.sound-settings summary');
  assert.equal(await page.evaluate(()=>document.documentElement.dataset.gameMotion),'off');
  await click('#sound-toggle');

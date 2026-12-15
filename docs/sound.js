@@ -11,7 +11,7 @@ let instrumentalOnly=localStorage.getItem(instrumentalPreference)==='on';
 const storedMusic=localStorage.getItem(musicPreference);
 let musicLevel=storedMusic!==null&&Number.isFinite(Number(storedMusic))
  ? Math.min(100,Math.max(0,Number(storedMusic))) : 50;
-let musicGain, musicDuck, playingMusic, duckUntil=0;
+let musicGain, playingMusic;
 let loadingMusic=false, musicListener, lastTrack, musicRequest=0;
 let recording, pausedMusic, manuallyPaused=false;
 const musicHistory=[];
@@ -120,7 +120,6 @@ const effects = {
  turn:[['chime',1,1.06]],
  enabled:[['chimeAlt',.96,.73]],
 };
-const duckedCues=new Set(['turn','bids','bid-confirm','round','round-end','win','resign-win']);
 export const musicVolume=()=>musicLevel;
 export const musicExcluded=file=>excludedTracks.has(file);
 const matchesMusicPreference=track=>Boolean(track.instrumental)===instrumentalOnly;
@@ -371,13 +370,6 @@ export function toggleEmployeeRecording(onChange){
  clip.play().catch(()=>finish(true));
 }
 export const employeeRecordingPlaying=()=>!!recording;
-function duckMusic(at,length){
- if(!musicDuck)return;
- duckUntil=Math.max(at+length,duckUntil);
- musicDuck.gain.cancelScheduledValues(at);
- musicDuck.gain.setTargetAtTime(.24,at,.04);
- musicDuck.gain.setTargetAtTime(1,duckUntil,.18);
-}
 let volume=savedVolume();
 function savedVolume(){
  const stored=localStorage.getItem(volumePreference);
@@ -427,9 +419,9 @@ async function prepareAudio(){
    master.gain.value=enabled?outputGain():0;
    master.connect(mix);
    musicGain=context.createGain();
-   musicDuck=context.createGain();
    musicGain.gain.value=0;
-   musicGain.connect(musicDuck).connect(limiter);
+   // Music follows its own volume slider; effects share only peak protection.
+   musicGain.connect(limiter);
    updateMusicGain();
   }
   if(context.state==='suspended')await context.resume();
@@ -540,7 +532,6 @@ export function queueVoice(kind,event,current){
   source.connect(master);
   source.onended=()=>{if(voiceJob===job)cancelVoice()};
   voiceUntil=context.currentTime+buffer.duration;
-  duckMusic(context.currentTime,buffer.duration);
   source.start();
  }
  loadAudio(file).then(check).catch(()=>{if(voiceJob===job)cancelVoice()});
@@ -561,7 +552,6 @@ export function playSound(cue,delay=0){
   source.start(at+offset,start,length);
   effectsUntil=Math.max(effectsUntil,at+offset+length/rate);
  }
- if(duckedCues.has(cue))duckMusic(at,.65);
  return true;
 }
 export function playStampContact(){
@@ -589,7 +579,6 @@ export async function playTurnCall(isCurrent){
   source.onended=()=>source.disconnect();
   source.start(at,start,duration);
   effectsUntil=Math.max(effectsUntil,at+duration);
-  duckMusic(at,duration);
   return true;
  }catch{return false}
 }
