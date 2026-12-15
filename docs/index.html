@@ -28,15 +28,23 @@ layout: null
  <div class="music-position">
   <input id="music-seek" type="range" min="0" max="0" value="0" step="any" aria-label="배경음악 재생 위치" disabled>
   <span id="music-time" aria-hidden="true">–:–– / –:––</span>
+  <span id="music-line" aria-hidden="true"></span>
  </div>
 </div><div class="header-tools"><button type="button" id="open-collection" data-sound="open">카드도감</button><button type="button" id="sound-toggle" data-sound="none" aria-label="효과음" aria-pressed="true">효과음 켜짐</button><details class="sound-settings"><summary>설정</summary><div><label class="theme-setting" for="theme-choice">화면 테마 <select id="theme-choice" data-theme-choice><option value="light">라이트</option><option value="dark">다크</option><option value="system" selected>시스템 설정 따르기</option></select></label><label for="sound-volume">효과음 볼륨 <output id="sound-value" for="sound-volume"></output></label><input id="sound-volume" type="range" min="0" max="100" step="5"><button type="button" id="sound-preview" data-sound="none">효과음 미리 듣기</button><label for="music-volume">배경음악 볼륨 <output id="music-value" for="music-volume"></output></label><input id="music-volume" type="range" min="0" max="100" step="1"><label class="game-motion-setting"><input id="game-motion" type="checkbox" checked> 게임 애니메이션</label><button id="call-notifications" type="button" hidden aria-pressed="false">호출 알림 켜기</button><button id="call-notification-permission" type="button" hidden>브라우저 알림 허용</button><p id="call-notification-status" role="status" hidden></p></div></details></div></header>
 <dialog id="music-list-dialog" aria-labelledby="music-list-title">
  <div class="music-list-heading"><h2 id="music-list-title">배경음악</h2><form method="dialog"><button>닫기</button></form></div>
  <label class="music-pool"><input id="instrumental-only" type="checkbox"> 가사 없는 노래 선호</label>
  <p id="music-list-status" role="status" hidden></p>
+ <div class="music-library">
  <div class="music-list-scroll">
   <div class="music-list-columns" aria-hidden="true"><span>곡</span><span>랜덤 제외</span></div>
   <ul id="music-list" aria-label="배경음악 목록"></ul>
+ </div>
+ <section class="music-lyrics" aria-labelledby="lyrics-title">
+  <h3 id="lyrics-title">현재 곡 가사</h3>
+  <div id="lyrics-body" tabindex="0" aria-label="전체 가사"></div>
+  <button type="button" id="lyrics-retry" hidden>다시 불러오기</button>
+ </section>
  </div>
 </dialog>
 <dialog id="presence-dialog" aria-labelledby="presence-title">
