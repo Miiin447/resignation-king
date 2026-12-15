@@ -110,7 +110,7 @@ test('background music starts shuffled and filters the automatic playlist withou
  assert.equal(titles.at(-1).paused,false);
  assert.equal(begun.at(-1).buffer,beforePause.buffer);
  assert.equal(begun.at(-1).offset,12);
- assert.equal(audio.musicTracks.length,27);
+ assert.equal(audio.musicTracks.length,29);
  const instrumentalFiles=audio.musicTracks.filter(t=>t.instrumental).map(t=>t.file);
  assert.equal(instrumentalFiles.length,5);
  audio.setInstrumentalPreference(true);await settle();
@@ -177,7 +177,7 @@ test('background music starts shuffled and filters the automatic playlist withou
  });
  const distribution=new Map();
  const recent=[...lastThree];
- for(let draw=0;draw<4400;draw++){
+ for(let draw=0;draw<vocalFiles.length*200;draw++){
   begun.at(-1).onended();await settle();
   assert.ok(!recent.includes(actual()));
   distribution.set(actual(),(distribution.get(actual())??0)+1);

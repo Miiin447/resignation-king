@@ -50,7 +50,9 @@ export const musicTracks=[
   {file:'sea-after-dark.mp3',title:'아무도 안 보는 바다'},
   {file:'slow-steps.mp3',title:'느린 걸음'},
   {file:'one-more-lap.mp3',title:'한 바퀴만 더'},
-  {file:'dont-turn-it-off.mp3',title:'아직 끄지 마'}
+  {file:'dont-turn-it-off.mp3',title:'아직 끄지 마'},
+  {file:'save-and-go.mp3',title:'저장했으면 나가자'},
+  {file:'quarter-day-off.mp3',title:'낼까 말까 반반차'}
 ];
 const audioBuffers=new Map();
 let effectsBuffer;
