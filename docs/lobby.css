@@ -4,7 +4,7 @@ body:has(#entrance:not([hidden])) header strong { font-weight:900; }
 body:has(#entrance:not([hidden])) #sound-toggle { border:1px solid #c5c8bb; background:transparent; border-radius:30px; font-size:13px; }
 main:has(#entrance:not([hidden])) { padding:20px 0 36px; }
 #entrance { display:block; }
-.lobby-cover { display:grid; grid-template-columns:1.2fr 1fr; border:2px solid #23392e; border-radius:8px; overflow:hidden; background:#173d32; color:#fcf3dc; }
+.lobby-cover { display:grid; grid-template-columns:minmax(0,max-content) minmax(0,1fr); overflow:hidden; background:#173d32; color:#fcf3dc; }
 .cover-copy { padding:clamp(22px,3vw,46px); align-self:center; }
 .strap { font-size:14px; font-weight:750; letter-spacing:.04em; }
 .cover-copy h1 { font-family:"Malgun Gothic",system-ui,sans-serif; font-size:clamp(64px,8vw,112px); font-weight:1000; letter-spacing:-.105em; line-height:1.1; margin:5px 0 10px; }
@@ -44,7 +44,7 @@ main:has(#entrance:not([hidden])) details { background:transparent; border-radiu
  .lobby-identity input { flex:1; min-width:120px; }
  .lobby-columns h2 { font-size:19px; }
 }
-.resign-hero { position:relative; overflow:hidden; border-left:2px solid #23392e; }
+.resign-hero { position:relative; overflow:hidden; }
 .resign-hero img { position:absolute; width:100%; height:100%; object-fit:cover; object-position:50% 20%; }
 .header-tools { display:flex; align-items:center; gap:7px; }
 #open-collection { border-radius:30px; font-size:13px; background:transparent; border-color:#bdc4b9; }
@@ -633,7 +633,7 @@ main:has(#entrance:not([hidden])) > #error { margin:4px 0 0; }
 main:has(#entrance:not([hidden])) > #error:empty { display:none; }
 #entrance:not([hidden]) { min-height:0; display:grid; gap:10px; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); }
 #entrance .lobby-cover { min-height:0; height:clamp(124px,23dvh,256px); }
-#entrance .cover-copy { padding:10px clamp(14px,3vw,42px); }
+#entrance .cover-copy { padding:10px clamp(14px,1.65vw,32px); }
 #entrance .cover-copy h1 { font-size:clamp(40px,8.5dvh,104px); margin:3px 0 5px; }
 #entrance .cover-spec { margin-top:7px; }
 #entrance .lobby-controls { min-height:0; margin:0; display:grid; grid-template-rows:auto auto minmax(0,1fr); }
@@ -680,7 +680,7 @@ main:has(#entrance:not([hidden])) > #error:empty { display:none; }
  main:has(#entrance:not([hidden])) { width:min(100% - clamp(36px,4vw,160px),3500px); }
  #entrance { --lobby-gap:clamp(10px,.8vw,24px); gap:var(--lobby-gap); }
  #entrance .lobby-cover {
-  height:clamp(156px,23dvh,420px); grid-template-columns:.94fr 1.06fr;
+  height:clamp(156px,23dvh,420px);
  }
  #entrance .resign-hero img { object-position:center 49%; }
  #entrance .cover-copy h1 { font-size:clamp(46px,8.5dvh,150px); }
@@ -736,7 +736,7 @@ main:has(#entrance:not([hidden])) > #error:empty { display:none; }
 @media(max-width:760px) {
  main:has(#entrance:not([hidden])) { padding-top:6px; padding-bottom:max(58px,env(safe-area-inset-bottom)); }
  #entrance:not([hidden]) { gap:6px; }
- #entrance .lobby-cover { height:clamp(84px,16dvh,138px); }
+ #entrance .lobby-cover { height:auto; min-height:clamp(84px,16dvh,138px); grid-template-columns:1.08fr 1fr; }
  #entrance .cover-copy { padding:5px 10px; }
  #entrance .cover-copy h1 { font-size:clamp(32px,9vw,62px); }
  #entrance .cover-copy p { font-size:12px; line-height:1.35; }

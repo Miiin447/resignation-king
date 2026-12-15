@@ -36,7 +36,7 @@
 [data-theme="dark"] :is(header,body:has(#entrance:not([hidden])) header,.lobby-columns section,.create-room) {
   border-color:var(--line);
 }
-[data-theme="dark"] .lobby-cover { background:#183b32; border-color:#44665a; }
+[data-theme="dark"] .lobby-cover { background:#183b32; }
 [data-theme="dark"] .lobby-controls,
 [data-theme="dark"] :is(.desk,.panel,#room-chat,#lobby-chat,dialog,.match-dialog,#collection,#lobby-guide,#settlement,#round-event-details) {
   color:var(--theme-fg); background-color:var(--theme-panel); border-color:var(--line);
