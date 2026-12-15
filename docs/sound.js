@@ -47,7 +47,8 @@ export const musicTracks=[
   {file:'last-train-blue-hour.mp3',title:'막차 전의 블루아워',shuffleWeight:1.7},
   {file:'sea-after-dark.mp3',title:'아무도 안 보는 바다',shuffleWeight:1.7},
   {file:'slow-steps.mp3',title:'느린 걸음',shuffleWeight:1.7},
-  {file:'one-more-lap.mp3',title:'한 바퀴만 더'}
+  {file:'one-more-lap.mp3',title:'한 바퀴만 더'},
+  {file:'dont-turn-it-off.mp3',title:'아직 끄지 마'}
 ];
 const audioBuffers=new Map();
 let effectsBuffer;
