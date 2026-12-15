@@ -20,7 +20,7 @@ test('background music starts shuffled and filters the automatic playlist withou
   }
   async decodeAudioData(file){return {file,duration:180}}
  }
- t.mock.method(Math,'random',()=>.18);
+ t.mock.method(Math,'random',()=>.17);
  t.mock.method(globalThis,'fetch',async url=>{
   const file=url.pathname.split('/').at(-1);
   fetched.push([file,url.search]);
@@ -112,6 +112,7 @@ test('background music starts shuffled and filters the automatic playlist withou
  const byWeight=new Map(audio.musicTracks.map(t=>[t.file,t.shuffleWeight??1]));
  assert.deepEqual([...byWeight].filter(([,weight])=>weight!==1),[["ordinary-lunch.mp3",1.7],["flying-resignation.mp3",1.7],["funky-funky-office.mp3",0.65],["we-worked-hard.mp3",1.7],["evening-freedom.mp3",1.7],["uneventful-day.mp3",1.7],["my-midnight.mp3",1.7],["rain-on-glass.mp3",1.7],["last-train-blue-hour.mp3",1.7],["sea-after-dark.mp3",1.7],["slow-steps.mp3",1.7]]);
  assert.equal(byWeight.get('one-more-lap.mp3'),1);
+ assert.equal(byWeight.get('dont-turn-it-off.mp3'),1);
  const instrumentalFiles=audio.musicTracks.filter(t=>t.instrumental).map(t=>t.file);
  assert.equal(instrumentalFiles.length,5);
  audio.setInstrumentalPreference(true);await settle();
