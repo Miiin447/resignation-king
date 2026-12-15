@@ -158,6 +158,56 @@ test('background music starts shuffled and filters the automatic playlist withou
   return files.reduce((sum,file)=>sum+distribution.get(file),0)/files.length;
  };
  assert.ok(average(1.7)>average(1)&&average(1)>average(.65),JSON.stringify([...distribution]));
+ const first=await import('../docs/sound.js?fresh-transport');
+ await first.unlockSound();await settle();
+ const firstFile=actual();
+ first.seekMusic(45);
+ assert.deepEqual(first.musicPosition(),{time:45,duration:180});
+ await first.previousMusic(100);
+ await first.previousMusic(450);
+ assert.equal(actual(),firstFile);
+ assert.equal(first.musicPosition().time,0);
+
+ await first.selectMusic('ordinary-lunch.mp3');
+ await first.selectMusic('final-for-real.mp3');
+ await first.toggleMusicPause();
+ const pausedCount=begun.length;
+ first.seekMusic(90);
+ assert.equal(first.musicPosition().time,90);
+ await first.previousMusic(500);
+ assert.equal(first.musicPosition().time,0);
+ await first.previousMusic(850);
+ assert.equal(begun.length,pausedCount);
+ assert.equal(first.musicPosition().time,0);
+ assert.equal(actual(),'final-for-real.mp3');
+ await first.toggleMusicPause();
+ assert.equal(actual(),'ordinary-lunch.mp3');
+
+ first.nextMusic();await settle();
+ assert.notEqual(actual(),'ordinary-lunch.mp3');
+ await first.previousMusic(1000);await first.previousMusic(1250);
+ assert.equal(actual(),'ordinary-lunch.mp3');
+ begun.at(-1).onended();await settle();
+ assert.notEqual(actual(),'ordinary-lunch.mp3');
+ await first.previousMusic(2000);await first.previousMusic(2250);
+ assert.equal(actual(),'ordinary-lunch.mp3');
+
+ let finishTransportLoad;
+ delayed.set('final-for-real.mp3',new Promise(resolve=>{finishTransportLoad=resolve}));
+ const loading=first.selectMusic('final-for-real.mp3');
+ await settle();
+ assert.equal(first.musicPosition(),null);
+ assert.equal(await first.previousMusic(2300),false);
+ first.seekMusic(120);
+ finishTransportLoad();
+ assert.equal(await loading,true);
+ assert.equal(first.musicPosition().time,0);
+ await first.previousMusic(2500);
+ await first.previousMusic(2851);
+ assert.equal(actual(),'final-for-real.mp3');
+ await first.previousMusic(2900);
+ assert.equal(actual(),'ordinary-lunch.mp3');
+
  const updatedVersions={'final-for-real.mp3':'final-song2','ordinary-lunch.mp3':'lunch-song2'};
  for(const [file,search] of fetched.filter(([file])=>audio.musicTracks.some(track=>track.file===file))){
   assert.equal(search,'?v='+(updatedVersions[file]??'office-bgm3'),file);
