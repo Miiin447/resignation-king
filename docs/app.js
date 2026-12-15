@@ -141,6 +141,16 @@ function commitMusicSeek(){
  updateMusicPosition();
 }
 musicSeek.onchange=commitMusicSeek;
+musicSeek.onkeydown=event=>{
+ const forward=event.key==='ArrowRight'||event.key==='ArrowUp';
+ const backward=event.key==='ArrowLeft'||event.key==='ArrowDown';
+ if((!forward&&!backward)||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||seekingMusic)return;
+ const position=musicPosition();
+ if(!position)return;
+ event.preventDefault();
+ seekMusic(position.time+(forward?5:-5));
+ updateMusicPosition();
+};
 function previewPointerSeek(event){
  const bounds=musicSeek.getBoundingClientRect();
  const inset=parseFloat(getComputedStyle(musicSeek).getPropertyValue('--music-thumb'))/2;
