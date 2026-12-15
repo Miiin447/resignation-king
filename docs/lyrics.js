@@ -49,7 +49,9 @@ export function createLyrics(dialog,position){
   const {signal}=request;
   try{
    const file=track.file.replace(/\.mp3$/,'.json');
-   const response=await fetch(new URL('./lyrics/'+file,import.meta.url),{signal});
+   const url=new URL('./lyrics/'+file,import.meta.url);
+   if(track.version)url.searchParams.set('v',track.version);
+   const response=await fetch(url,{signal});
    if(!response.ok)throw new Error('Lyrics unavailable');
    const data=await response.json();
    if(signal.aborted)return;
