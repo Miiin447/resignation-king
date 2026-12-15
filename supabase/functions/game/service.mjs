@@ -436,7 +436,8 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
    return {image:await store.art(state.event)};
   }
   if(a.type==='leave'&&!member)return {left:true};
-  if(me?.timedOut||(a.type!=='join'&&state.expiredLobby?.includes(uid)))return {code:a.code,version,timedOut:true,...(a.lobbyIdleAge>=lobbyIdleMs?{lobbyIdleExpired:true}:{})};
+  if(me?.timedOut)return {code:a.code,version,timedOut:true};
+  if(a.type!=='join'&&state.expiredLobby?.includes(uid))return {code:a.code,version,timedOut:true,lobbyIdleExpired:true};
   if(member&&state.awaitingSurvivor===me.seat&&['pulse','play','choose','bid','next'].includes(a.type)){
    finishSurvivor(state,me.seat);
    advanceRetirementVote(state,now);

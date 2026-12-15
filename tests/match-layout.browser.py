@@ -134,7 +134,18 @@ def exercise(browser, width, height, scale=1, reduced=False):
             chat = page.locator('#chat-input').bounding_box()
             check(chat['y'] + chat['height'] <= height - safe_bottom + 1, 'chat input enters the bottom safe area')
         save('six-handed')
-        hand.first.scroll_into_view_if_needed()
+        jump = page.locator('.hand-jump')
+        if jump.is_visible() and (width <= 760 or height <= 620):
+            check(jump.evaluate("""button => {
+                const b = button.getBoundingClientRect();
+                const board = document.querySelector('.player-board').getBoundingClientRect();
+                return b.top >= 0 && b.bottom <= board.top && b.left >= 0 && b.right <= innerWidth &&
+                    button.contains(document.elementFromPoint(b.x+b.width/2, b.y+b.height/2));
+            }"""), 'hand shortcut covers participants or is unreachable')
+            jump.tap()
+            check(hand.first.evaluate('e=>e===document.activeElement'), 'shortcut lost card focus')
+        else:
+            hand.first.scroll_into_view_if_needed()
         hand_is_clickable = hand.first.evaluate("""e=>{const b=e.getBoundingClientRect();
            return e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));}""")
         check(hand_is_clickable, 'hand button is covered')

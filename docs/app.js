@@ -2930,7 +2930,10 @@ function render(motion={}){
    row.querySelector('button.playing-card.can-play')?.focus({preventScroll:true});
    row.scrollIntoView({block:'center'});
   });
-  jump.className='hand-jump';jump.hidden=true;box.append(jump);
+  jump.className='hand-jump';jump.hidden=true;
+  jump.replaceChildren(el('span','내 차례 · '),'손패로 이동');
+  jump.setAttribute('aria-label','내 차례 · 손패로 이동');
+  controls.lastElementChild.before(jump);
   handObserver=new IntersectionObserver(([entry])=>{jump.hidden=entry.intersectionRatio>=0.5},{threshold:[0,.5]});
   handObserver.observe(row);
  }

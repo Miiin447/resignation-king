@@ -243,6 +243,23 @@ test('lobby idle expires at 180 seconds, promotes host and ignores automatic hea
  assert.equal(promoted.me,0);assert.equal(promoted.players.length,1);
 });
 
+test('another heartbeat can expire the lobby host before a fresh reload',async()=>{
+ const g=fixture();
+ const {code}=await g.send('host','create',{name:'방장',mode:'short',lobbyIdleV1:true});
+ g.tick(5000);
+ await g.send('guest','join',{code,name:'참가자',lobbyIdleV1:true});
+ g.tick(175001);
+ const promoted=await g.send('guest','pulse',{code,lobbyIdleAge:0,presenceV2:true});
+ assert.equal(promoted.me,0);
+ for(const type of ['read','pulse']){
+  const result=await g.send('host',type,{code,lobbyIdleAge:0,presenceV2:true});
+  assert.equal(result.timedOut,true);
+  assert.equal(result.lobbyIdleExpired,true);
+ }
+ const rejoined=await g.send('host','join',{code,name:'방장',lobbyIdleV1:true});
+ assert.equal(rejoined.me,1);
+});
+
 test('a start that wins the race against idle leave preserves in-game membership',async()=>{
  const g=fixture();
  const {code}=await g.send('host','create',{name:'방장',mode:'short',lobbyIdleV1:true});

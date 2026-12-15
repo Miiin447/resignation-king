@@ -191,7 +191,9 @@ test('grace, reconnection and survivor finalization preserve the earlier rank',a
  assert.equal(game.state.awaitingSurvivor,3);
  assert.deepEqual(pending.rankGroups,[[0]]);
  assert.equal(pending.players[1].timedOut,true);
- assert.equal((await game.send(1,'pulse')).timedOut,true);
+ const expired=await game.send(1,'pulse',{lobbyIdleAge:180000});
+ assert.equal(expired.timedOut,true);
+ assert.equal(expired.lobbyIdleExpired,undefined);
  const result=await game.send(3,'pulse',{peerSync:true,peerPublish:true});
  assert.equal(result.phase,'end');
  assert.deepEqual(result.rankGroups,[[0],[3]]);
