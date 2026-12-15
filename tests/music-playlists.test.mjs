@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 test('background music starts shuffled and filters the automatic playlist without immediate repeats',async t=>{
- const begun=[], fetched=[], titles=[], delayed=new Map();
+ const begun=[], fetched=[], titles=[], delayed=new Map(), unavailable=new Set();
  let context;
  const settings=new Map();
  const node=()=>({connect(destination){return destination},disconnect(){}});
@@ -20,11 +20,12 @@ test('background music starts shuffled and filters the automatic playlist withou
   }
   async decodeAudioData(file){return {file,duration:180}}
  }
- t.mock.method(Math,'random',()=>.17);
+ t.mock.method(Math,'random',()=>0);
  t.mock.method(globalThis,'fetch',async url=>{
   const file=url.pathname.split('/').at(-1);
   fetched.push([file,url.search]);
   if(delayed.has(file))await delayed.get(file);
+  if(unavailable.has(file))return {ok:false};
   return {ok:true,arrayBuffer:async()=>file};
  });
  const descriptors={
@@ -47,7 +48,7 @@ test('background music starts shuffled and filters the automatic playlist withou
  const actual=()=>begun.at(-1)?.buffer.file;
  audio.onMusicChange(info=>titles.push(info));
  await audio.unlockSound();await settle();
- assert.equal(actual(),'innovative-afternoon.mp3');
+ assert.equal(actual(),'resignation-king.mp3');
  assert.equal(audio.prefersInstrumentals(),false);
  assert.equal(titles.at(-1).canSkip,true);
  assert.equal(begun.at(-1).loop,false);
@@ -109,10 +110,7 @@ test('background music starts shuffled and filters the automatic playlist withou
  assert.equal(titles.at(-1).paused,false);
  assert.equal(begun.at(-1).buffer,beforePause.buffer);
  assert.equal(begun.at(-1).offset,12);
- const byWeight=new Map(audio.musicTracks.map(t=>[t.file,t.shuffleWeight??1]));
- assert.deepEqual([...byWeight].filter(([,weight])=>weight!==1),[["ordinary-lunch.mp3",1.7],["flying-resignation.mp3",1.7],["funky-funky-office.mp3",0.65],["we-worked-hard.mp3",1.7],["evening-freedom.mp3",1.7],["uneventful-day.mp3",1.7],["my-midnight.mp3",1.7],["rain-on-glass.mp3",1.7],["last-train-blue-hour.mp3",1.7],["sea-after-dark.mp3",1.7],["slow-steps.mp3",1.7]]);
- assert.equal(byWeight.get('one-more-lap.mp3'),1);
- assert.equal(byWeight.get('dont-turn-it-off.mp3'),1);
+ assert.equal(audio.musicTracks.length,27);
  const instrumentalFiles=audio.musicTracks.filter(t=>t.instrumental).map(t=>t.file);
  assert.equal(instrumentalFiles.length,5);
  audio.setInstrumentalPreference(true);await settle();
@@ -143,21 +141,50 @@ test('background music starts shuffled and filters the automatic playlist withou
  assert.ok(fetched.some(([file,search])=>file==='office-effects.wav'&&search==='?v=door-call1'));
  for(const track of audio.musicTracks)audio.setMusicExcluded(track.file,false);
  await settle();
+ const vocalFiles=audio.musicTracks.filter(t=>!t.instrumental).map(t=>t.file);
+ const lastThree=vocalFiles.slice(0,3);
+ const freshFiles=vocalFiles.slice(3);
+ const resetRecent=async()=>{
+  for(const file of lastThree)assert.equal(await audio.selectMusic(file),true);
+ };
+ for(const [index,file] of freshFiles.entries()){
+  await resetRecent();
+  t.mock.method(Math,'random',()=> (index+.001)/freshFiles.length);
+  audio.nextMusic();await settle();
+  assert.equal(actual(),file);
+  await resetRecent();
+  t.mock.method(Math,'random',()=> (index+.999)/freshFiles.length);
+  begun.at(-1).onended();await settle();
+  assert.equal(actual(),file);
+ }
+ await resetRecent();
+ t.mock.method(Math,'random',()=>0);
+ unavailable.add(freshFiles[0]);
+ audio.nextMusic();await settle();
+ assert.equal(actual(),freshFiles[1]);
+ unavailable.clear();
+ for(const file of freshFiles)audio.setMusicExcluded(file,true);
+ await resetRecent();
+ t.mock.method(Math,'random',()=>.999);
+ audio.nextMusic();await settle();
+ assert.equal(actual(),lastThree[1]);
+ for(const file of freshFiles)audio.setMusicExcluded(file,false);
+ await resetRecent();
  let seed=27321;
  t.mock.method(Math,'random',()=>{
   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
   return seed/2**32;
  });
  const distribution=new Map();
- for(let draw=0;draw<1600;draw++){
+ const recent=[...lastThree];
+ for(let draw=0;draw<4400;draw++){
   begun.at(-1).onended();await settle();
+  assert.ok(!recent.includes(actual()));
   distribution.set(actual(),(distribution.get(actual())??0)+1);
+  recent.shift();
+  recent.push(actual());
  }
- const average=weight=>{
-  const files=[...byWeight].filter(([,w])=>w===weight).map(([file])=>file).filter(file=>distribution.has(file));
-  return files.reduce((sum,file)=>sum+distribution.get(file),0)/files.length;
- };
- assert.ok(average(1.7)>average(1)&&average(1)>average(.65),JSON.stringify([...distribution]));
+ for(const file of vocalFiles)assert.ok(Math.abs(distribution.get(file)-200)<50,file);
  const first=await import('../docs/sound.js?fresh-transport');
  await first.unlockSound();await settle();
  const firstFile=actual();
