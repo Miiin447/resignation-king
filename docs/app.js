@@ -1,4 +1,4 @@
-import {createLyrics} from './lyrics.js?v=2';
+import {createLyrics} from './lyrics.js?v=3';
 import {closing,scoredStaff,endingMessages} from './after-hours.mjs?v=1';
 import {officeReport,linkReplay,replayNotes} from './office-report.mjs?v=stories1';
 import {decorateDesk,tableScenes,cardScene,unpack,windowLight,expression,portraitMood,shiftStart,transient,react} from './office-scenes.mjs?v=after1';

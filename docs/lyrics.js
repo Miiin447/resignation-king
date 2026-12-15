@@ -14,7 +14,7 @@ export function createLyrics(dialog,position){
   }
  }
  function update(time){
-  const index=time===null?-1:rows.findIndex(([start,end])=>time>=start&&time<end);
+  const index=time===null?-1:rows.findLastIndex(([start])=>time>=start);
   if(index===active)return;
   body.children[active]?.removeAttribute('aria-current');
   active=index;
@@ -26,7 +26,7 @@ export function createLyrics(dialog,position){
  }
  // Keep the player's normal refresh cadence, waking sooner for a lyric boundary.
  function nextDelay(time){
-  const next=active>=0?rows[active][1]:rows.find(([start])=>start>time)?.[0];
+  const next=rows[active+1]?.[0];
   return next===undefined?250:Math.min(250,Math.max(16,Math.ceil((next-time)*1000)));
  }
  async function select(track,force=false){
