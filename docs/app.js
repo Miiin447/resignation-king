@@ -13,7 +13,7 @@ import {cardArrivals,cardFlight,zeroBidBreak,wordTrapRecipient} from './card-arr
 import {pressStamp,stampContacts,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=studio-ten1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {queueVoice,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,musicTracks,prefersInstrumentals,setInstrumentalPreference,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=keep-playing1';
+import {queueVoice,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,previousMusic,musicPosition,seekMusic,musicTracks,prefersInstrumentals,setInstrumentalPreference,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=music-transport1';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -86,6 +86,50 @@ musicListOpen.onclick=()=>{
 };
 musicDialog.onclose=()=>musicListOpen.focus({preventScroll:true});
 musicPause.onclick=toggleMusicPause;
+const musicPrevious=$('music-previous'), musicSeek=$('music-seek'), musicTime=$('music-time');
+let seekingMusic=false, musicClock;
+function formatMusicTime(seconds){
+ const whole=Math.floor(seconds);
+ return Math.floor(whole/60)+':'+String(whole%60).padStart(2,'0');
+}
+function displayMusicTime(time,duration){
+ const label=formatMusicTime(time)+' / '+formatMusicTime(duration);
+ if(musicTime.textContent!==label)musicTime.textContent=label;
+ musicSeek.setAttribute('aria-valuetext',label);
+}
+function updateMusicPosition(){
+ const position=musicPosition();
+ musicSeek.disabled=musicPrevious.disabled=!position;
+ if(seekingMusic&&position)return;
+ if(!position)seekingMusic=false;
+ musicSeek.max=position?.duration??0;
+ musicSeek.value=position?.time??0;
+ if(position)displayMusicTime(position.time,position.duration);
+ else{
+  musicTime.textContent='–:–– / –:––';
+  musicSeek.removeAttribute('aria-valuetext');
+ }
+}
+musicPrevious.onkeydown=event=>{
+ if(event.key==='Enter'&&event.repeat)event.preventDefault();
+};
+musicPrevious.onclick=()=>{
+ previousMusic();
+ updateMusicPosition();
+};
+musicSeek.oninput=()=>{
+ seekingMusic=true;
+ displayMusicTime(Number(musicSeek.value),Number(musicSeek.max));
+};
+musicSeek.onchange=()=>{
+ seekMusic(Number(musicSeek.value));
+ seekingMusic=false;
+ updateMusicPosition();
+};
+musicSeek.onpointercancel=musicSeek.onblur=()=>{
+ seekingMusic=false;
+ updateMusicPosition();
+};
 onMusicChange(({title,canSkip,muted,currentFile,paused,autoUnavailable})=>{
  const action=paused?'배경음악 계속 재생':'배경음악 일시정지';
  musicPause.dataset.paused=String(paused);
@@ -99,6 +143,10 @@ onMusicChange(({title,canSkip,muted,currentFile,paused,autoUnavailable})=>{
  if(musicTrack.textContent!==label)musicTrack.textContent=label;
  musicTrack.title=label;
  musicNext.setAttribute('aria-disabled',String(!canSkip));
+ seekingMusic=false;
+ updateMusicPosition();
+ clearInterval(musicClock);
+ if(!paused&&musicPosition())musicClock=setInterval(updateMusicPosition,250);
 });
 musicNext.onclick=nextMusic;
 musicInput.value=musicVolume();
@@ -134,7 +182,7 @@ soundButton.onclick=()=>{
  showSoundSetting();
 };
 function unlockInteractionAudio(event){
- if(event.target.closest?.('#employee-recording,#music-pause'))return;
+ if(event.target.closest?.('#employee-recording,#music-pause,#music-previous,#music-seek'))return;
  unlockSound().then(()=>{announceLobbyReady();announceTurn()});
 }
 document.addEventListener('pointerdown',unlockInteractionAudio);

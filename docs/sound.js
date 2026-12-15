@@ -14,6 +14,8 @@ let musicLevel=storedMusic!==null&&Number.isFinite(Number(storedMusic))
 let musicGain, musicDuck, playingMusic, duckUntil=0;
 let loadingMusic=false, musicListener, lastTrack, musicRequest=0;
 let recording, pausedMusic, manuallyPaused=false;
+const musicHistory=[];
+let previousMusicPress;
 const exclusionPreference='resignation-king-music-exclusions';
 const excludedTracks=new Set();
 try{
@@ -140,6 +142,52 @@ export function setMusicExcluded(file,excluded){
  publishMusic();
  if(!excluded)syncMusic();
 }
+export function musicPosition(){
+ const active=playingMusic??pausedMusic;
+ const duration=playingMusic?.source.buffer.duration??pausedMusic?.buffer.duration;
+ if(!musicLevel||recording||loadingMusic||!active||!Number.isFinite(duration)||duration<=0)return null;
+ const elapsed=playingMusic?Math.max(0,context.currentTime-playingMusic.startedAt):0;
+ return {time:Math.min(duration,active.offset+elapsed),duration};
+}
+export function seekMusic(time){
+ const position=musicPosition();
+ if(!position||!Number.isFinite(time))return;
+ const offset=Math.max(0,Math.min(time,position.duration));
+ if(playingMusic){
+  const {track,source}=playingMusic;
+  startMusic({track,buffer:source.buffer},offset,false);
+ }else pausedMusic.offset=offset;
+}
+export async function previousMusic(now=performance.now()){
+ if(!musicPosition())return false;
+ const index=musicHistory.findLastIndex(matchesMusicPreference);
+ const doublePress=previousMusicPress!==undefined&&now-previousMusicPress<=350;
+ previousMusicPress=doublePress?undefined:now;
+ if(!doublePress||index<0){seekMusic(0);return true}
+
+ const track=musicHistory[index], request=++musicRequest;
+ loadingMusic=true;
+ publishMusic();
+ try{
+  const buffer=await fetchAudio(track.file,track.version??'office-bgm3');
+  if(request!==musicRequest||!musicLevel)return false;
+  musicHistory.splice(index);
+  if(manuallyPaused){
+   pausedMusic={track,buffer,offset:0};
+   trackMusic(track,false);
+  }else startMusic({track,buffer},0,true,false);
+  return true;
+ }catch{
+  return false;
+ }finally{
+  if(request===musicRequest){
+   loadingMusic=false;
+   publishMusic();
+   // The current track can finish while the previous track is loading.
+   if(!playingMusic&&!pausedMusic)syncMusic();
+  }
+ }
+}
 function publishMusic(){
  musicListener?.({
   paused:manuallyPaused,
@@ -232,6 +280,7 @@ async function loadNextTrack(request){
 async function syncMusic(advance=false,selected){
  if(manuallyPaused||recording||!musicGain||!musicLevel||(!selected&&loadingMusic)||(!advance&&playingMusic))return false;
  const request=++musicRequest;
+ previousMusicPress=undefined;
  if(selected){pausedMusic=undefined;stopMusic()}
  if(!selected&&!pausedMusic&&!randomCandidates().length)return false;
  loadingMusic=true;
@@ -252,7 +301,7 @@ async function syncMusic(advance=false,selected){
   }
  }
 }
-function startMusic(next,offset=0,count=true){
+function startMusic(next,offset=0,count=true,remember=true){
  const at=context.currentTime, fade=.16;
  stopMusic();
  const source=context.createBufferSource(), gain=context.createGain();
@@ -269,13 +318,20 @@ function startMusic(next,offset=0,count=true){
   syncMusic();
  };
  source.start(at,offset);
- lastTrack=next.track;
- if(count){
-  playCounts.set(next.track,(playCounts.get(next.track)??0)+1);
-  recentTracks.push(next.track);
-  if(recentTracks.length>3)recentTracks.shift();
- }
+ if(count)trackMusic(next.track,remember);
  playingMusic={source,gain,track:next.track,startedAt:at,offset};
+}
+function trackMusic(track,remember){
+ previousMusicPress=undefined;
+ // Keep track metadata only so older decoded buffers can be released.
+ if(remember&&lastTrack&&lastTrack!==track){
+  musicHistory.push(lastTrack);
+  if(musicHistory.length>100)musicHistory.shift();
+ }
+ lastTrack=track;
+ playCounts.set(track,(playCounts.get(track)??0)+1);
+ recentTracks.push(track);
+ if(recentTracks.length>3)recentTracks.shift();
 }
 function stopMusic(){
  const current=playingMusic;

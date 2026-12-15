@@ -1373,10 +1373,21 @@ html[data-game-motion=off] #game .hand-card-slot > .playing-card { transition:no
 #music-list .music-exclude { display:grid; place-items:center; width:100%; min-height:38px; cursor:pointer; }
 #music-list .music-exclude input { width:17px; height:17px; padding:0; margin:0; accent-color:#235847; cursor:pointer; }
 
-body header .music-player :is(#music-pause,#music-next) {
+body header .music-player :is(#music-pause,#music-next,#music-previous) {
  display:grid; place-items:center; flex:none;
  width:32px; min-width:32px; height:30px; min-height:30px; padding:0;
  border:1px solid var(--line); border-radius:6px;
+}
+.music-position {
+ display:flex; align-items:center; gap:6px; min-width:0;
+ font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+#music-seek { width:clamp(56px,8vw,120px); min-width:0; height:22px; margin:0; accent-color:#34735a; }
+#music-previous:disabled,#music-seek:disabled { opacity:.62; }
+@media(max-width:670px) {
+ header .music-player { flex-wrap:wrap; column-gap:5px; row-gap:0; }
+ .music-position { flex:0 0 100%; }
+ #music-seek { flex:1; }
 }
 #music-pause .music-play-icon, #music-pause[data-paused=true] .music-pause-icon { display:none; }
 #music-pause[data-paused=true] .music-play-icon { display:block; }
