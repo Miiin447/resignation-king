@@ -25,8 +25,7 @@ $('settlement').addEventListener('close',()=>{
  contactSounds.cancel();
  stopStampPresses($('settlement'));
 });
-const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-const gameMotionAllowed=()=>motionSetting.checked&&!reducedMotion.matches;
+const gameMotionAllowed=()=>motionSetting.checked;
 const gameMotionKey='resignation-king-game-motion';
 motionSetting.checked=localStorage.getItem(gameMotionKey)!=='off';
 function updateGameMotion(){
@@ -45,7 +44,6 @@ function syncGameMotion(){
   stopStampPresses(document.documentElement);
  }
 }
-reducedMotion.addEventListener('change',syncGameMotion);
 const musicTrack=$('music-track'), musicNext=$('music-next'), musicPause=$('music-pause');
 const musicDialog=$('music-list-dialog'), musicListOpen=$('music-list-open'), musicListStatus=$('music-list-status');
 let musicSelection=0;
