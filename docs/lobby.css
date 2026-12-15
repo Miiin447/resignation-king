@@ -1351,7 +1351,7 @@ html[data-game-motion=off] #game .hand-card-slot > .playing-card { transition:no
 #lyrics-body [aria-current] { background:#235847; color:white; }
 #music-line {
  display:block; flex:none; width:clamp(90px,16vw,270px); white-space:nowrap;
- overflow:hidden; text-overflow:ellipsis; font-size:12px; color:inherit;
+ overflow:hidden; text-overflow:ellipsis; text-align:center; font-size:12px; color:inherit;
 }
 @media(max-width:760px) {
  .music-library { grid-template-columns:minmax(0,1fr); grid-template-rows:1fr 1fr; gap:6px; height:65dvh; }
