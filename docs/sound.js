@@ -22,7 +22,7 @@ try{
  const saved=JSON.parse(localStorage.getItem(exclusionPreference)??'[]');
  if(Array.isArray(saved))for(const file of saved)if(typeof file==='string')excludedTracks.add(file);
 }catch{}
-const playCounts=new Map(), recentTracks=[];
+const recentTracks=[];
 export const musicTracks=[
   {file:'resignation-king.mp3',title:'퇴사킹'},
   {file:'lobby-jazz.mp3',instrumental:true,title:'Checking the Time'},
@@ -34,21 +34,21 @@ export const musicTracks=[
   {file:'see-you-tomorrow-maybe.mp3',title:'내일 봐요 아마도'},
   {file:'final-for-real.mp3',title:'최종, 진짜 최종',version:'final-song2'},
   {file:'innovative-afternoon.mp3',title:'혁신적인 오후'},
-  {file:'ordinary-lunch.mp3',title:'평범한 점심',version:'lunch-song2',shuffleWeight:1.7},
+  {file:'ordinary-lunch.mp3',title:'평범한 점심',version:'lunch-song2'},
   {file:'claude-does-it-all.mp3',title:'클로드가 다 해줘'},
   {file:'leave-first.mp3',title:'먼저 퇴사할게'},
-  {file:'flying-resignation.mp3',title:'사직서를 날릴래',shuffleWeight:1.7},
-  {file:'funky-funky-office.mp3',title:'Funky Funky Office',shuffleWeight:0.65},
+  {file:'flying-resignation.mp3',title:'사직서를 날릴래'},
+  {file:'funky-funky-office.mp3',title:'Funky Funky Office'},
   {file:'work-my-pay.mp3',title:'월급만큼만 일하겠습니다'},
   {file:'not-my-job.mp3',title:'그건 제 업무가 아닌데요'},
-  {file:'we-worked-hard.mp3',title:'우리 참 열심히 살았죠',shuffleWeight:1.7},
-  {file:'evening-freedom.mp3',title:'저녁이라는 자유',shuffleWeight:1.7},
-  {file:'uneventful-day.mp3',title:'아무 일도 없는 하루',shuffleWeight:1.7},
-  {file:'my-midnight.mp3',title:'나만의 Midnight',shuffleWeight:1.7},
-  {file:'rain-on-glass.mp3',title:'유리 위의 새벽',shuffleWeight:1.7},
-  {file:'last-train-blue-hour.mp3',title:'막차 전의 블루아워',shuffleWeight:1.7},
-  {file:'sea-after-dark.mp3',title:'아무도 안 보는 바다',shuffleWeight:1.7},
-  {file:'slow-steps.mp3',title:'느린 걸음',shuffleWeight:1.7},
+  {file:'we-worked-hard.mp3',title:'우리 참 열심히 살았죠'},
+  {file:'evening-freedom.mp3',title:'저녁이라는 자유'},
+  {file:'uneventful-day.mp3',title:'아무 일도 없는 하루'},
+  {file:'my-midnight.mp3',title:'나만의 Midnight'},
+  {file:'rain-on-glass.mp3',title:'유리 위의 새벽'},
+  {file:'last-train-blue-hour.mp3',title:'막차 전의 블루아워'},
+  {file:'sea-after-dark.mp3',title:'아무도 안 보는 바다'},
+  {file:'slow-steps.mp3',title:'느린 걸음'},
   {file:'one-more-lap.mp3',title:'한 바퀴만 더'},
   {file:'dont-turn-it-off.mp3',title:'아직 끄지 마'}
 ];
@@ -254,29 +254,27 @@ function loadAudio(file){
  }
  return audioBuffers.get(file);
 }
-function shuffledIndex(tracks){
- const weights=tracks.map(track=>(track.shuffleWeight??1)*(recentTracks.includes(track)?.35:1)/(1+(playCounts.get(track)??0)));
- let pick=Math.random()*weights.reduce((sum,weight)=>sum+weight,0);
- for(const [index,weight] of weights.entries()){
-  pick-=weight;
-  if(pick<0)return index;
- }
- return tracks.length-1;
-}
 async function loadNextTrack(request){
- const options=randomCandidates();
- while(request===musicRequest&&options.length){
-  const index=shuffledIndex(options);
-  const [track]=options.splice(index,1);
-  try{
-   const buffer=await fetchAudio(track.file,track.version??'office-bgm3');
-   if(eligibleForShuffle(track))return {track,buffer};
-  }catch{
-   // Try another track if this asset could not be decoded.
+ const candidates=randomCandidates();
+ const fresh=candidates.filter(track=>!recentTracks.includes(track));
+ const recent=candidates.filter(track=>recentTracks.includes(track));
+ // Only fall back to recent tracks when the fresh pool is empty or unavailable.
+ for(const pool of [fresh,recent]){
+  while(request===musicRequest&&pool.length){
+   const index=Math.floor(Math.random()*pool.length);
+   const [track]=pool.splice(index,1);
+   if(!eligibleForShuffle(track))continue;
+   try{
+    const buffer=await fetchAudio(track.file,track.version??'office-bgm3');
+    if(eligibleForShuffle(track))return {track,buffer};
+   }catch{
+    // Try another track if this asset could not be decoded.
+   }
   }
  }
  return null;
 }
+
 async function syncMusic(advance=false,selected){
  if(manuallyPaused||recording||!musicGain||!musicLevel||(!selected&&loadingMusic)||(!advance&&playingMusic))return false;
  const request=++musicRequest;
@@ -329,7 +327,6 @@ function trackMusic(track,remember){
   if(musicHistory.length>100)musicHistory.shift();
  }
  lastTrack=track;
- playCounts.set(track,(playCounts.get(track)??0)+1);
  recentTracks.push(track);
  if(recentTracks.length>3)recentTracks.shift();
 }
