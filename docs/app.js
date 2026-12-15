@@ -1,3 +1,4 @@
+import {createLyrics} from './lyrics.js?v=1';
 import {closing,scoredStaff,endingMessages} from './after-hours.mjs?v=1';
 import {officeReport,linkReplay,replayNotes} from './office-report.mjs?v=stories1';
 import {decorateDesk,tableScenes,cardScene,unpack,windowLight,expression,portraitMood,shiftStart,transient,react} from './office-scenes.mjs?v=after1';
@@ -78,8 +79,10 @@ function renderMusicChoices(){
  for(const choice of musicChoices)choice.row.hidden=choice.instrumental!==prefersInstrumentals();
 }
 renderMusicChoices();
+const lyrics=createLyrics(musicDialog,musicPosition);
 musicListOpen.onclick=()=>{
  musicListStatus.hidden=true;musicDialog.showModal();
+ lyrics.reveal();
  const visible=musicChoices.filter(({row})=>!row.hidden);
  const current=visible.find(({button})=>button.hasAttribute('aria-current'))??visible[0];
  (current?.button??instrumentals).focus();
@@ -93,6 +96,7 @@ function formatMusicTime(seconds){
  return Math.floor(whole/60)+':'+String(whole%60).padStart(2,'0');
 }
 function displayMusicTime(time,duration){
+ lyrics.update(time);
  const total=Math.ceil(duration);
  const elapsed=time>=duration?total:time;
  const label=formatMusicTime(elapsed)+' / '+formatMusicTime(total);
@@ -101,14 +105,20 @@ function displayMusicTime(time,duration){
  musicSeek.setAttribute('aria-valuetext',label);
 }
 function updateMusicPosition(){
+ clearTimeout(musicClock);
  const position=musicPosition();
  musicSeek.disabled=musicPrevious.disabled=!position;
  if(seekingMusic&&position)return;
  if(!position)seekingMusic=false;
  musicSeek.max=position?.duration??0;
  musicSeek.value=position?.time??0;
- if(position)displayMusicTime(position.time,position.duration);
- else{
+ if(position){
+  displayMusicTime(position.time,position.duration);
+  if(musicPause.dataset.paused!=='true'){
+   musicClock=setTimeout(updateMusicPosition,lyrics.nextDelay(position.time));
+  }
+ }else{
+  lyrics.update(null);
   musicTime.textContent='–:–– / –:––';
   musicSeek.removeAttribute('aria-valuetext');
   musicSeek.style.removeProperty('--music-progress');
@@ -159,6 +169,7 @@ musicSeek.onpointercancel=musicSeek.onblur=()=>{
  updateMusicPosition();
 };
 onMusicChange(({title,canSkip,muted,currentFile,paused,autoUnavailable})=>{
+ lyrics.select(muted?undefined:musicTracks.find(track=>track.file===currentFile));
  const action=paused?'배경음악 계속 재생':'배경음악 일시정지';
  musicPause.dataset.paused=String(paused);
  musicPause.title=action;
@@ -173,8 +184,6 @@ onMusicChange(({title,canSkip,muted,currentFile,paused,autoUnavailable})=>{
  musicNext.setAttribute('aria-disabled',String(!canSkip));
  seekingMusic=false;
  updateMusicPosition();
- clearInterval(musicClock);
- if(!paused&&musicPosition())musicClock=setInterval(updateMusicPosition,250);
 });
 musicNext.onclick=nextMusic;
 musicInput.value=musicVolume();
