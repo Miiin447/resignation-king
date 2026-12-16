@@ -34,3 +34,21 @@ test('no staged chat or dialogue for cancelled, stale, unscored, classic or inco
  }
  delete s.players[1].raceScore;assert.deepEqual(closing(s,scoredStaff(s),labels),{});
 });
+
+test('personal stamp speech requires a new grade or a final lead appointment',()=>{
+ const s=state(), labels=new Map();
+ s.balanceRulesV1=true;
+ const before=structuredClone(s);
+ const stamp=()=>closing(s,scoredStaff(s),labels,before).stamp;
+ s.players[0].stress=-1;
+ assert.equal(stamp(),'employee');
+ before.players[0].stress=-2;
+ assert.equal(stamp(),undefined);
+ s.players[0].stress=-3;
+ assert.equal(stamp(),'candidate');
+ s.phase='end';
+ labels.set(0,'팀장 진급');
+ assert.equal(stamp(),'lead');
+ s.spectating=true;
+ assert.equal(stamp(),undefined);
+});
