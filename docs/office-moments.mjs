@@ -119,15 +119,15 @@ export function officeLines(s){
 
 // Select one line per public event. A void cancels the hold, and a
 // provisional bid or previous round's retirement is never a new miss.
-export function voiceFor(s,broken,moment,resolved){
+export function voiceFor(s,broken,moment,resolved,scored=false){
  if(s.agreedRetirement||s.forfeitEnd||s.timedOut)return;
  if(broken)return 'zero';
  if(!s.exitRace)return;
  if(moment==='handoff')return 'handoff';
- if(!resolved)return;
  const last=s.history.at(-1);
  if(!last)return;
- if(settled(s)&&missedByAll(s.players.filter(p=>!p.left&&last.table.some(e=>e.seat===p.seat))))return 'miss';
+ if((resolved||scored)&&settled(s)&&missedByAll(s.players.filter(p=>!p.left&&last.table.some(e=>e.seat===p.seat))))return 'miss';
+ if(!resolved)return;
  if(last.voided)return last.table.some(e=>e.card===59)?'clock':undefined;
  if(last.table.some(e=>e.card===62&&Number.isInteger(e.holds)&&last.table.some(t=>t.seat===e.holds&&t.card<52)))return 'hold';
 }
