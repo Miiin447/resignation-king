@@ -54,7 +54,8 @@ export const musicTracks=[
   {file:'save-and-go.mp3',title:'저장했으면 나가자'},
   {file:'quarter-day-off.mp3',title:'낼까 말까 반반차'},
   {file:'still-458.mp3',title:'아직도 네 시 오십팔 분'},
-  {file:'between-frequencies.mp3',title:'주파수 사이'}
+  {file:'between-frequencies.mp3',title:'주파수 사이'},
+  {file:'lunch-at-ten-thirty.mp3',title:'열 시 반, 점심 뭐 먹지?'}
 ];
 const audioBuffers=new Map();
 let effectsBuffer;
