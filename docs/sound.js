@@ -430,6 +430,13 @@ async function prepareAudio(){
  }catch{return false}
 }
 const voiceClips={
+ lead:['office-lead.mp3','아, 팀장 되셨어요. 축하드려요.'],
+ employee:['office-employee.mp3','어, 이거 제가 받는 거예요?'],
+ candidate:['office-candidate.mp3','후보요? 그럼 아직 직원이네요.'],
+ refusal:['office-refusal.mp3','근데 이거 누가 하죠?'],
+ nobody:['office-nobody.mp3','받는 사람은 없고 참조만 있네요.'],
+ hr:['office-ending-hr.mp3','퇴사 처리가 완료됐습니다.'],
+ rep:['office-ending-rep.mp3','잠깐만요. 전화 좀 받아봐요.'],
  zeroWin:['office-zeroWin.mp3','아, 저 오늘 한 게 없는데요?'],
  copy:['office-copy.mp3','이거 전에 하신 거 있죠?'],
  alone:['office-alone.mp3','저만 못 들은 거예요?'],
@@ -486,12 +493,48 @@ function cancelVoice(){
  job.caption?.remove();
  if(job.source){job.source.onended=null;job.source.stop();job.source.disconnect()}
 }
-export function queueVoice(kind,event,current){
+// Only the retirement epilogue is voiced, once, while in view.
+export function queueEpilogue(box,dialog,event,current){
+ if(!enabled||!volume||recording||document.hidden)return;
+ let timer,visible=false,started=false,closed=false;
+ const observer=new IntersectionObserver(([entry])=>{
+  visible=entry.intersectionRatio>=.5;
+  if(visible&&!started){
+   started=true;
+   timer=setTimeout(()=>speak('hr'),1900);
+  }
+ },{threshold:.5});
+ observer.observe(box);
+ function valid(){
+  return visible&&!closed&&dialog.open&&box.isConnected&&!document.hidden&&
+   current()?.phase==='end'&&current().code===event.code&&current().round===event.round;
+ }
+ function speak(kind){
+  if(!valid()||!enabled||!volume||recording)return;
+  if(voiceJob||effectsTailMs()>0){
+   timer=setTimeout(()=>speak(kind),250);
+   return;
+  }
+  queueVoice(kind,event,current,{valid,done(){
+   if(kind==='hr'&&valid())timer=setTimeout(()=>speak('rep'),260);
+  }});
+ }
+ function stop(){
+  closed=true;
+  clearTimeout(timer);
+  observer.disconnect();
+  if(voiceJob?.epilogue===valid)cancelVoice();
+  document.removeEventListener('visibilitychange',stop);
+ }
+ dialog.addEventListener('close',stop,{once:true});
+ document.addEventListener('visibilitychange',stop,{once:true});
+}
+export function queueVoice(kind,event,current,epilogue){
  if(voiceJob?.source)return;
  cancelVoice();
  if(document.hidden||!enabled||!volume||context?.state!=='running'||recording)return;
  const [file,line]=voiceClips[kind];
- const job=voiceJob={};
+ const job=voiceJob={epilogue:epilogue?.valid};
  const settled=['score','end'].includes(event.phase);
  const start=performance.now();
  function check(buffer){
@@ -502,7 +545,8 @@ export function queueVoice(kind,event,current){
   if(document.hidden||!enabled||!volume||recording||context.state!=='running'||elapsed>(settled?9500:6000)||
     s?.code!==event.code||s.round!==event.round||s.phase!==event.phase||s.history.length!==event.history.length||
     s.table.length!==event.table.length||s.agreedRetirement||s.forfeitEnd||dialog&&dialog.id!=='settlement')return cancelVoice();
-  const delay=settled?3000:890;
+  if(epilogue&&!epilogue.valid())return cancelVoice();
+  const delay=epilogue?0:settled?3000:890;
   const wait=Math.max(delay-elapsed,(effectsUntil-context.currentTime)*1000+95);
   if(wait>0){job.timer=setTimeout(()=>check(buffer),Math.ceil(wait));return}
   if(settled&&!dialog)return cancelVoice();
@@ -518,6 +562,10 @@ export function queueVoice(kind,event,current){
    const modal=document.querySelector('dialog[open]');
    const anchor=modal?.querySelector('#settlement-kicker')??modal??
     document.querySelector('.table-area .last-trick h3')??document.querySelector('.table-area')??document.body;
+   if(kind==='refusal'){
+    const label=document.querySelector('[data-office="refusal"] .office-caption')?'3명 이상 0비딩':line;
+    if(caption.textContent!==label)caption.textContent=label;
+   }
    if(kind==='miss'){
     const label=modal?.querySelector('.missed-report')?'전원 비딩 실패':line;
     if(caption.textContent!==label)caption.textContent=label;
@@ -531,7 +579,11 @@ export function queueVoice(kind,event,current){
   const source=job.source=context.createBufferSource();
   source.buffer=buffer;
   source.connect(master);
-  source.onended=()=>{if(voiceJob===job)cancelVoice()};
+  source.onended=()=>{
+   if(voiceJob!==job)return;
+   cancelVoice();
+   epilogue?.done();
+  };
   voiceUntil=context.currentTime+buffer.duration;
   source.start();
  }

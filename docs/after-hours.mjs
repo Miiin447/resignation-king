@@ -1,9 +1,10 @@
+import {negativeStressStamp} from './race-summary.mjs?v=office1';
 // Read the same public round participants and final titles as the score dialog.
 export function scoredStaff(s){
  if(s.forfeitEnd||s.agreedRetirement)return [];
  return s.players.filter(p=>!p.left&&p.bid!=null&&s.history.some(h=>h.table.some(t=>t.seat===p.seat)));
 }
-export function closing(s,staff,labels){
+export function closing(s,staff,labels,previous){
  if(!s.exitRace||!['score','end'].includes(s.phase)||s.timedOut||s.forfeitEnd||s.agreedRetirement||
     !staff.length||staff.some(p=>!p.raceScore||!Number.isInteger(p.bid)||!Number.isInteger(p.points)))return {};
  const mine=!s.spectating&&staff.find(p=>p.seat===s.me);
@@ -14,7 +15,16 @@ export function closing(s,staff,labels){
  const title=s.phase==='end'&&s.outcomesV1&&mine?labels.get(mine.seat):null;
  const role=exits.includes(mine)?'exit':title==='만년 PM'?'pm':title==='임원 등기'?'director':undefined;
  const round=perfect?'perfect':alone?'alone':mine&&mine.bid===0&&mine.points===0?'zeroWin':undefined;
- return {role,round,alone,exits};
+ let stamp;
+ if(title==='팀장 진급')stamp='lead';
+ if(mine&&previous&&s.phase==='score'){
+  const before=previous.players[mine.seat];
+  const ink=negativeStressStamp(s,mine);
+  if(ink&&before&&ink!==negativeStressStamp(previous,before)){
+   stamp=ink==='임원 후보'?'candidate':'employee';
+  }
+ }
+ return {role,round,alone,exits,stamp};
 }
 
 export function endingMessages(s,labels){

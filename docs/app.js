@@ -1,8 +1,8 @@
 import {createLyrics} from './lyrics.js?v=3';
-import {closing,scoredStaff,endingMessages} from './after-hours.mjs?v=1';
+import {closing,scoredStaff,endingMessages} from './after-hours.mjs?v=2';
 import {officeReport,linkReplay,replayNotes} from './office-report.mjs?v=stories1';
 import {decorateDesk,tableScenes,cardScene,unpack,windowLight,expression,portraitMood,shiftStart,transient,react} from './office-scenes.mjs?v=after1';
-import {officeMoment,officeOptions,officeLines,captions,reviewChoice,watchPick,missedByAll,voiceFor} from './office-moments.mjs?v=voice3';
+import {officeMoment,officeOptions,officeLines,captions,reviewChoice,watchPick,missedByAll,voiceFor} from './office-moments.mjs?v=voice4';
 import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=event34';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js?v=teams-review1';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
@@ -14,7 +14,7 @@ import {cardArrivals,cardFlight,zeroBidBreak,wordTrapRecipient} from './card-arr
 import {pressStamp,stampContacts,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=studio-ten1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {queueVoice,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,previousMusic,musicPosition,seekMusic,musicTracks,prefersInstrumentals,setInstrumentalPreference,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=between-frequencies';
+import {queueVoice,queueEpilogue,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,previousMusic,musicPosition,seekMusic,musicTracks,prefersInstrumentals,setInstrumentalPreference,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=seven-voices';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -1205,9 +1205,9 @@ function accept(next,sentChat=false){
   render({moment,freshZeroBid:!!broken,freshSettlement:freshStep&&['play','teams-review'].includes(previous?.phase),trickResolved:freshStep&&historyAdded===1,newRound,newPlay,placed,arrivals,newTurn,freshStamps:freshStep||newRound,phaseChanged,bidSubmitted});
   const scored=freshStep&&['play','teams-review'].includes(previous?.phase)&&['score','end'].includes(next.phase);
   if(freshStep&&(broken||moment||historyAdded===1||scored)){
-   const result=scored?closing(next,scoredStaff(next),finalRankLabels(next)):{};
+   const result=scored?closing(next,scoredStaff(next),finalRankLabels(next),previous):{};
    const cue=voiceFor(next,broken,moment,historyAdded===1,scored);
-   const line=result.role||cue||(moment==='copy'&&!next.timedOut?'copy':result.round);
+   const line=result.role||cue||(moment==='copy'&&!next.timedOut?'copy':result.round)||result.stamp;
    if(line)queueVoice(line,next,()=>s);
   }
  }
@@ -2235,6 +2235,9 @@ function renderSettlement(state,title,players,freshSettlement,ranking,freshStamp
    if(settlementKey===key && !dialog.open && !$('collection').open){
     dialog.showModal();
     if(freshSettlement&&!document.hidden&&!state.timedOut){
+     if(epilogue&&[...ranking.labels.values()].includes('퇴사 성공')){
+      queueEpilogue(epilogue,dialog,state,()=>s);
+     }
      const print=final&&[...ranking.labels.values()].includes('만년 PM');
      if(gameMotionAllowed()){
       if(epilogue){

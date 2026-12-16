@@ -123,7 +123,7 @@ export function voiceFor(s,broken,moment,resolved,scored=false){
  if(s.agreedRetirement||s.forfeitEnd||s.timedOut)return;
  if(broken)return 'zero';
  if(!s.exitRace)return;
- if(moment==='handoff')return 'handoff';
+ if(moment==='handoff'||moment==='nobody'||moment==='refusal')return moment;
  const last=s.history.at(-1);
  if(!last)return;
  if((resolved||scored)&&settled(s)&&missedByAll(s.players.filter(p=>!p.left&&last.table.some(e=>e.seat===p.seat))))return 'miss';

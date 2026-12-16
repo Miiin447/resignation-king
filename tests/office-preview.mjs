@@ -37,7 +37,8 @@ page.setDefaultTimeout(6000);
 const errors=[];
 page.on('pageerror',e=>{errors.push(e.message);console.error(e)});
 let s,code,version=0,disconnect=false,watching=false;
-const snapshot=()=>({code,version,serverNow:Date.now(),...view(s,watching?'watch':'P0',watching),chat:[],waiting:[],spectators:watching?['관전PM']:[],spectating:watching});
+let testChat=[];
+const snapshot=()=>({code,version,serverNow:Date.now(),...view(s,watching?'watch':'P0',watching),chat:testChat,waiting:[],spectators:watching?['관전PM']:[],spectating:watching});
 const names=['모카PM','구름PM','토리PM','두부PM','후추PM','보리PM'];
 async function api(a){
  if(a.type==='create'){
@@ -301,7 +302,58 @@ if(reviewOn)await page.selectOption('.office-review','1');
 await page.locator('.bid-choices button').nth(1).click();
 if(scenes){await see('.blinds');await shot('opening');await wait(1250)}
 await shot(variant?variant+'-bid':'bid');
-if(event34){
+if(process.argv.includes('--seven')){
+ let heard=0;
+ const hear=async kind=>{
+  await page.locator('[data-voice="'+kind+'"]').waitFor({timeout:13500});
+  await shot('voice-'+kind);
+  await page.waitForFunction(n=>lines[n]?.played>0,heard);
+  const played=await page.evaluate(()=>lines);
+  assert.equal(played.length,++heard);
+  const last=played.at(-1);
+  assert.ok(last.played>=last.duration-.04);
+  console.log('PASS',kind,last.played);
+ };
+ const beginRound=async (round,values)=>{
+  deal(round,[12,1,2,3,4,5]);
+  await see('.office-review');
+  bids(values);
+  await see('.hand-cards .can-play');
+ };
+ await click('.confirm-bid');await see('.bid-wait');
+ testChat=[{id:1,name:'PM',bot:true,text:'확인했습니다.'}];version++;
+ await page.waitForFunction(()=>document.querySelector('#chat-log .bot-badge'));
+ await wait(1100);assert.equal(await page.evaluate(()=>lines.length),0);
+ bids([1,0,0,0,0,0]);await hear('refusal');
+ await click('#sound-toggle');
+ await beginRound(2,[0,0,0,0,0,0]);
+ await wait(2300);
+ assert.equal(await page.evaluate(()=>lines.length),heard);
+ await click('#sound-toggle');
+ await beginRound(3,[0,0,0,0,0,0]);await hear('nobody');
+ const score=async (round,stress,final=false)=>{
+  await beginRound(round,[1,0,1,1,1,1]);
+  s.players.forEach((p,i)=>p.hand=Array.from({length:round},(_,n)=>13*(n%4)+(i||12)));
+  for(let n=1;n<round;n++)cards();
+  await page.waitForFunction(n=>document.querySelector('.hand-cards')?.querySelectorAll('[data-card]').length===n,1);
+  await wait(300);
+  cards();
+  s.players[0].stress=stress;
+  if(final){
+   s.phase='end';s.rankGroups=[[1],[2],[3],[4],[0],[5]];s.winners=[1];
+   Object.assign(s.players[1],{out:true,stress:s.stressLimit});
+  }
+  await see('#settlement[open]');
+ };
+ await score(2,-1);await hear('handoff');
+ await score(3,-1);await hear('employee');
+ await score(4,-3);await hear('candidate');
+ await score(5,0,true);await hear('lead');
+ await page.locator('.office-epilogue').scrollIntoViewIfNeeded();
+ await hear('hr');await hear('rep');
+ assert.deepEqual(errors,[]);
+ console.log('PASS seven',prefix);
+}else if(event34){
  await checkCatalog(legacy14);
  await checkArt('#collected-cards img','room-catalog');await page.keyboard.press('Escape');
  assert.equal(await page.innerText('.event-preview-caption .card-flavor'),eventFlavor[eventId]);
