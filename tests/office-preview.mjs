@@ -14,7 +14,8 @@ const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH||'pl
 const legacy14=process.argv.includes('--legacy14');
 const after=process.argv.find(x=>x.startsWith('--after='))?.split('=')[1];
 const music=process.argv.includes('--music');
-const dub=process.argv.includes('--dub');
+const dubReview=process.argv.includes('--dub-review');
+const dub=dubReview||process.argv.includes('--dub');
 const voice=process.argv.includes('--voice');
 const stories=process.argv.includes('--stories');
 const hold=process.argv.includes('--hold');
@@ -50,9 +51,11 @@ async function api(a){
   version++;
  }else if(['bot-add','bot-remove'].includes(a.type)){
   manageBot(s,s.players[0],a,version,Date.now());version++;
- }else if(['start','play','bid','next'].includes(a.type)){
+ }else if(['start','play','bid','next','confirm-teams-review'].includes(a.type)){
   if(a.type==='bid'&&s.round===1)assert.equal(a.review,reviewOn?1:undefined);
-  act(s,'P0',a);version++;
+  act(s,'P0',a);
+  if(a.type==='confirm-teams-review')advanceSettlement(s,Date.now());
+  version++;
   if(a.type==='start')deal(event34?2:1,[12,1,2,3,4,5]);
  }else if(!['read','pulse'].includes(a.type))return {rooms:[],notes:[],messages:[],version:0,image:''};
  return snapshot();
@@ -472,19 +475,32 @@ if(music){
   assert.ok(line.played>=line.duration-.04,kind);
   console.log(kind,line);await wait(320);
  };
- // A void first trick leaves all six positive bids short.
- s.players[1].hand=[59];bids([1,1,1,1,1,1]);await see('.hand-cards .can-play');
- cards();await listen('miss',0);
- deal(2,[12,1,2,3,4,5]);await see('.office-review');
- s.players.forEach((p,i)=>p.hand[1]=i?13+i:25);
- bids([1,0,0,0,0,0]);await see('.hand-cards .can-play');
- cards();await see('.last-trick');await page.locator('.last-trick').waitFor({state:'detached'});
- cards();await listen('handoff',1);
- deal(3,[12,62,10,3,4,5]);await see('.office-review');
- bids([1,1,1,1,1,1]);await see('.hand-cards .can-play');cards();await listen('hold',2);
- deal(4,[12,59,10,3,4,5]);await see('.office-review');
- bids([1,1,1,1,1,1]);await see('.hand-cards .can-play');cards();await listen('clock',3);
- assert.equal(await page.evaluate(()=>lines.length),4);
+ if(dubReview){
+  deal(2,[12,1,2,3,4,5]);await see('.office-review');
+  s.specialCardsV3=true;
+  s.players[0].hand[1]=64;
+  s.players[1].hand[1]=25;
+  bids([2,2,2,2,2,2]);await see('.hand-cards .can-play');
+  cards();await see('.last-trick');await page.locator('.last-trick').waitFor({state:'detached'});
+  cards();await see('#teams-review-dialog[open]');
+  assert.equal(await page.evaluate(()=>lines.length),0);
+  await click('#teams-review-confirm');
+  await listen('miss',0);
+ }else{
+  // A void first trick leaves all six positive bids short.
+  s.players[1].hand=[59];bids([1,1,1,1,1,1]);await see('.hand-cards .can-play');
+  cards();await listen('miss',0);
+  deal(2,[12,1,2,3,4,5]);await see('.office-review');
+  s.players.forEach((p,i)=>p.hand[1]=i?13+i:25);
+  bids([1,0,0,0,0,0]);await see('.hand-cards .can-play');
+  cards();await see('.last-trick');await page.locator('.last-trick').waitFor({state:'detached'});
+  cards();await listen('handoff',1);
+  deal(3,[12,62,10,3,4,5]);await see('.office-review');
+  bids([1,1,1,1,1,1]);await see('.hand-cards .can-play');cards();await listen('hold',2);
+  deal(4,[12,59,10,3,4,5]);await see('.office-review');
+  bids([1,1,1,1,1,1]);await see('.hand-cards .can-play');cards();await listen('clock',3);
+  assert.equal(await page.evaluate(()=>lines.length),4);
+ }
 }else if(voice){
  for(const [i,kind] of ['idle','next','summary','mute'].entries()){
   const round=i+2;

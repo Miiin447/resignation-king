@@ -2,7 +2,7 @@ import {createLyrics} from './lyrics.js?v=3';
 import {closing,scoredStaff,endingMessages} from './after-hours.mjs?v=1';
 import {officeReport,linkReplay,replayNotes} from './office-report.mjs?v=stories1';
 import {decorateDesk,tableScenes,cardScene,unpack,windowLight,expression,portraitMood,shiftStart,transient,react} from './office-scenes.mjs?v=after1';
-import {officeMoment,officeOptions,officeLines,captions,reviewChoice,watchPick,missedByAll,voiceFor} from './office-moments.mjs?v=voice2';
+import {officeMoment,officeOptions,officeLines,captions,reviewChoice,watchPick,missedByAll,voiceFor} from './office-moments.mjs?v=voice3';
 import {eventFlavor,specialFlavor} from './card-flavor.mjs?v=event34';
 import {peerSyncAvailable,connectRoomPeers,roomVerifier} from './room-peers.js?v=teams-review1';
 import {connectLobbyPresence,gameAlias} from './lobby-presence.js?v=lobby-idle1';
@@ -1206,7 +1206,7 @@ function accept(next,sentChat=false){
   const scored=freshStep&&['play','teams-review'].includes(previous?.phase)&&['score','end'].includes(next.phase);
   if(freshStep&&(broken||moment||historyAdded===1||scored)){
    const result=scored?closing(next,scoredStaff(next),finalRankLabels(next)):{};
-   const cue=voiceFor(next,broken,moment,historyAdded===1);
+   const cue=voiceFor(next,broken,moment,historyAdded===1,scored);
    const line=result.role||cue||(moment==='copy'&&!next.timedOut?'copy':result.round);
    if(line)queueVoice(line,next,()=>s);
   }

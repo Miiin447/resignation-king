@@ -253,6 +253,8 @@ test('one voice per public resolution, ignoring empty holds and cancelled tricks
  assert.equal(voiceFor(s,null,'shutdown',true),'clock');
  s.phase='score';s.players=[0,1,2].map(seat=>({seat,bid:1,points:0}));
  assert.equal(voiceFor(s,null,'shutdown',true),'miss');
+ assert.equal(voiceFor(s,null,null,false,true),'miss');
+ assert.equal(voiceFor(s,null,null,false),undefined);
  s.players[1].raceScore={excused:true};
  assert.equal(voiceFor(s,null,'shutdown',true),'clock');
 });
