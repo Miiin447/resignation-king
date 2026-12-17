@@ -623,6 +623,8 @@ function updateRoomGuide(state){
  $('guide-room-mode').textContent=modeName(state.mode)+' 모드 · '+(state.exitRace?'먼저 퇴사하기':'생존 규칙');
  $('guide-round-limit').textContent='최대 '+rounds+'라운드';
  $('guide-stress-limit').textContent=state.exitRace?'스트레스 '+stress+'칸에 먼저 도달하면 우승':'스트레스 '+stress+' 이상이면 퇴사';
+ if(state.phase==='lobby'&&state.exitRace&&state.balanceRulesV1&&state.mode==='standard')
+  $('guide-stress-limit').textContent+=' · 시작할 때 3~4인은 6칸, 5~6인은 7칸으로 확정해요. (AI 포함, 관전자 제외)';
  const hand=$('guide-room-hand');
  hand.hidden=!state.round||!state.trickCount;
  if(!hand.hidden)hand.textContent='이번 라운드 손패 '+state.trickCount+'장';
@@ -2540,7 +2542,7 @@ function render(motion={}){
  lobbyButton.type='button';lobbyButton.id='room-lobby-count';lobbyButton.onclick=openPresence;
  lobbyButton.setAttribute('aria-haspopup','dialog');lobbyButton.setAttribute('aria-controls','presence-dialog');
  roomHeading.append(bar.firstChild,lobbyButton);
- roomTitle.append(roomHeading,el('p',roomState+' · '+modeName(s.mode)+' · '+(s.exitRace?'먼저 퇴사하기':'생존 규칙')+' · '+(s.round?s.round+'/':'최대 ')+(s.maxRounds??10)+'라운드','meta'));
+ roomTitle.append(roomHeading,el('p',roomState+' · '+modeName(s.mode)+' · '+(s.exitRace?'퇴사 목표 '+s.stressLimit+'칸':'생존 규칙')+' · '+(s.round?s.round+'/':'최대 ')+(s.maxRounds??10)+'라운드','meta'));
  bar.prepend(roomTitle);
  const controls=el('div',undefined,'room-controls');
  if(s.rematchLobby)bar.lastChild.replaceWith(el('span','재경기 · 이전 결과에서 각자 참가','meta'));

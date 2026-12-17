@@ -105,7 +105,12 @@ function shuffle(list){
  }
  return a;
 }
-const stressLimit = state => state.stressLimit??(state.round>0?10:state.mode==='short'?3:5);
+function stressLimit(state){
+ // Preview in the lobby. The first deal freezes the target for the whole match.
+ if(state.phase==='lobby'&&state.exitRace&&state.balanceRulesV1&&state.mode==='standard')
+  return state.players.length>=5?7:6;
+ return state.stressLimit??(state.round>0?10:state.mode==='short'?3:5);
+}
 export const roundLimit = state => state.maxRounds??(state.mode==='short'?(state.round>0?3:5):10);
 const handSize = state => state.handGrowth ? state.round : 5;
 const boundedBids = state => state.boundedBids===true||

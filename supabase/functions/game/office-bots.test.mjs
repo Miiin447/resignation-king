@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {withBotTurns,dispatch} from './service.mjs';
-import {view,act,legal} from './rules.mjs';
+import {view,act,legal,advanceSettlement} from './rules.mjs';
 import {decide,candidate} from './bot-plan.mjs';
 import {observation,afterMove} from './office-bots.mjs';
 
 const flags={cardRulesV2:true,balanceRulesV1:true,agreedRetirementV1:true,allBidMissV1:true,bidErrorPenaltyV1:true,bidRewardV1:true,fullBidRewardV1:true,deepGraceV1:true,specialCardsV3:true,outcomesV1:true,presenceV2:true};
-async function fixture(count=2){
+async function fixture(count=2,mode='short'){
  let record,time=1900000000000,code;
  const store={
   async create(k,state){code=k;record={version:1,state};return true},
@@ -14,13 +14,40 @@ async function fixture(count=2){
   async save(k,v,state){if(k!==code||record.version!==v)return false;record={version:v+1,state};return true}
  };
  const send=(type,value,uid='human',extra={})=>dispatch(store,uid,{...flags,code,phase:record?.state.phase,round:record?.state.round,trick:record?.state.trick??0,type,value,...extra},()=>time);
- await send('create',null,'human',{mode:'short',name:'오후반차'});
+ await send('create',null,'human',{mode,name:'오후반차'});
  const f={send,get s(){return record.state},get v(){return record.version},
   add:()=>send('bot-add',{version:record.version}),tick:(n=1600)=>{time+=n;return send('pulse')},
   start:()=>send('start','round-hand-ai-events-v5'),get time(){return time}};
  for(let i=0;i<count;i++)await f.add();
  return f;
 }
+test('opening seats including bots set the standard goal once, short stays at four',async()=>{
+ for(const mode of ['standard','short'])for(const seats of [3,4,5,6]){
+  const f=await fixture(seats-1,mode);
+  const goal=mode==='short'?4:seats>=5?7:6;
+  assert.equal(view(f.s,'human').stressLimit,goal);
+  assert.equal(view(f.s,null,true).stressLimit,goal);
+  if(seats===5){
+   await f.send('bot-remove',{version:f.v,id:f.s.players[4].botId});
+   assert.equal(view(f.s,'human').stressLimit,mode==='short'?4:6);
+   await f.add();
+  }
+  await f.start();
+  assert.equal(f.s.stressLimit,goal);
+  assert.equal(f.s.maxRounds,mode==='short'?4:7);
+  if(seats===5){
+   f.s.players[4].left=true;
+   Object.assign(f.s,{phase:'score',scoreUntil:0});
+   assert.ok(advanceSettlement(f.s,f.time));
+   assert.equal(view(f.s,'human').stressLimit,goal);
+  }
+  if(seats===6&&mode==='standard'){
+   Object.assign(f.s,{stressLimit:6,phase:'score',scoreUntil:0});
+   assert.ok(advanceSettlement(f.s,f.time));
+   assert.equal(view(f.s,'human').stressLimit,6);
+  }
+ }
+});
 async function scene(event=23){
  const f=await fixture();f.s.remaining=[4,23];await f.start();
  const s=f.s;
