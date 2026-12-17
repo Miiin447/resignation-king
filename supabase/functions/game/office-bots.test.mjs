@@ -75,11 +75,16 @@ test('filtered bid view, hidden hands, undisclosed revisions and undealt cards c
  b.s.players[0].hand=[56,63];b.s.players[1].hand=[58,59];
  assert.deepEqual(observation(b.s,b.s.players[2]),v);
 });
-test('ducks AI 10 to break a rival zero once, takes AI 12 instead when one win needed',async()=>{
+test('ducks AI 10 to break a rival zero even when the bot needs a win',async()=>{
  const f=await scene(),v=observation(f.s,f.s.players[2]);
  assert.deepEqual(v.legal,[1,11]);
  assert.equal(decide(v).value,1);
- assert.equal(decide({...v,bid:1}).value,11);
+ assert.equal(decide({...v,bid:1}).value,1);
+ assert.equal(decide({...v,bid:3}).value,1);
+ for(const change of [{bid:null},{bid:1},{points:1},{left:true}]){
+  const players=v.players.map(p=>p.seat===0?{...p,...change}:p);
+  assert.equal(decide({...v,bid:1,players}).value,11);
+ }
  await f.tick(200);assert.equal(f.s.history.length,0);
  const [a,b]=await Promise.all([f.tick(5000),f.send('read')]);
  assert.equal(a.history.length,1);assert.equal(b.history.length,1);
@@ -146,6 +151,17 @@ test('one short match through the normal API: both choices, feedback, score, and
  assert.deepEqual(view(f.s,'human').hand,[]);
 });
 
+test('a bot sacrifices a required win, then stops targeting the broken zero',async()=>{
+ const f=await scene(),s=f.s,p=s.players[2];
+ p.bid=3;
+ const v=observation(s,p);
+ assert.equal(decide({...v,hand:[59,11,1],legal:[59,11,1]}).value,1);
+ await f.tick(5000);
+ assert.equal(f.s.history[0].winner,0);
+ assert.equal(f.s.players[2].points,0);
+ assert.equal(f.s.players[2].hand.length,2);
+ assert.equal(f.s.players[0].points,1);
+});
 test('with a winning call held back the bot can duck safely, and avoids a suit already shown void',async()=>{
  const f=await scene(),v=observation(f.s,f.s.players[2]);
  assert.equal(decide({...v,hand:[1,11,55],legal:[1,11,55],bid:1}).value,1);

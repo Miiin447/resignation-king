@@ -49,6 +49,8 @@ export function decide(v){
  const choices=v.phase==='choose'?v.hand:v.legal;
  const targets=v.players.filter(p=>p.seat!==v.me&&p.bid===0&&!p.points&&!p.left);
  const need=Math.max(0,v.bid-v.points), remaining=v.hand.length;
+ const pending=targets.filter(p=>!v.table.some(t=>t.seat===p.seat));
+ const lead=!v.table.length;
  function score(c){
   const power=chance(v,c);
   if(v.phase==='choose')return v.event===11&&v.bid===0?power:-power;
@@ -56,23 +58,18 @@ export function decide(v){
   const mine=winner===v.me, last=v.table.length+1===v.players.length;
   const gained=mine?Math.min(points,v.max-v.points):0;
   const target=targets.find(p=>p.seat===winner);
-  // At the back of the trick, don't sacrifice an exact bid to spoil someone else's.
-  const error=Math.abs(need-gained);
-  if(last&&remaining===1)return -100*error+(target?8:0);
-  const pressure=target?7+Math.max(0,target.stress)*.3:0;
-  const lead=!v.table.length;
-  const passed=targets.filter(p=>!v.table.some(t=>t.seat===p.seat));
-  // Prefer leading low in a suit the zero bidder has yet to discard off-suit on.
-  const pressureSuit=lead&&c<52&&passed.some(p=>!v.voidSuits.some(x=>x.seat===p.seat&&x.family===suit(c)));
-  const push=pressureSuit?(1-power)*6:0;
   const jitter=noise(v.seed+'-'+c)*.25;
-  if(!need)return (mine?(lead?-power*24:-40):0)+pressure+push+(lead?0:power*3)+jitter;
+  // Leave an unbroken zero in front even if we need this trick ourselves.
+  if(target)return 100+target.stress+(need?-power:power)+jitter;
+  // Before a zero bidder plays, keep the bar low in a suit they may hold.
+  if(c<52&&winner!==null&&pending.some(p=>!v.voidSuits.some(x=>x.seat===p.seat&&x.family===suit(c))))
+   return 50-power*20+(mine?0:3)+jitter;
+  if(last&&remaining===1)return -100*Math.abs(need-gained);
+  if(!need)return (mine?(lead?-power*24:-40):0)+(lead?0:power*3)+jitter;
   if(gained>need)return -35;
   const rush=need>=remaining;
-  const safeLater=!rush&&need===1&&v.hand.some(x=>x!==c&&chance(v,x)>.82);
-  if(last&&target&&safeLater)return 24+pressure-power;
   return (mine?(last?22-power*4:power*(rush?24:17)):rush?-25:0)+
-   (!mine?pressure-power*4:0)+jitter;
+   (!mine?-power*4:0)+jitter;
  }
  return {type:v.phase==='choose'?'choose':'play',value:choices.slice().sort((a,b)=>score(b)-score(a))[0]};
 }
