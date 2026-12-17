@@ -18,7 +18,9 @@ import {queueVoice,queueEpilogue,effectsTailMs,unlockSound,soundEnabled,setSound
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
-const musicInput=$('music-volume'), musicValue=$('music-value');
+const musicVolumes=['music','music-list'].map(id=>({
+ input:$(id+'-volume'), value:$(id+'-value')
+}));
 const motionSetting=$('game-motion');
 $('settlement').addEventListener('close',()=>{
  rankingStamps.cancel();
@@ -206,13 +208,23 @@ onMusicChange(({title,canSkip,muted,currentFile,paused,autoUnavailable})=>{
  updateMusicPosition();
 });
 musicNext.onclick=nextMusic;
-musicInput.value=musicVolume();
-musicValue.textContent=musicVolume()+'%';
-musicInput.oninput=()=>{
- setMusicVolume(Number(musicInput.value));
- musicValue.textContent=musicVolume()+'%';
- unlockSound();
-};
+function showMusicVolume(){
+ const level=musicVolume();
+ for(const {input,value} of musicVolumes){
+  input.value=level;
+  value.textContent=level+'%';
+  input.setAttribute('aria-valuetext',level+'%');
+ }
+}
+showMusicVolume();
+for(const {input} of musicVolumes){
+ input.oninput=()=>{
+  setMusicVolume(Number(input.value));
+  showMusicVolume();
+  musicListStatus.hidden=true;
+  unlockSound();
+ };
+}
 let readyCuePending=false;
 function announceLobbyReady(delay=0){
  if(readyCuePending&&playSound('ready',delay))readyCuePending=false;
