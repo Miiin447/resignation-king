@@ -41,3 +41,21 @@ for(const cue of ['stamp','handoff','round-end','knock'])test('late '+cue+' leav
  const gap=f.release();
  assert.ok(gap>=(cue==='knock'?250:800),'gap '+Math.round(gap)+' ms');
 });
+
+test('a delayed bot notification plays once in a hidden tab and survives a return refresh',()=>{
+ const f=fixture('play');
+ f.ctx.document.hidden=true;
+ f.ctx.presentRoomChat(f.ctx.s.chat,3,false,false,f.ctx.s);
+ f.release();
+ assert.equal(f.starts.length,1);
+ f.ctx.document.hidden=false;
+ f.ctx.presentRoomChat(f.ctx.s.chat,3,false,false,f.ctx.s);
+ f.ctx.releaseBotChat();
+ assert.equal(f.starts.length,1);
+});
+test('a timer delayed by browser sleep does not replay stale bot chat',()=>{
+ const f=fixture('play');
+ f.late(-6000);
+ f.ctx.releaseBotChat();
+ assert.equal(f.starts.length,0);
+});

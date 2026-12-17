@@ -14,7 +14,7 @@ import {cardArrivals,cardFlight,zeroBidBreak,wordTrapRecipient} from './card-arr
 import {pressStamp,stampContacts,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=studio-ten1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {queueVoice,queueEpilogue,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,previousMusic,musicPosition,seekMusic,musicTracks,prefersInstrumentals,setInstrumentalPreference,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=playlist-controls';
+import {queueVoice,queueEpilogue,effectsTailMs,unlockSound,soundEnabled,canHearEffects,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,previousMusic,musicPosition,seekMusic,musicTracks,prefersInstrumentals,setInstrumentalPreference,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=background-audio';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -657,7 +657,7 @@ function updateRoomGuide(state){
 }
 const roomPollMs=url?5_000:800, realtimeQuietMs=20_000;
 let skipRoomMotion=false, roomExitVersion=0;
-let heartbeat, synchronizedAt=0, roomRealtime=false, roomUpdatePending=false, pendingTurnCallRefresh=false;
+let heartbeat, synchronizedAt=0, roomRealtime=false, roomUpdatePending=false, pendingForcedRefresh=false;
 function playerCall(state,seat){
  return state?.phase==='bid'?state.bidCalls?.[seat]:state?.phase==='teams-review'?state.teamsReviewCalls?.[seat]:
   state?.phase==='play'&&state.turnCall?.seat===seat?state.turnCall:undefined;
@@ -947,7 +947,7 @@ function appendMessages(log,messages,revision,sent=false){
 }
 let readingLobbyChat=false, quietChatReads=0, nextChatRead=0;
 async function refreshLobbyChat(immediate=false){
- if(idleDisconnected||previewOnly||readingLobbyChat||document.hidden||!$('lobby-chat').getClientRects().length)return;
+ if(idleDisconnected||previewOnly||readingLobbyChat||(document.hidden&&!canHearEffects())||!$('lobby-chat').getClientRects().length)return;
  const now=Date.now();
  if(!immediate&&now<nextChatRead)return;
  readingLobbyChat=true;
@@ -1016,7 +1016,7 @@ function releaseBotChat(){
   const log=$('chat-log');
   chatCursors.delete(log);
   appendMessages(log,visibleChat(s.chat),s.version,true);
-  if(!document.hidden&&entry.audible)playSound('chat');
+  if(entry.audible&&now-entry.due<5000)playSound('chat');
   botChatLast=now;
  }
  if(botChatQueue.size)releaseBotChat();
@@ -1026,7 +1026,8 @@ function presentRoomChat(messages,version,sent,fresh,previous){
  const same=botChatRoom===s.code;
  const added=messages.filter(m=>m.id>botChatSeen);
  const human=added.some(m=>!m.bot);
- if(!same||!fresh){
+ // The first refresh after returning can repeat the same pending bot message.
+ if(!same||(!fresh&&(!botChatQueue.size||added.length))){
   const pending=botChatQueue.size;
   resetBotChat();
   if(pending)chatCursors.delete(log);
@@ -1136,17 +1137,17 @@ function zeroBidSeal(fresh){
  stamp.append(el('span','0비딩'),' ',el('span','깨짐'));
  return stamp;
 }
-function queueRoomRefresh(forTurnCall=false){
+function queueRoomRefresh(forceRead=false){
  if(polling){
   roomUpdatePending=true;
-  pendingTurnCallRefresh ||= forTurnCall;
- }else refresh(forTurnCall);
+  pendingForcedRefresh ||= forceRead;
+ }else refresh(forceRead);
 }
 function roomChanged({payload}){
  const version=payload?.version;
  if(Number.isSafeInteger(version)&&version<=s.version){measureSkippedRead(version);return}
  if(!Number.isSafeInteger(version)||!roomPeers?.connected){
-  queueRoomRefresh();
+  queueRoomRefresh(document.hidden&&canHearEffects());
   return;
  }
  peerRefreshVersion=Math.max(peerRefreshVersion??0,version);
@@ -1155,12 +1156,12 @@ function roomChanged({payload}){
   peerRefreshTimer=undefined;
   const wanted=peerRefreshVersion;
   peerRefreshVersion=undefined;
-  if(s&&s.version<wanted)queueRoomRefresh();
+  if(s&&s.version<wanted)queueRoomRefresh(document.hidden&&canHearEffects());
   else measureSkippedRead(wanted);
  },250);
 }
 async function applyPeerSnapshot([shared,tags,signature]){
- if(!s||document.hidden||!verifyPeerSnapshot||shared?.code!==s.code||!Number.isSafeInteger(shared.version)||shared.version<=s.version)return;
+ if(!s||(document.hidden&&!canHearEffects())||!verifyPeerSnapshot||shared?.code!==s.code||!Number.isSafeInteger(shared.version)||shared.version<=s.version)return;
  if(!s.spectating&&(typeof peerTag!=='string'||tags?.[s.me]!==peerTag))return;
  const serverTime=s.serverNow+performance.now()-synchronizedAt;
  if(!Number.isFinite(shared.serverNow)||Math.abs(shared.serverNow-serverTime)>15000)return;
@@ -1190,7 +1191,9 @@ function accept(next,sentChat=false){
  const first=!s, {version,serverNow,waiting,signalTopic,chat,...screen}=next;
  const sameRound=s?.code===next.code && s.round===next.round;
  const historyAdded=(next.history?.length??0)-(s?.history?.length??0);
- const freshScene=!!s&&!skipRoomMotion&&!document.hidden&&performance.now()-synchronizedAt<realtimeQuietMs+roomPollMs;
+ const recent=!!s&&performance.now()-synchronizedAt<realtimeQuietMs+roomPollMs;
+ const freshScene=recent&&!skipRoomMotion&&!document.hidden;
+ const liveChat=freshScene||(recent&&document.hidden&&canHearEffects());
  const freshStep=sameRound&&freshScene&&version>s.version&&historyAdded>=0&&historyAdded<=1;
  skipRoomMotion=document.hidden;
  if(!sameRound||document.hidden||(!freshStep&&version!==s?.version)){
@@ -1209,7 +1212,9 @@ function accept(next,sentChat=false){
  if(!readyLobby)readyCuePending=false;
  else if(!s||s.code!==next.code||roomPlayerCount(s)<3)readyCuePending=soundEnabled()&&soundVolume()>0;
  const moment=freshStep&&next.exitRace&&!broken?officeMoment(s,next):null;
- soundForUpdate(s,next,moment);
+ const liveStep=document.hidden&&liveChat&&sameRound&&version>s.version&&historyAdded>=0&&historyAdded<=1;
+ const audioMoment=liveStep&&next.exitRace&&!zeroBidBreak(s,next)?officeMoment(s,next):moment;
+ soundForUpdate(s,next,audioMoment);
  s=next;synchronizedAt=performance.now();
  if(previous?.phase==='lobby'&&s.phase!=='lobby')heartbeat?.postMessage({lobbyActivity:null});
  receiveTurnCall(next);
@@ -1221,7 +1226,7 @@ function accept(next,sentChat=false){
  }
  publishPresence();
  updateRoomGuide(next);
- renderChat(chat??[],version,sentChat,freshScene,previous);
+ renderChat(chat??[],version,sentChat,liveChat,previous);
  if(!previous||JSON.stringify(screen)!==JSON.stringify(previous)){
   const newRound=freshScene&&previous?.code===next.code&&next.round===previous.round+1;
   const newPlay=freshStep&&next.phase==='play'&&previous?.phase!=='play';
@@ -1270,17 +1275,17 @@ function pollRoom(){
  if(roomRealtime&&performance.now()-synchronizedAt<realtimeQuietMs)return;
  refresh();
 }
-async function refresh(forTurnCall=false){
- if(!s||polling||(document.hidden&&!forTurnCall))return;polling=true;
+async function refresh(forceRead=false){
+ if(!s||polling||(document.hidden&&!forceRead))return;polling=true;
  const code=s.code, exitVersion=roomExitVersion;
  try{const next=await request({type:'read',code});if(s?.code!==code||exitVersion!==roomExitVersion)return;accept(next);if($('error').dataset.offline){error('');delete $('error').dataset.offline}}
  catch(e){if(exitVersion===roomExitVersion){skipRoomMotion=true;error(e.message);$('error').dataset.offline='1'}}
  finally{
   polling=false;
   if(roomUpdatePending){
-   const force=pendingTurnCallRefresh;
+   const force=pendingForcedRefresh;
    roomUpdatePending=false;
-   pendingTurnCallRefresh=false;
+   pendingForcedRefresh=false;
    refresh(force);
   }
  }
@@ -1463,7 +1468,7 @@ function restoreLobbyView(switching=false){
  if(channel)client.removeChannel(channel).catch(()=>{});
  channel=roomPeers=verifyPeerSnapshot=peerTag=heartbeat=undefined;
  peerRefreshVersion=undefined;
- roomRealtime=roomUpdatePending=pendingTurnCallRefresh=false;
+ roomRealtime=roomUpdatePending=pendingForcedRefresh=false;
  roomInAnotherTab=!!localStorage.getItem(roomKey);
  settlementKey=bidDraft=undefined;
  retirementBallotPending=undefined;
@@ -3388,7 +3393,7 @@ function quietBotChat(){
 window.addEventListener('offline',()=>{skipRoomMotion=true;cancelStampMotion();quietBotChat()});
 window.addEventListener('online',()=>{checkLobbyIdle();if(!idleDisconnected&&idleAge()<lobbyIdleMs)heartbeat?.postMessage('pulse')});
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){skipRoomMotion=true;cancelStampMotion();quietBotChat();return}
+ if(document.hidden){skipRoomMotion=true;cancelStampMotion();return}
  checkLobbyIdle();
  if(idleDisconnected||idleAge()>=lobbyIdleMs)return;
  heartbeat?.postMessage('pulse');
