@@ -1,4 +1,5 @@
 export function createLyrics(dialog,position){
+ const revision=document.querySelector('meta[name="game-version"]')?.content;
  const line=document.getElementById('music-line');
  const title=document.getElementById('lyrics-title');
  const body=document.getElementById('lyrics-body');
@@ -50,7 +51,9 @@ export function createLyrics(dialog,position){
   try{
    const file=track.file.replace(/\.mp3$/,'.json');
    const url=new URL('./lyrics/'+file,import.meta.url);
-   if(track.version)url.searchParams.set('v',track.version);
+   // Lyrics can change independently of the audio file.
+   if(/^[a-f0-9]{40}$/.test(revision))url.searchParams.set('v',revision);
+   else if(track.version)url.searchParams.set('v',track.version);
    const response=await fetch(url,{signal});
    if(!response.ok)throw new Error('Lyrics unavailable');
    const data=await response.json();
