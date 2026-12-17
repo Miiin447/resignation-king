@@ -221,6 +221,16 @@ test('background music starts shuffled and filters the automatic playlist withou
  await first.previousMusic(2000);await first.previousMusic(2250);
  assert.equal(actual(),'ordinary-lunch.mp3');
 
+ // Playlist transport can skip both ways without unpausing.
+ await first.toggleMusicPause();
+ const beforeSkip=begun.length;
+ first.nextMusic();await settle();
+ assert.equal(first.musicPosition().time,0);
+ assert.equal(await first.previousMusic(undefined,true),true);
+ assert.equal(begun.length,beforeSkip);
+ await first.toggleMusicPause();
+ assert.equal(actual(),'ordinary-lunch.mp3');
+
  let finishTransportLoad;
  delayed.set('final-for-real.mp3',new Promise(resolve=>{finishTransportLoad=resolve}));
  const loading=first.selectMusic('final-for-real.mp3');

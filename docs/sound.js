@@ -165,12 +165,12 @@ export function seekMusic(time){
   startMusic({track,buffer:source.buffer},offset,false);
  }else pausedMusic.offset=offset;
 }
-export async function previousMusic(now=performance.now()){
+export async function previousMusic(now=performance.now(),direct=false){
  if(!musicPosition())return false;
  const index=musicHistory.findLastIndex(matchesMusicPreference);
- const doublePress=previousMusicPress!==undefined&&now-previousMusicPress<=350;
- previousMusicPress=doublePress?undefined:now;
- if(!doublePress||index<0){seekMusic(0);return true}
+ const goBack=direct||previousMusicPress!==undefined&&now-previousMusicPress<=350;
+ previousMusicPress=goBack?undefined:now;
+ if(!goBack||index<0){seekMusic(0);return true}
 
  const track=musicHistory[index], request=++musicRequest;
  loadingMusic=true;
@@ -191,7 +191,7 @@ export async function previousMusic(now=performance.now()){
    loadingMusic=false;
    publishMusic();
    // The current track can finish while the previous track is loading.
-   if(!playingMusic&&!pausedMusic)syncMusic();
+   if(!playingMusic&&!manuallyPaused)syncMusic();
   }
  }
 }
@@ -200,7 +200,7 @@ function publishMusic(){
   paused:manuallyPaused,
   currentFile:(playingMusic??pausedMusic)?.track.file,
   title:musicLevel?(playingMusic??pausedMusic)?.track.title:null,
-  canSkip:!!(musicLevel&&playingMusic&&!loadingMusic&&randomCandidates().length),
+  canSkip:!!(musicLevel&&!recording&&(playingMusic||pausedMusic)&&!loadingMusic&&randomCandidates().length),
   autoUnavailable:!randomCandidates().length,
   muted:!musicLevel
  });
@@ -210,7 +210,7 @@ export function onMusicChange(listener){
  publishMusic();
 }
 export function nextMusic(){
- if(playingMusic)syncMusic(true);
+ if(playingMusic||pausedMusic)syncMusic(true);
 }
 export async function selectMusic(file){
  const track=musicTracks.find(item=>item.file===file);
@@ -283,7 +283,7 @@ async function loadNextTrack(request){
 }
 
 async function syncMusic(advance=false,selected){
- if(manuallyPaused||recording||!musicGain||!musicLevel||(!selected&&loadingMusic)||(!advance&&playingMusic))return false;
+ if((manuallyPaused&&!advance)||recording||!musicGain||!musicLevel||(!selected&&loadingMusic)||(!advance&&playingMusic))return false;
  const request=++musicRequest;
  previousMusicPress=undefined;
  if(selected){pausedMusic=undefined;stopMusic()}
@@ -291,22 +291,28 @@ async function syncMusic(advance=false,selected){
  loadingMusic=true;
  publishMusic();
  try{
-  if(pausedMusic){
+  if(pausedMusic&&!advance){
    const saved=pausedMusic;pausedMusic=undefined;startMusic(saved,saved.offset,false);return true;
   }
   const next=selected?{track:selected,buffer:await fetchAudio(selected.file,selected.version??'office-bgm3')}:await loadNextTrack(request);
   if(request!==musicRequest||!musicLevel||!next)return false;
-  startMusic(next);return true;
+  if(manuallyPaused){
+   pausedMusic={...next,offset:0};
+   trackMusic(next.track,true);
+  }else startMusic(next);
+  return true;
  }catch{
   return false;
  }finally{
   if(request===musicRequest){
    loadingMusic=false;
    publishMusic();
+   if(pausedMusic&&!manuallyPaused)syncMusic();
   }
  }
 }
 function startMusic(next,offset=0,count=true,remember=true){
+ pausedMusic=undefined;
  const at=context.currentTime, fade=.16;
  stopMusic();
  const source=context.createBufferSource(), gain=context.createGain();

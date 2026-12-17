@@ -14,7 +14,7 @@ import {cardArrivals,cardFlight,zeroBidBreak,wordTrapRecipient} from './card-arr
 import {pressStamp,stampContacts,stampTimeline,stopStampPresses} from './stamp-motion.mjs?v=studio-ten1';
 import {url as hostedUrl,publishableKey} from './config.js';
 import {cardArt} from './scene.js?v=kwon-blessing1';
-import {queueVoice,queueEpilogue,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,previousMusic,musicPosition,seekMusic,musicTracks,prefersInstrumentals,setInstrumentalPreference,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=speaker-volume';
+import {queueVoice,queueEpilogue,effectsTailMs,unlockSound,soundEnabled,setSound,soundVolume,setVolume,previewSound,playSound,playStampContact,playInteractionSound,leaveCueMs,roomPlayerCount,soundForUpdate,musicVolume,setMusicVolume,onMusicChange,nextMusic,previousMusic,musicPosition,seekMusic,musicTracks,prefersInstrumentals,setInstrumentalPreference,musicExcluded,setMusicExcluded,selectMusic,toggleMusicPause,toggleEmployeeRecording,employeeRecordingPlaying,playTurnCall} from './sound.js?v=playlist-controls';
 const url=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'':hostedUrl;
 const $=id=>document.getElementById(id), entrance=$('entrance'), game=$('game');
 const soundButton=$('sound-toggle'), volumeInput=$('sound-volume'), soundPreview=$('sound-preview');
@@ -78,16 +78,28 @@ function renderMusicChoices(){
 }
 renderMusicChoices();
 const lyrics=createLyrics(musicDialog,musicPosition);
+// Move the live player into the modal so it keeps the same clock, lyrics and seek handlers.
+const musicPlayer=musicListOpen.closest('.music-player');
+const playerHome=musicPlayer.parentElement, playerSibling=musicPlayer.nextSibling;
+const musicPrevious=$('music-previous'), musicSeek=$('music-seek'), musicTime=$('music-time');
+const previousLabel=musicPrevious.getAttribute('aria-label'), previousTitle=musicPrevious.title;
 musicListOpen.onclick=()=>{
+ musicDialog.querySelector('.music-list-heading').after(musicPlayer);
+ musicPrevious.title='이전 곡';
+ musicPrevious.setAttribute('aria-label','이전 곡');
  musicListStatus.hidden=true;musicDialog.showModal();
  lyrics.reveal();
  const visible=musicChoices.filter(({row})=>!row.hidden);
  const current=visible.find(({button})=>button.hasAttribute('aria-current'))??visible[0];
  (current?.button??instrumentals).focus();
 };
-musicDialog.onclose=()=>musicListOpen.focus({preventScroll:true});
+musicDialog.onclose=()=>{
+ playerHome.insertBefore(musicPlayer,playerSibling);
+ musicPrevious.title=previousTitle;
+ musicPrevious.setAttribute('aria-label',previousLabel);
+ musicListOpen.focus({preventScroll:true});
+};
 musicPause.onclick=toggleMusicPause;
-const musicPrevious=$('music-previous'), musicSeek=$('music-seek'), musicTime=$('music-time');
 let seekingMusic=false, musicClock;
 function formatMusicTime(seconds){
  const whole=Math.floor(seconds);
@@ -126,7 +138,7 @@ musicPrevious.onkeydown=event=>{
  if(event.key==='Enter'&&event.repeat)event.preventDefault();
 };
 musicPrevious.onclick=()=>{
- previousMusic();
+ previousMusic(undefined,musicDialog.open);
  updateMusicPosition();
 };
 musicSeek.oninput=()=>{

@@ -1403,7 +1403,21 @@ html[data-game-motion=off] #game .hand-card-slot > .playing-card { transition:no
 #music-list .music-exclude { display:grid; place-items:center; width:100%; min-height:38px; cursor:pointer; }
 #music-list .music-exclude input { width:17px; height:17px; padding:0; margin:0; accent-color:#235847; cursor:pointer; }
 
-body header .music-player :is(#music-pause,#music-next,#music-previous) {
+#music-list-dialog .music-player { flex:none; margin-top:8px; padding:6px 9px; }
+#music-list-dialog :is(#music-list-open,#music-line) { display:none; }
+#music-list-dialog #music-track { flex:1; max-width:none; font-size:14px; }
+#music-list-dialog .music-position { flex:1; }
+#music-list-dialog #music-seek { flex:1; height:30px; cursor:pointer; }
+@media(max-width:760px) {
+ #music-list-dialog .music-player { flex-wrap:wrap; gap:0 5px; }
+ #music-list-dialog .music-position { flex:0 0 100%; }
+ #music-list-dialog .music-library { grid-template-rows:repeat(2,minmax(0,1fr)); }
+}
+body #music-list-dialog .music-player :is(#music-pause,#music-next,#music-previous) {
+ width:40px; height:40px;
+}
+body header .music-player :is(#music-pause,#music-next,#music-previous),
+#music-list-dialog .music-player :is(#music-pause,#music-next,#music-previous) {
  display:grid; place-items:center; flex:none;
  width:32px; min-width:32px; height:30px; min-height:30px; padding:0;
  border:1px solid var(--line); border-radius:6px;
