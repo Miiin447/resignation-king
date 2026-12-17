@@ -57,7 +57,8 @@ export const musicTracks=[
   {file:'between-frequencies.mp3',title:'주파수 사이'},
   {file:'lunch-at-ten-thirty.mp3',title:'열 시 반, 점심 뭐 먹지?'},
   {file:'one-more-stop.mp3',title:'한 정거장만 더'},
-  {file:'lunch-call.mp3',title:'밥 먹고 합시다'}
+  {file:'lunch-call.mp3',title:'밥 먹고 합시다'},
+  {file:'speaker-volume.mp3',title:'스피커 볼륨 함부로 건들지 마세요'}
 ];
 const audioBuffers=new Map();
 let effectsBuffer;
