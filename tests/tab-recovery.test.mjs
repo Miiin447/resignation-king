@@ -147,3 +147,19 @@ test('a delayed room read cannot repaint the lobby or a newly opened session of 
   assert.equal(context.polling,false);
  }
 });
+test('hidden room signals refresh only with active effects and ignore duplicate versions',async()=>{
+ const reads=[];
+ const ctx={document:{hidden:true},s:{version:1,code:'ROOM'},polling:false,roomPeers:null,roomExitVersion:0,
+  roomUpdatePending:false,canHearEffects:()=>false,measureSkippedRead:noop,
+  request:async msg=>{reads.push(msg.type);return {version:2}},
+  accept:next=>{ctx.s.version=next.version},$:()=>({dataset:{}})};
+ const functions=section('function queueRoomRefresh(','async function applyPeerSnapshot(')+section('async function refresh(forceRead','const notificationButton=');
+ const update=runInNewContext(functions+'\nroomChanged',ctx);
+ update({payload:{version:2}});
+ assert.deepEqual(reads,[]);
+ ctx.canHearEffects=()=>true;
+ update({payload:{version:2}});
+ await moment();
+ update({payload:{version:2}});
+ assert.deepEqual(reads,['read']);
+});

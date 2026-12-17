@@ -474,6 +474,9 @@ export async function unlockSound(){
  return !enabled||!volume||await ensureEffects();
 }
 export function soundEnabled(){return enabled}
+export function canHearEffects(){
+ return enabled&&volume>0&&!recording&&context?.state==='running'&&!!effectsBuffer;
+}
 export async function setSound(value){
  enabled=value;
  localStorage.setItem(preference,value?'on':'off');
