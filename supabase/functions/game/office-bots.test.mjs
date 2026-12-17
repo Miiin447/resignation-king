@@ -21,10 +21,10 @@ async function fixture(count=2,mode='short'){
  for(let i=0;i<count;i++)await f.add();
  return f;
 }
-test('opening seats including bots set the standard goal once, short stays at four',async()=>{
+test('opening seats including bots set both goals once and preserve ongoing matches',async()=>{
  for(const mode of ['standard','short'])for(const seats of [3,4,5,6]){
   const f=await fixture(seats-1,mode);
-  const goal=mode==='short'?4:seats>=5?7:6;
+  const goal=mode==='short'?(seats>=5?5:4):(seats>=5?7:6);
   assert.equal(view(f.s,'human').stressLimit,goal);
   assert.equal(view(f.s,null,true).stressLimit,goal);
   if(seats===5){
@@ -41,10 +41,11 @@ test('opening seats including bots set the standard goal once, short stays at fo
    assert.ok(advanceSettlement(f.s,f.time));
    assert.equal(view(f.s,'human').stressLimit,goal);
   }
-  if(seats===6&&mode==='standard'){
-   Object.assign(f.s,{stressLimit:6,phase:'score',scoreUntil:0});
+  if(seats===6){
+   const previous=mode==='short'?4:6;
+   Object.assign(f.s,{stressLimit:previous,phase:'score',scoreUntil:0});
    assert.ok(advanceSettlement(f.s,f.time));
-   assert.equal(view(f.s,'human').stressLimit,6);
+   assert.equal(view(f.s,'human').stressLimit,previous);
   }
  }
 });

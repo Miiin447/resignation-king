@@ -623,8 +623,10 @@ function updateRoomGuide(state){
  $('guide-room-mode').textContent=modeName(state.mode)+' 모드 · '+(state.exitRace?'먼저 퇴사하기':'생존 규칙');
  $('guide-round-limit').textContent='최대 '+rounds+'라운드';
  $('guide-stress-limit').textContent=state.exitRace?'스트레스 '+stress+'칸에 먼저 도달하면 우승':'스트레스 '+stress+' 이상이면 퇴사';
- if(state.phase==='lobby'&&state.exitRace&&state.balanceRulesV1&&state.mode==='standard')
-  $('guide-stress-limit').textContent+=' · 시작할 때 3~4인은 6칸, 5~6인은 7칸으로 확정해요. (AI 포함, 관전자 제외)';
+ if(state.phase==='lobby'&&state.exitRace&&state.balanceRulesV1){
+  const goals=state.mode==='short'?'3~4인은 4칸, 5~6인은 5칸':'3~4인은 6칸, 5~6인은 7칸';
+  $('guide-stress-limit').textContent+=' · 시작할 때 '+goals+'으로 확정해요. (AI 포함, 관전자 제외)';
+ }
  const hand=$('guide-room-hand');
  hand.hidden=!state.round||!state.trickCount;
  if(!hand.hidden)hand.textContent='이번 라운드 손패 '+state.trickCount+'장';

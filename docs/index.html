@@ -135,7 +135,7 @@ layout: null
  <button type="button" data-lobby-tab="chat" aria-pressed="false">로비 채팅</button>
 </nav>
 <div class="lobby-columns">
-<section class="create-room" aria-labelledby="create-title"><h2 id="create-title">방 만들기</h2><fieldset class="room-modes"><legend>게임 모드</legend><label><input type="radio" name="mode" value="standard" checked><span>정식 <small><span>최대 7라운드</span><span>3~4인 목표 6칸</span><span>5~6인 목표 7칸</span></small></span></label><label><input type="radio" name="mode" value="short"><span>단축 <small><span>최대 4라운드</span><span>퇴사 목표 4칸</span></small></span></label></fieldset>
+<section class="create-room" aria-labelledby="create-title"><h2 id="create-title">방 만들기</h2><fieldset class="room-modes"><legend>게임 모드</legend><label><input type="radio" name="mode" value="standard" checked><span>정식 <small><span>최대 7라운드</span><span>3~4인 목표 6칸</span><span>5~6인 목표 7칸</span></small></span></label><label><input type="radio" name="mode" value="short"><span>단축 <small><span>최대 4라운드</span><span>3~4인 목표 4칸</span><span>5~6인 목표 5칸</span></small></span></label></fieldset>
 <div class="office-options">
  <label><input type="checkbox" id="peer-review" autocomplete="off"> 익명 다면평가 <small>사람 6명 · 무보상</small></label>
  <label><input type="checkbox" id="team-reward" autocomplete="off"> 전원 적중 시 각자 +1</label>
@@ -175,8 +175,8 @@ layout: null
 <section aria-labelledby="guide-mode-title">
  <h3 id="guide-mode-title">모드별 퇴사 기준</h3>
  <dl class="guide-modes" id="guide-mode-options">
-  <div><dt>정식 모드</dt><dd>최대 7라운드</dd><dd>3~4인은 스트레스 6칸, 5~6인은 7칸에 먼저 도달하면 우승</dd><dd>게임 시작 인원으로 목표를 확정해요. AI는 포함하고 관전자는 제외해요.</dd></div>
-  <div><dt>단축 모드</dt><dd>최대 4라운드</dd><dd>스트레스 4칸에 먼저 도달하면 우승</dd></div>
+  <div><dt>정식 모드</dt><dd>최대 7라운드</dd><dd>3~4인은 스트레스 6칸, 5~6인은 7칸에 먼저 도달하면 우승</dd><dd>시작 인원 기준 (AI 포함, 관전자 제외)</dd></div>
+  <div><dt>단축 모드</dt><dd>최대 4라운드</dd><dd>3~4인은 스트레스 4칸, 5~6인은 5칸에 먼저 도달하면 우승</dd><dd>시작 인원 기준 (AI 포함, 관전자 제외)</dd></div>
  </dl>
  <dl class="guide-modes" id="guide-room-profile" hidden>
   <div><dt id="guide-room-mode"></dt><dd id="guide-round-limit"></dd><dd id="guide-stress-limit"></dd><dd id="guide-room-hand" hidden></dd></div>

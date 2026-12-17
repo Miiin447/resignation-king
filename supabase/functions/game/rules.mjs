@@ -107,8 +107,10 @@ function shuffle(list){
 }
 function stressLimit(state){
  // Preview in the lobby. The first deal freezes the target for the whole match.
- if(state.phase==='lobby'&&state.exitRace&&state.balanceRulesV1&&state.mode==='standard')
-  return state.players.length>=5?7:6;
+ if(state.phase==='lobby'&&state.exitRace&&state.balanceRulesV1){
+  const base=state.mode==='short'?4:6;
+  return state.players.length>=5?base+1:base;
+ }
  return state.stressLimit??(state.round>0?10:state.mode==='short'?3:5);
 }
 export const roundLimit = state => state.maxRounds??(state.mode==='short'?(state.round>0?3:5):10);
