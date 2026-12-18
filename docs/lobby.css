@@ -596,9 +596,13 @@ header > strong { flex:none; }
 #feedback-empty:not([hidden]),#feedback-notes:not([hidden]) { margin:12px 0 0; padding:4px 10px; border:1px solid var(--line); border-radius:6px; background:#f7f5ed; }
 #feedback-empty:not([hidden]) { padding:8px 10px; }
 #feedback-notes { list-style:none; max-height:176px; overflow-y:auto; overscroll-behavior:contain; }
-#feedback-notes li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:baseline; padding:7px 0; }
-#feedback-notes li:has(.delete-note:not([hidden])) { grid-template-columns:minmax(0,1fr) auto auto; align-items:center; }
+#feedback-notes li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px; align-items:center; padding:2px 0; }
+#feedback-notes li:has(.delete-note:not([hidden])) { grid-template-columns:minmax(0,1fr) auto auto; padding-block:0; }
 #feedback-notes .delete-note { min-width:44px; min-height:44px; padding:4px 7px; font-size:13px; }
+#entrance #feedback-notes { row-gap:0; }
+@media (pointer:fine) and (hover:hover) {
+ #feedback-notes .delete-note { min-height:28px; padding:2px 5px; }
+}
 #feedback-notes li+li { border-top:1px solid var(--line); }
 #feedback-notes p { margin:0; font-size:14px; overflow-wrap:anywhere; }
 #feedback-notes time { color:#576a62; font-size:12px; white-space:nowrap; }
@@ -780,7 +784,6 @@ main:has(#entrance:not([hidden])) > #error:empty { display:none; }
  #entrance .feedback-board h2 { margin-bottom:3px; }
  #entrance .feedback-entry { margin-top:0; }
  #entrance #feedback-notes:not([hidden]) { margin-top:4px; }
- #entrance #feedback-notes li { padding-block:4px; }
 }
 
 #entrance .lobby-presence { padding:5px clamp(8px,2vw,22px); color:#263b32; font-size:13px; min-width:0; }
