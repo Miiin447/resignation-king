@@ -213,13 +213,19 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
  }
  if(a.type==='lobby-chat-read'||a.type==='lobby-chat-send')return lobbyChat(store,uid,a,clock());
  if(a.type==='feedback-status')return {submitted:await store.hasFeedback(uid)};
- if(a.type==='feedback-list')return {notes:await store.listFeedback(30)};
+ const alias=typeof a.confirmedNickname==='string'&&a.confirmedNickname.length<=12?a.confirmedNickname.trim():'';
+ if(a.type==='feedback-list')return {notes:await store.listFeedback(30,uid,alias)};
+ if(a.type==='feedback-delete'){
+  if(!alias||typeof a.handle!=='string'||!/^[a-f0-9]{32}$/.test(a.handle)||
+     !await store.deleteFeedback(uid,alias,a.handle))throw Error('삭제할 수 없는 글이에요.');
+  return {deleted:true};
+ }
  if(a.type==='feedback-submit'){
   const note=typeof a.value==='string'?a.value.trim():'';
   if(!note||note.length>160||/[\r\n\u2028\u2029]/u.test(note))throw Error('의견을 한 줄로 1~160자 입력하세요.');
   const submissionId=a.submissionId;
   if(submissionId!==undefined&&(typeof submissionId!=='string'||!requestIdPattern.test(submissionId)))throw Error('메모 정보를 확인해 주세요.');
-  await store.saveFeedback(uid,note,a.publish===true,submissionId);
+  await store.saveFeedback(uid,note,a.publish===true,submissionId,alias);
   return {submitted:true};
  }
  // Private rematch lobbies must still be visited by the normal idle sweep.

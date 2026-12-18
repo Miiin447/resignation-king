@@ -11,7 +11,7 @@ function browser(store,legacy=null){
  const nick={value:'게임별명',focus(){},addEventListener:(k,f)=>{inputEvents[k]=f}};
  const note={textContent:''},confirm={};
  const scope={
-  $:id=>id==='nick'?nick:id==='confirm-nick'?confirm:note,key:'test',s:null,gameAlias,
+  $:id=>id==='nick'?nick:id==='confirm-nick'?confirm:note,key:'test',refreshFeedback(){},s:null,gameAlias,
   localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},
   sessionStorage:{getItem:()=>legacy},
   window:{addEventListener:(k,f)=>{events[k]=f}},
