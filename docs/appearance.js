@@ -5,7 +5,7 @@
   const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
   const save = (key, value) => { try { localStorage.setItem(key, value); } catch { /* tab only */ } };
   const sheetKey = 'resignation-king-sheet-content';
-  let skin, alpha, content, toggle;
+  let skin, alpha, content, toggle, quick;
   const amount = () => skin === 'sheet' ? content : alpha;
   function setAmount(value) {
     if (skin === 'sheet') content = value;
@@ -39,14 +39,16 @@
     root.toggleAttribute('data-sheet-empty', sheet && content === 0);
     root.style.setProperty('--content-alpha', content / 100);
     root.style.setProperty('--panel-alpha', (sheet ? 100 : alpha) + '%');
-    document.querySelectorAll('.appearance').forEach(group => {
+    const label = sheet ? '내용 불투명도' : '배경 불투명도';
+    document.querySelectorAll('.appearance, #quick-opacity').forEach(group => {
       const range = group.querySelector('input');
-      const label = sheet ? '내용 불투명도' : '배경 불투명도';
       range.min = sheet ? 0 : 60;
       range.value = amount();
       range.setAttribute('aria-valuetext', amount() + '%');
-      group.querySelector('label').firstChild.data = label + ' ';
+      range.setAttribute('aria-label', label);
       group.querySelector('output').value = amount() + '%';
+      if (group === quick) return;
+      group.querySelector('label').firstChild.data = label + ' ';
       group.querySelector('button').setAttribute('aria-label', label + ' 100%로 초기화');
       group.querySelector('small').textContent = sheet ? '0%는 빈 표만 표시합니다. 시간은 계속 흐릅니다.' : '패널 배경만 조절해요.';
     });
@@ -85,6 +87,11 @@
     }
     document.body.prepend(paper);
     const header = document.querySelector('body > header');
+    quick = document.createElement('div');
+    quick.id = 'quick-opacity';
+    quick.innerHTML = '<label for="quick-level">불투명도</label><input id="quick-level" type="range" min="0" max="100" step="1"><output for="quick-level"></output>';
+    quick.querySelector('input').oninput = e => setAmount(Number(e.target.value));
+    header.querySelector('.header-tools').before(quick);
     const restore = document.createElement('button');
     restore.id = 'sheet-restore';
     restore.type = 'button';

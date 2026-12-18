@@ -433,8 +433,8 @@ function publicAliasPreference(){
  catch{return ''}
 }
 function showAliasNotice(){
- const disclosure='입력한 별명은 로비 접속 목록에 공개됩니다.';
- aliasNotice.textContent=confirmedNickname()?disclosure+' 별명 확인 완료.':disclosure+' 게임을 하려면 별명을 입력하고 확인해 주세요.';
+ const disclosure='별명은 로비 접속 목록에 공개됩니다.';
+ aliasNotice.textContent=confirmedNickname()?disclosure+' 별명 확인 완료.':disclosure+' 입력 후 확인을 누르세요.';
 }
 let sharedAlias=gameAlias(publicAliasPreference());
 let roomInAnotherTab=false;
