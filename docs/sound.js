@@ -129,7 +129,8 @@ export const musicTracks=[
   {file:'lets-meet.mp3',title:'자 회의합시다'},
   {file:'its-friday.mp3',title:'금요일이잖아요',version:'friday-f71'},
   {file:'eyes-closed.mp3',title:'눈을 뜨지 말았어야 했다',version:'eyes-closed2'},
-  {file:'still-one-minute.mp3',title:'아직도 일 분'}
+  {file:'still-one-minute.mp3',title:'아직도 일 분'},
+  {file:'no-rain.mp3',title:'비 안 온댔잖아'}
 ];
 const audioBuffers=new Map();
 let effectsBuffer;
