@@ -347,3 +347,96 @@ html[data-skin=sheet] header #sheet-toggle { background:#f1faf5; color:#135838; 
  html[data-skin=sheet] #entrance .create-room label { padding-block:3px; }
  html[data-skin=sheet] #entrance .create-room #create { min-height:34px; padding-block:5px; }
 }
+
+/* Give every text row its own merged cell. Gridlines belong in unused space. */
+html[data-skin=sheet] {
+ --row-line:inset 0 -1px var(--rule),inset 0 0 0 1px var(--rule);
+ & #entrance .lobby-columns > * { background-color:var(--cell); }
+ & #entrance :is(#rooms,#feedback-notes,#lobby-chat-log), & #room-chat #chat-log {
+  background:var(--cells) 0 0 / 88px 25px var(--cell);
+  padding:0; gap:0;
+ }
+ & #entrance :is(.office-options,.room-modes) { gap:0; }
+ & #entrance .create-room :is(.office-options,.room-modes) label {
+  border-radius:0; border-color:var(--rule); margin:0; min-width:0;
+ }
+ & #entrance .create-room .office-options label { width:100%; background:var(--cell); }
+ & #entrance .create-room .office-options small { margin-left:auto; color:#476050; }
+ & #entrance .create-room label:has(:checked) { background:#e5f1e9; box-shadow:inset 2px 0 #24764d; }
+ & #entrance .room-modes label:not(:has(:checked)) { background:var(--cell); }
+ & #entrance .room-modes label > span { flex:1; min-width:0; }
+ & #entrance .room-modes small span { display:block; line-height:1.4; border-top:1px solid #cedad2; }
+ & #entrance :is(#rooms > .meta,#rooms .room-row,#feedback-notes li,#lobby-chat-log > p,#feedback-empty,#feedback-guide),
+ & #room-chat #chat-log > p {
+  background:var(--cell); box-shadow:var(--row-line); margin:0; border-radius:0; padding:4px 7px;
+  min-height:25px; overflow-wrap:anywhere; word-break:keep-all; line-height:1.35;
+ }
+ & #game[data-stage=match] .round-action {
+  & .live-table .played-by { width:100%; text-align:center; background:var(--cell); box-shadow:var(--row-line); margin-top:0; padding-inline:2px; }
+  & .hand-area { background:var(--cell); }
+  & .hand-area > :is(h3,.hand-progress), & .office-rule, & .first-lead-note, & .round-content > h2 {
+   box-shadow:var(--row-line); background:var(--cell); margin-block:0; padding-inline:6px; min-width:0;
+   word-break:keep-all; overflow-wrap:anywhere;
+  }
+  & .hand-area > .hand-progress { align-self:stretch; align-items:center; }
+  & .hand-area > .hand-progress > span { border-left:1px solid var(--rule); padding-left:5px; }
+  & .play-arena .hand-area { column-gap:0; }
+  & .hand-guide .my-turn { box-shadow:inset 0 -1px var(--rule); }
+  & .office-rule, & .first-lead-note { display:block; line-height:1.5; }
+  & .work-plan, & .round-content > h2 { background:var(--tab); }
+ }
+}
+@media(max-width:760px) {
+ html[data-skin=sheet] #room-layout #room-chat #chat-log > p { padding:2px 4px; min-height:20px; }
+}
+
+/* Independent paper under the live view. No change to game clocks or state. */
+.blank-sheet, .restore-sheet, #sheet-restore { display:none; }
+html[data-sheet-fade] {
+ & body > header { position:relative; z-index:55; }
+ &[data-sheet-empty] .blank-sheet {
+  position:fixed; inset:0; display:grid; grid-template-rows:32px 1fr 28px; overflow:hidden;
+  background:white; color:#32483d; font:13px/1.3 'Malgun Gothic',sans-serif; pointer-events:none;
+  & div { display:flex; gap:12px; align-items:center; background:#f2f4f3; padding:4px 8px; }
+  & div b, & div span { background:white; border:1px solid var(--rule); text-align:center; min-width:68px; height:24px; line-height:22px; font-weight:400; }
+  & div span { flex:1; }
+  & i { font:italic bold 16px Georgia; }
+  & section {
+   --cw:max(76px,calc((100vw - 36px) / 26)); position:relative; overflow:hidden;
+   display:grid; grid-template-columns:36px; grid-auto-columns:var(--cw); grid-auto-rows:25px;
+   background:linear-gradient(to left,#d6ddda 1px,transparent 1px),linear-gradient(to top,#d6ddda 1px,transparent 1px);
+   background-position:36px 0; background-size:var(--cw) 25px;
+  }
+  & section span { background:#eef1ef; text-align:center; line-height:24px; border:solid #c3ccc7; border-width:0 1px 1px 0; }
+  & section span:is(:nth-child(2),:nth-child(28)) { background:#c7e3d2; color:#155a39; }
+  & section::after { content:''; grid-area:2/2; border:2px solid #16834e; }
+  & footer { background:#eff2f0; border-top:1px solid var(--rule); padding:4px 30px; color:#176343; }
+ }
+ & body > :is(.employee-recording-control,#mobile-chat-toggle,#turn-call-notice,#copy-notice,.rejection-caption),
+ & header > .music-player > *, & dialog:not(#match-settings,#sheet-file), & #match-settings-body,
+ & #entrance :is(.lobby-controls,.lobby-columns > * > *,.sheet-report tbody),
+ & #game > .panel:not(.round-action), & #current-round-event, & #round-players > .player-board, & #game .round-action > :not(.sheet-ribbon),
+ & #chat-stack > *, & #error, & #lobby-idle, & .game-guide {
+  opacity:var(--content-alpha);
+ }
+ & #entrance .lobby-columns, & #game > .round-action,
+ & #round-sidebar, & #chat-stack {
+  background:var(--cells) 0 0 / 88px 25px var(--cell);
+ }
+ & dialog:not(#match-settings,#sheet-file)::backdrop { background:rgb(20 35 26 / calc(.35 * var(--content-alpha))); }
+}
+html[data-sheet-empty] {
+ & body > :is(main,.employee-recording-control,#mobile-chat-toggle,#turn-call-notice,#copy-notice),
+ & header > .music-player, & #match-settings-body { visibility:hidden; pointer-events:none; }
+ & header > .music-player { display:none; }
+ & #sheet-restore { display:inline-block; color:#fff; background:#176343; border:1px solid #ffffff80; padding:4px 8px; white-space:nowrap; }
+ @media(max-width:670px) {
+  & body > header { grid-template-columns:auto 1fr auto; }
+  & body > header .header-tools { grid-area:1 / 3; }
+  & body > header .header-tools > :is(#open-collection,#sound-toggle) { display:none; }
+ }
+ & main { opacity:0; }
+ & dialog:not(#match-settings,#sheet-file)[open] { visibility:hidden; opacity:1; }
+ & dialog[open] > .restore-sheet { display:block; visibility:visible; position:fixed; top:8px; right:12px; background:#176343; color:white; }
+ & dialog::backdrop { background:transparent; }
+}
