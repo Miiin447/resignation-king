@@ -9,7 +9,6 @@
   right:'M3 4h18M10 9h11M3 14h18M10 19h11',
   fill:'M4 13l9-9 7 7-9 9zM7 2l8 8M2 22h20M19 18l2-3 2 3z',
   chart:'M3 3v18h19M7 17v-6h2v6zM12 17V5h2v12zM17 17V9h2v8z',
-  audio:'M9 17V5l12-2v12M9 17a3 3 0 1 1-3-3h3M21 15a3 3 0 1 1-3-3h3',
   undo:'M9 4L3 10l6 6M3 10h11a6 6 0 0 1 0 12',
   file:'M5 2h10l5 5v15H5zM14 2v6h6M8 12h9M8 16h7',
   gear:'M4 7h16M4 17h16M8 4v6M16 14v6'
@@ -85,7 +84,7 @@
    for(const b of r.querySelectorAll('[data-format]'))delete root.dataset[b.dataset.format.split(':')[0]];
    type.value='sans';type.onchange();sync();
   },true));
-  group('홈 보기 도움말','환경',button('화면 설정','gear',()=>{byId('sheet-file').close();document.querySelector('.sound-settings summary').click()},true),button('재생 목록','audio',launch('music-list-open'),true));
+  group('홈 보기 도움말','환경',button('화면 설정','gear',()=>{byId('sheet-file').close();document.querySelector('.sound-settings summary').click()},true),button('자료 목록','table',launch('music-list-open'),true));
   group('도움말 데이터','규칙',button('사용 안내','file',launch('open-lobby-guide'),true));
   ribbons.push(r);sync();return r;
  }
@@ -146,7 +145,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   '아직 남겨진 글이 없어요.':'등록된 의견이 없습니다.','등록한 글은 누구나 볼 수 있어요.':'등록한 의견은 전체 공개됩니다.',
   '열려 있는 방이 없어요. 첫 방을 만들어 보세요.':'열린 작업이 없습니다. 새 작업을 생성하세요.',
   '게임 시작':'작업 시작','방 나가기':'작업 나가기','초대 링크 복사':'공유 링크 복사',
-  '결국 정신이 나가버린 직원':'직원 녹음 재생','곡 목록':'재생 목록',
+  '결국 정신이 나가버린 직원':'직원 녹음 재생','곡 목록':'자료 목록','효과음 켜짐':'작업음 켬','효과음 꺼짐':'작업음 끔',
   '게임 애니메이션':'화면 애니메이션','게임 알림은 켜져 있지만,':'작업 알림은 켜져 있지만,','경기 메뉴':'작업 메뉴','게임 별명을 입력하고 확인해 주세요.':'작업 이름을 입력하고 확인해 주세요.',
   '게임 별명을 1~12자로 입력해 주세요.':'작업 이름을 1~12자로 입력해 주세요.',
   '이 환경에서는 접속 현황을 표시할 수 없어요.':'현재 환경에서는 접속 현황을 표시할 수 없습니다.'
@@ -260,7 +259,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   }
  }
  const fixed='body > header > strong,#open-collection,label[for=nick],#open-lobby-guide,#invite,[data-lobby-tab],#create-title,#create,#directory-title,.room-modes legend,#lobby-chat-title,#room-chat-title,#feedback-title,#feedback-guide,#game-feedback button,#music-list-open,.game-motion-setting,#match-settings-title,.game-guide summary,.room-modes small span';
- const dynamic=copy+',.match-hint,.turn-banner,#lobby-notification-label,#public-nick-note,#open-avatar,#feedback-empty,#rooms > .meta,#employee-recording,#presence-counts,#error,.room-heading-line h2,.room-presence-trigger,.room-title .meta,.office-lobby .round-content > h2,.bot-actions button,.room-controls button,#match-settings-body button,.lobby-status';
+ const dynamic=copy+',#sound-toggle,.match-hint,.turn-banner,#lobby-notification-label,#public-nick-note,#open-avatar,#feedback-empty,#rooms > .meta,#employee-recording,#presence-counts,#error,.room-heading-line h2,.room-presence-trigger,.room-title .meta,.office-lobby .round-content > h2,.bot-actions button,.room-controls button,#match-settings-body button,.lobby-status';
  function translate(t, node){
   if(node?.matches('.watch-pick'))return t.replace(/^내 몰래 예측 · /,'개인 검토 · ').replace(/^이번에 비딩을 맞힐 사람은\?$/,'목표 일치 예상 담당자');
   if(node?.matches('.zero-bid-seal > span'))return t==='0비딩'?'0건':t==='깨짐'?'초과':t;
@@ -316,7 +315,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   }
   sync(nodes);
  });
- for(const node of document.querySelectorAll('#chat-log,#lobby-chat-log,#lobby-notification-label,#public-nick-note,#open-avatar,#feedback-empty,#rooms,#employee-recording,#presence-counts,#error,#game,#match-settings-body,.game-guide,#collection,#settlement,#round-event-details,#teams-review-dialog,#trick-history-body,#turn-call-notice,#feedback-status,#chat-error'))
+ for(const node of document.querySelectorAll('#sound-toggle,#chat-log,#lobby-chat-log,#lobby-notification-label,#public-nick-note,#open-avatar,#feedback-empty,#rooms,#employee-recording,#presence-counts,#error,#game,#match-settings-body,.game-guide,#collection,#settlement,#round-event-details,#teams-review-dialog,#trick-history-body,#turn-call-notice,#feedback-status,#chat-error'))
   observer.observe(node,{childList:true,subtree:true});
  refresh();
 });

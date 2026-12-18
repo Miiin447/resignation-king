@@ -85,9 +85,17 @@ const musicPlayer=musicListOpen.closest('.music-player');
 const playerHome=musicPlayer.parentElement, playerSibling=musicPlayer.nextSibling;
 const musicPrevious=$('music-previous'), musicSeek=$('music-seek'), musicTime=$('music-time');
 const previousLabel=musicPrevious.getAttribute('aria-label'), previousTitle=musicPrevious.title;
+const nextTitle=musicNext.title;
+function syncToolbarTitles(){
+ const sheet=document.documentElement.dataset.skin==='sheet'&&musicPlayer.parentElement===playerHome;
+ musicPrevious.title=sheet?'처음으로 · 더블클릭으로 이전 항목':musicDialog.contains(musicPlayer)?'이전 곡':previousTitle;
+ musicPause.title=sheet?(musicPause.dataset.paused==='true'?'처리 계속':'처리 보류'):musicPause.getAttribute('aria-label');
+ musicNext.title=sheet?'다음 항목':nextTitle;
+}
+new MutationObserver(syncToolbarTitles).observe(document.documentElement,{attributes:true,attributeFilter:['data-skin']});
 musicListOpen.onclick=()=>{
  musicDialog.querySelector('.music-list-heading').after(musicPlayer);
- musicPrevious.title='이전 곡';
+ syncToolbarTitles();
  musicPrevious.setAttribute('aria-label','이전 곡');
  musicListStatus.hidden=true;musicDialog.showModal();
  lyrics.reveal();
@@ -97,7 +105,7 @@ musicListOpen.onclick=()=>{
 };
 musicDialog.onclose=()=>{
  playerHome.insertBefore(musicPlayer,playerSibling);
- musicPrevious.title=previousTitle;
+ syncToolbarTitles();
  musicPrevious.setAttribute('aria-label',previousLabel);
  musicListOpen.focus({preventScroll:true});
 };
@@ -113,6 +121,8 @@ function displayMusicTime(time,duration){
  const elapsed=time>=duration?total:time;
  const label=formatMusicTime(elapsed)+' / '+formatMusicTime(total);
  musicSeek.style.setProperty('--music-progress',100*time/duration+'%');
+ const percent=Math.floor(100*time/duration)+'%';
+ if(musicTime.dataset.progress!==percent)musicTime.dataset.progress=percent;
  if(musicTime.textContent!==label)musicTime.textContent=label;
  musicSeek.setAttribute('aria-valuetext',label);
 }
@@ -131,6 +141,7 @@ function updateMusicPosition(){
   }
  }else{
   lyrics.update(null);
+  musicTime.dataset.progress='0%';
   musicTime.textContent='–:–– / –:––';
   musicSeek.removeAttribute('aria-valuetext');
   musicSeek.style.removeProperty('--music-progress');
@@ -194,8 +205,8 @@ onMusicChange(({title,canSkip,muted,currentFile,paused,autoUnavailable})=>{
  lyrics.select(muted?undefined:musicTracks.find(track=>track.file===currentFile));
  const action=paused?'배경음악 계속 재생':'배경음악 일시정지';
  musicPause.dataset.paused=String(paused);
- musicPause.title=action;
  musicPause.setAttribute('aria-label',action);
+ syncToolbarTitles();
  for(const {file,button} of musicChoices){
   if(file===currentFile)button.setAttribute('aria-current','true');
   else button.removeAttribute('aria-current');

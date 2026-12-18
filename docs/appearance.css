@@ -698,3 +698,41 @@ html[data-skin=sheet] {
 @media(max-width:760px) {
  html[data-skin=sheet] #entrance .sheet-report tbody tr:first-child td { padding-right:1px; }
 }
+
+/* Only the header uses the compact workbook toolbar. The list dialog shares
+   these controls and keeps its full track details and transport icons. */
+html[data-skin=sheet] body > header > .music-player {
+ border-radius:0; padding:2px 4px; gap:0; color:#203f32;
+ & :is(#music-track,#music-line), & :is(#music-previous,#music-pause,#music-next) svg { display:none; }
+ & :is(#music-list-open,#music-previous,#music-pause,#music-next) {
+  width:auto; height:30px; min-width:40px; padding:0 10px; display:flex; align-items:center; justify-content:center;
+  font:500 12px/1.25 "Malgun Gothic",sans-serif; color:#1d4332; background:transparent;
+  border:0; border-right:1px solid #c6d1ca; border-radius:0; white-space:nowrap; box-shadow:none;
+  &:hover:not(:disabled) { background:#d7e6dd; }
+  &:focus-visible { outline:2px solid #175d41; outline-offset:-2px; }
+ }
+ & #music-list-open { background:white; border:1px solid #bbc8bf; gap:10px; }
+ & #music-list-open::after { content:""; border:4px solid transparent; border-top-color:currentColor; margin-top:5px; }
+ & #music-previous::before { content:"처음"; }
+ & #music-pause::before { content:"보류"; }
+ & #music-pause[data-paused=true]::before { content:"계속"; }
+ & #music-next::before { content:"다음"; }
+ & .music-position { flex:1 1 auto; padding-left:10px; gap:6px; }
+ & .music-position::before { content:"진행률"; font-size:11px; }
+ & #music-time { font-size:0; min-width:32px; text-align:right; }
+ & #music-time::after { content:attr(data-progress); font:12px/1.2 Consolas,monospace; }
+ & #music-seek {
+  flex:1 1 0; max-width:none; min-width:0; --music-thumb:6px; --music-track-color:#d6dfd9; --music-fill:#609e7b;
+  background-size:calc(100% - var(--music-thumb)) 9px;
+  &:focus-visible { outline:2px solid #175d41; }
+  &::-webkit-slider-thumb { border-radius:0; height:13px; background:#206343; }
+  &::-moz-range-thumb { border-radius:0; height:13px; background:#206343; }
+ }
+}
+@media(max-width:1150px) {
+ html[data-skin=sheet] body > header > .music-player {
+  & :is(#music-list-open,#music-previous,#music-pause,#music-next) { flex:1; min-width:0; padding-inline:3px; font-size:11px; }
+  & #music-list-open { flex:1.6; gap:4px; }
+  & .music-position { flex-basis:100%; padding-left:3px; }
+ }
+}
