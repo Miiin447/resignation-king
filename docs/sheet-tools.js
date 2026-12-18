@@ -212,7 +212,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(node.matches(copy)||node.matches('#presence-counts,.room-presence-trigger'))return labels.get(t)??office(t);
   if(node?.matches('.room-heading-line h2'))return t.replace(/의 회의실$/, '의 작업표');
   if(node?.matches('.room-title .meta'))return office(t.replace(/^경기 /,'작업 중 ').replace(/^대기실 /,'작업 대기 '));
-  if(t.startsWith('입력한 별명은 로비 접속 목록에 공개됩니다.'))return '작업 이름은 접속 목록에 공개됩니다. '+(t.includes('확인 완료')?'확인 완료.':'입력 후 확인을 누르세요.');
+  if(t.startsWith('별명은 로비 접속 목록에 공개됩니다.'))return '작업 이름은 접속 목록에 공개됩니다. '+(t.includes('확인 완료')?'확인 완료.':'입력 후 확인을 누르세요.');
   if(node.matches('#error,#rooms > .meta'))return labels.get(t)??office(t);
   return labels.get(t)??phrases.get(t)??t.replace(/^게임 시작 가능 · /,'작업 시작 가능 · ');
  }
