@@ -573,9 +573,9 @@ html[data-skin=sheet] #entrance {
  & .lobby-tabs button { border-radius:0; }
 }
 @media(min-width:1101px) and (min-height:651px) {
- html[data-skin=sheet] #entrance .lobby-columns { grid-template-columns:28% 48% 24%; }
+ html[data-skin=sheet] #entrance .lobby-columns { grid-template-columns:34% 43% 23%; }
  html[data-skin=sheet] #entrance .lobby-identity:not(:has(#invite:not([hidden]))) {
-  grid-template-columns:80px calc(28% - 80px) minmax(0,1fr) auto auto;
+  grid-template-columns:80px calc(34% - 80px) minmax(0,1fr) auto auto;
  }
 }
 @media(max-width:760px) {
