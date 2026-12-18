@@ -487,6 +487,7 @@ function confirmNickname(){
   error('공개 별명 설정을 저장하지 못했어요. 브라우저 저장소를 확인해 주세요.');
  }
  showAliasNotice();
+ refreshFeedback();
  publishPresence();
  if(s?.phase==='lobby'&&s.me===0)startHeartbeat();
 }
@@ -502,6 +503,7 @@ window.addEventListener('storage',event=>{
   sharedAlias=event.key===null?'':gameAlias(event.newValue);
   if(sharedAlias)nickInput.value=sharedAlias;
   showAliasNotice();
+  refreshFeedback();
   publishPresence();
   if(s?.phase==='lobby'&&s.me===0)startHeartbeat();
   return;
@@ -615,6 +617,7 @@ async function request(a){
  if(['create','rematch','join','recover'].includes(a.type))a={...a,lobbyIdleV1:true};
  if(['create','rematch','join','recover','spectate','lobby-chat-send','feedback-submit'].includes(a.type))
   a={...a,roomRelease:2,confirmedNickname:confirmedNickname()};
+ if(a.type==='feedback-list'||a.type==='feedback-delete')a={...a,confirmedNickname:confirmedNickname()};
  if(a.type==='pulse'||a.type==='spectate'||a.type==='read')a={...a,presenceV2:true,...(a.type==='pulse'?{publicRoomAlias:sharedAlias}:{})};
  if(client){
   if(peerSyncAvailable&&(a.code||a.type==='create')){
@@ -3284,28 +3287,74 @@ const ready=setup();ready.catch(e=>error(e.message));
 const feedbackNote=$('feedback-note'),feedbackSend=$('feedback-send'),feedbackStatus=$('feedback-status');
 const feedbackNotes=$('feedback-notes'),feedbackEmpty=$('feedback-empty');
 const feedbackDate=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric'});
-let feedbackRequest=0,feedbackSignature;
+let feedbackRequest=0,feedbackSignature,feedbackRows=[],deletingNote;
+function showFeedbackRows(){
+ notesPager.update(feedbackRows);
+ feedbackNotes.hidden=!feedbackRows.length;
+ feedbackEmpty.hidden=!!feedbackRows.length;
+ feedbackEmpty.textContent='아직 남겨진 글이 없어요.';
+}
+function updateDeleteButtons(){
+ for(const row of feedbackRows){
+  const button=row.querySelector('.delete-note');
+  if(!button)continue;
+  button.hidden=button.dataset.alias!==confirmedNickname();
+  button.disabled=!!deletingNote;
+ }
+}
+nickInput.addEventListener('input',updateDeleteButtons);
+async function removeNote(handle,note,alias){
+ if(deletingNote||!alias||alias!==confirmedNickname()||idleDisconnected)return;
+ if(!confirm('이 글을 삭제할까요? 삭제하면 되돌릴 수 없어요.\n\n'+note))return;
+ deletingNote=handle;
+ updateDeleteButtons();
+ feedbackStatus.textContent='삭제 중…';
+ try{
+  const result=await request({type:'feedback-delete',handle});
+  if(!result.deleted)throw Error();
+  ++feedbackRequest;
+  feedbackSignature=undefined;
+  feedbackRows=feedbackRows.filter(row=>row.dataset.entry!==handle);
+  showFeedbackRows();
+  feedbackStatus.textContent='글을 삭제했어요.';
+ }catch{
+  feedbackStatus.textContent='삭제하지 못했어요. 다시 시도해 주세요.';
+  refreshFeedback();
+ }finally{
+  deletingNote=undefined;
+  updateDeleteButtons();
+ }
+}
 async function refreshFeedback(){
+ updateDeleteButtons();
  if(idleDisconnected||s||document.hidden)return;
  if(previewOnly){feedbackEmpty.textContent='온라인에서 방명록을 볼 수 있어요.';return}
  const current=++feedbackRequest;
  try{
   await ready;
+  const alias=confirmedNickname();
   const {notes}=await request({type:'feedback-list'});
   if(current!==feedbackRequest)return;
-  const signature=JSON.stringify(notes);
+  const signature=JSON.stringify([alias,notes]);
   if(signature===feedbackSignature)return;
   feedbackSignature=signature;
-  notesPager.update(notes.map(({note,date})=>{
+  feedbackRows=notes.map(({note,date,handle})=>{
    const entry=el('li'),time=el('time',feedbackDate.format(new Date(date)));
    entry.dataset.entry=date+note;
    time.dateTime=date;
    entry.append(el('p',note),time);
+   if(handle&&alias){
+    const button=el('button','삭제','delete-note');
+    button.type='button';
+    button.dataset.alias=alias;
+    button.onclick=()=>removeNote(handle,note,alias);
+    entry.dataset.entry=handle;
+    entry.append(button);
+   }
    return entry;
-  }));
-  feedbackNotes.hidden=!notes.length;
-  feedbackEmpty.hidden=!!notes.length;
-  feedbackEmpty.textContent='아직 남겨진 글이 없어요.';
+  });
+  updateDeleteButtons();
+  showFeedbackRows();
  }catch{
   if(current===feedbackRequest&&feedbackSignature===undefined)feedbackEmpty.textContent='방명록을 불러오지 못했어요.';
  }
@@ -3325,7 +3374,8 @@ $('game-feedback').onsubmit=async event=>{
  feedbackStatus.textContent='보내는 중…';
  try{
   await ready;
-  if(feedbackDraft?.value!==value)feedbackDraft={value,id:crypto.randomUUID()};
+  const alias=confirmedNickname();
+  if(feedbackDraft?.value!==value||feedbackDraft.alias!==alias)feedbackDraft={value,alias,id:crypto.randomUUID()};
   const {submitted}=await request({type:'feedback-submit',value,publish:true,submissionId:feedbackDraft.id});
   if(!submitted)throw Error('의견을 보내지 못했어요.');
   feedbackDraft=undefined;

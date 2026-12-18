@@ -27,19 +27,40 @@ async function database(path:string,init:RequestInit={},target=endpoint){
 const lobbyChatEndpoint=url+'/rest/v1/office_lobby_chat';
 const feedbackEndpoint=url+'/rest/v1/office_feedback';
 const feedbackKey=(uid:string,submissionId?:string)=>sign('office-feedback:'+uid+(submissionId?':'+submissionId:''));
+// Keep the 64-hex column shape. Only the author sees the per-post handle.
+// The second half binds that handle to a verified session and the original alias.
+async function signedNote(uid:string,name:string,handle:string){
+ const tag=await sign(JSON.stringify(['guestbook-v1',uid,name,handle]));
+ return handle+tag.slice(0,32);
+}
 const store={
  async hasFeedback(uid:string){
   const key=await feedbackKey(uid);
   const rows=await database('?select=author_key&author_key=eq.'+key,{},feedbackEndpoint);
   return rows.length===1;
  },
- async listFeedback(limit:number){
-  return database('?select=note,date:created_at&published=is.true&order=created_at.desc,author_key.asc&limit='+limit,{},feedbackEndpoint);
+ async listFeedback(limit:number,uid:string,name:string){
+  const rows=await database('?select=note,date:created_at,author_key&published=is.true&order=created_at.desc,author_key.asc&limit='+limit,{},feedbackEndpoint);
+  return Promise.all(rows.map(async ({note,date,author_key}:{note:string,date:string,author_key:string})=>{
+   const handle=author_key.slice(0,32);
+   const mine=name&&author_key===await signedNote(uid,name,handle);
+   return mine?{note,date,handle}:{note,date};
+  }));
  },
- async saveFeedback(uid:string,note:string,published:boolean,submissionId?:string){
+ async deleteFeedback(uid:string,name:string,handle:string){
+  const key=await signedNote(uid,name,handle);
+  const rows=await database('?author_key=eq.'+key+'&published=is.true&select=created_at',{
+   method:'DELETE',headers:{Prefer:'return=representation'}
+  },feedbackEndpoint);
+  return rows.length===1;
+ },
+ async saveFeedback(uid:string,note:string,published:boolean,submissionId?:string,name?:string){
+  const author_key=published&&submissionId&&name
+   ?await signedNote(uid,name,(await sign('guestbook-handle:'+uid+':'+submissionId)).slice(0,32))
+   :await feedbackKey(uid,submissionId);
   await database('?on_conflict=author_key',{
    method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},
-   body:JSON.stringify({author_key:await feedbackKey(uid,submissionId),note,published})
+   body:JSON.stringify({author_key,note,published})
   },feedbackEndpoint);
  },
  async readLobbyChat(){

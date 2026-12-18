@@ -597,6 +597,8 @@ header > strong { flex:none; }
 #feedback-empty:not([hidden]) { padding:8px 10px; }
 #feedback-notes { list-style:none; max-height:176px; overflow-y:auto; overscroll-behavior:contain; }
 #feedback-notes li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:baseline; padding:7px 0; }
+#feedback-notes li:has(.delete-note:not([hidden])) { grid-template-columns:minmax(0,1fr) auto auto; align-items:center; }
+#feedback-notes .delete-note { min-width:44px; min-height:44px; padding:4px 7px; font-size:13px; }
 #feedback-notes li+li { border-top:1px solid var(--line); }
 #feedback-notes p { margin:0; font-size:14px; overflow-wrap:anywhere; }
 #feedback-notes time { color:#576a62; font-size:12px; white-space:nowrap; }
