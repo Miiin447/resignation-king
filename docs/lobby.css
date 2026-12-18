@@ -662,6 +662,7 @@ main:has(#entrance:not([hidden])) > #error:empty { display:none; }
  flex:1; min-height:0; height:auto; max-height:none; overflow:clip;
  display:flex; flex-direction:column; gap:5px;
 }
+#entrance :is(#feedback-notes,#lobby-chat-log) { overflow-y:auto; overscroll-behavior:contain; }
 #entrance #feedback-notes[hidden] { display:none; }
 #entrance #rooms > :is(.room-row,.meta), #entrance #feedback-notes > li,
  #entrance #lobby-chat-log > p { flex:none; margin:0; overflow-wrap:anywhere; }
@@ -703,7 +704,7 @@ main:has(#entrance:not([hidden])) > #error:empty { display:none; }
  #entrance #open-avatar { grid-column:4; grid-row:1; }
  #entrance #open-lobby-guide { grid-column:5; grid-row:1; }
  #entrance .lobby-columns {
-  grid-template-columns:minmax(0,1fr) minmax(0,1.08fr) minmax(0,1fr);
+  grid-template-columns:minmax(0,38fr) minmax(0,33fr) minmax(0,29fr);
   grid-template-rows:auto minmax(0,1fr);
   gap:var(--lobby-gap);
  }
@@ -711,6 +712,7 @@ main:has(#entrance:not([hidden])) > #error:empty { display:none; }
   padding:clamp(12px,1.05vw,32px);
   border:1px solid #c4c7b9; border-radius:8px; background:#fffdf7; margin:0;
  }
+ #entrance .lobby-columns > :is(#lobby-chat,.feedback-board) { padding:clamp(10px,.75vw,18px); }
  #entrance .create-room { grid-area:1 / 1; }
  #entrance .directory { grid-area:2 / 1; }
  #entrance #lobby-chat { grid-area:1 / 2 / 3; }
@@ -733,6 +735,10 @@ main:has(#entrance:not([hidden])) > #error:empty { display:none; }
  .lobby-tabs button { flex:1; padding:6px 3px; min-width:0; font-size:13px; }
  .lobby-tabs button[aria-pressed=true] { background:#215e49; color:white; border-color:#215e49; }
  #entrance .lobby-columns { grid-template-columns:minmax(0,1fr); }
+ #entrance:is([data-lobby-view=notes],[data-lobby-view=chat]) .lobby-controls {
+  max-height:clamp(400px,64dvh,520px); overflow-y:auto;
+ }
+ #entrance:is([data-lobby-view=notes],[data-lobby-view=chat]) .lobby-columns { min-height:260px; }
  #entrance[data-lobby-view=rooms] .lobby-columns > :not(.directory),
  #entrance[data-lobby-view=create] .lobby-columns > :not(.create-room),
  #entrance[data-lobby-view=notes] .lobby-columns > :not(.feedback-board),
@@ -885,8 +891,8 @@ main:has(#entrance:not([hidden])) > #error:empty { display:none; }
 #presence-pages span { font-size:13px; }
 
  #mobile-chat[open] {
-  display:flex; flex-direction:column; position:fixed; inset:auto 0 0; width:min(100%,520px);
-  max-width:none; height:min(480px,78dvh); max-height:calc(100dvh - 12px);
+  display:flex; flex-direction:column; position:fixed; inset:auto 0 0; width:min(100%,460px);
+  max-width:none; height:clamp(300px,50dvh,400px); max-height:calc(100dvh - 12px);
   margin:0 auto; padding:0; border:1px solid #93a79d; border-radius:16px 16px 0 0;
   background:#fffdf7; color:#263b32; overflow:hidden;
  }
