@@ -570,29 +570,24 @@ html[data-skin=sheet] #entrance {
  & :is(.feedback-entry,#lobby-chat-form) > :is(input,button) { border-radius:0; height:34px; padding:4px 7px; font-size:13px; }
  /* The heading ends on a grid line. Entry and guide together occupy two rows. */
  & .feedback-board {
-  --note-meta:calc(12 / 23 * 100%);
   --note-action:44px;
-  @media(max-width:1100px), (max-height:650px) { --note-meta:25%; }
   & .feedback-entry { grid-template-columns:minmax(0,1fr) var(--note-action); }
   & #feedback-guide { min-height:16px; padding:0 7px; font-size:12px; line-height:16px; }
   & #feedback-notes li {
-   grid-template-columns:minmax(0,1fr) var(--note-action);
+   grid-template-columns:minmax(0,1fr) 52px;
    padding:0; gap:0; border:0; box-shadow:inset 0 -1px var(--rule);
   }
   & #feedback-notes li:has(.delete-note:not([hidden])) {
-   grid-template-columns:minmax(0,1fr) max(25px,calc(var(--note-meta) - var(--note-action))) var(--note-action);
+   grid-template-columns:minmax(0,1fr) 52px var(--note-action);
   }
   & #feedback-notes p { padding-inline:6px; line-height:25px; }
   & #feedback-notes time {
    align-self:stretch; display:grid; place-items:center; border-left:1px solid var(--rule);
-   white-space:normal; text-align:center; line-height:1.3;
+   white-space:nowrap; font-size:12px;
   }
   & #feedback-notes .delete-note {
-   min-height:50px; padding:0; border:0; border-radius:0;
+   height:25px; min-height:25px; padding:0; border:0; border-radius:0;
    box-shadow:inset 0 0 0 1px var(--rule);
-  }
-  @media (pointer:fine) and (hover:hover) {
-   & #feedback-notes .delete-note { min-height:25px; }
   }
  }
  & #lobby-chat-log, & #rooms, & #feedback-notes { background:transparent; }
@@ -763,3 +758,40 @@ html[data-skin=sheet] body > header > .music-player {
   & .music-position { flex-basis:100%; padding-left:3px; }
  }
 }
+
+/* Only lobby sheet cells expose a full-text action. Room chat stays unchanged. */
+.sheet-reader { display:none; }
+html[data-skin=sheet] {
+ & #entrance #feedback-notes li { height:25px; }
+ & #entrance #feedback-notes li p,
+ & #entrance #lobby-chat-log > p[data-entry],
+ &:has(#entrance:not([hidden])) #mobile-chat-body #lobby-chat-log > p[data-entry] {
+  position:relative; display:block; flex:none; min-width:0; height:25px; min-height:25px;
+  padding:0 6px; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  font-size:13px; line-height:25px; text-size-adjust:100%;
+  & :is(strong,span) {
+   display:inline; font-size:inherit; line-height:inherit; background:none; padding:0; margin:0;
+  }
+  & strong { margin-right:7px; }
+  & .sheet-reader {
+   display:block; position:absolute; inset:0; width:100%; height:100%; min-height:0;
+   border:0; padding:0; background:transparent; box-shadow:none; cursor:pointer;
+  }
+  & .sheet-reader:focus-visible { outline:2px solid #21734a; outline-offset:-2px; }
+ }
+ &:has(#entrance:not([hidden])) #mobile-chat-body #lobby-chat-log > p[data-entry] {
+  background:var(--cell); box-shadow:inset 0 -1px var(--rule);
+ }
+}
+#sheet-detail {
+ width:min(420px,calc(100vw - 32px)); max-height:90dvh; padding:14px;
+ background:var(--cell,white); color:var(--ink,#20352b); border:1px solid var(--rule,#80958b);
+}
+#sheet-detail::backdrop { background:#13271f66; }
+#sheet-detail h2 { font-size:15px; margin:0; overflow-wrap:anywhere; }
+#sheet-detail p {
+ white-space:pre-wrap; overflow-wrap:anywhere; max-height:45dvh; overflow:auto;
+ font-size:15px; line-height:1.55; margin:10px 0;
+}
+#sheet-detail form { display:flex; justify-content:flex-end; gap:10px; }
+#sheet-detail button { min-width:56px; min-height:44px; }
