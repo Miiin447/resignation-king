@@ -14,7 +14,13 @@ let musicLevel=storedMusic!==null&&Number.isFinite(Number(storedMusic))
 let musicGain, playingMusic;
 // Android can suspend Web Audio when the screen locks. Keep one media
 // element, independent of the effects graph, across tracks and seeks.
-const androidMusic=/Android/i.test(window.navigator?.userAgent??'')&&typeof Audio==='function';
+const browser=window.navigator;
+const agent=browser?.userAgent??'';
+// Chrome's desktop-site mode can identify an Android device as Linux.
+const androidMusic=typeof Audio==='function'&&(
+ /Android/i.test(agent)||browser?.userAgentData?.platform==='Android'||
+ (/X11; Linux/.test(agent)&&/Chrome\//.test(agent)&&browser.maxTouchPoints>0&&!!browser.mediaSession)
+);
 let player;
 function musicAsset(track){
  const version=track.version??'office-bgm3';
@@ -28,7 +34,12 @@ function startPlayer(next,offset,count,remember){
  const {track,buffer}=next;
  const current=playingMusic={track,buffer,source:audio,offset};
  const valid=()=>playingMusic===current;
- const session=window.navigator.mediaSession;
+ const session=browser.mediaSession;
+ // Binding the element to the document also makes native playback inspectable.
+ if(!audio.isConnected&&document.body){
+  audio.hidden=true;
+  document.body.append(audio);
+ }
  audio.volume=musicLevel*.008;
  if(audio.src!==buffer.url)audio.src=buffer.url;
  audio.onloadedmetadata=()=>{
@@ -46,19 +57,23 @@ function startPlayer(next,offset,count,remember){
  // Respect OS pauses (calls, headphones, other media) and rejected play().
  const paused=()=>{
   if(!valid()||audio.ended||!audio.paused)return;
-  manuallyPaused=true;
-  pausePlayingMusic();
+  current.interrupted=true;
+  if(session)session.playbackState='paused';
   publishMusic();
  };
  audio.onpause=paused;
  audio.onplaying=()=>{
   if(!valid())return;
-  if(count){trackMusic(track,remember);count=false;publishMusic()}
+  current.interrupted=false;
+  recoverEffects();
+  if(count){trackMusic(track,remember);count=false}
+  publishMusic();
   if(!session)return;
   try{
-   session.metadata=new MediaMetadata({title:track.title,artist:'퇴사킹'});
+   session.playbackState='playing';
+   if(typeof MediaMetadata==='function')session.metadata=new MediaMetadata({title:track.title,artist:'퇴사킹'});
    session.setActionHandler('pause',()=>{if(playingMusic&&!manuallyPaused)toggleMusicPause()});
-   session.setActionHandler('play',()=>{if(manuallyPaused&&musicLevel&&!recording)toggleMusicPause()});
+   session.setActionHandler('play',()=>{if((manuallyPaused||playingMusic?.interrupted)&&musicLevel&&!recording)toggleMusicPause()});
   }catch{}
  };
  audio.play().catch(paused);
@@ -257,7 +272,7 @@ export async function previousMusic(now=performance.now(),direct=false){
 }
 function publishMusic(){
  musicListener?.({
-  paused:manuallyPaused,
+  paused:manuallyPaused||!!playingMusic?.interrupted,
   currentFile:(playingMusic??pausedMusic)?.track.file,
   title:musicLevel?(playingMusic??pausedMusic)?.track.title:null,
   canSkip:!!(musicLevel&&!recording&&(playingMusic||pausedMusic)&&!loadingMusic&&randomCandidates().length),
@@ -279,6 +294,11 @@ export async function selectMusic(file){
  return syncMusic(true,track);
 }
 export async function toggleMusicPause(){
+ if(playingMusic?.interrupted){
+  if(!musicLevel||recording)return;
+  try{await player.play()}catch{publishMusic()}
+  return;
+ }
  manuallyPaused=!manuallyPaused;
  if(manuallyPaused){
   pausePlayingMusic();
@@ -320,6 +340,29 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden){cancelVoice();recoverEffects()}
  if(!document.hidden&&context?.state!=='running'&&context)unlockSound();
 });
+// Opt-in, local-only playback check. No timers, identifiers or network reporting.
+if(window.location&&new URLSearchParams(window.location.search).get('audioCheck')==='1'){
+ const status=document.createElement('output');
+ status.style.cssText='position:fixed;bottom:env(safe-area-inset-bottom,0);left:0;right:0;z-index:99999;padding:8px;background:#152721;color:white;font:14px/1.5 sans-serif;pointer-events:none';
+ document.body.append(status);
+ status.textContent='음악을 재생한 뒤 다른 앱에 10초 머물렀다가 돌아오세요.';
+ let start;
+ const clock=()=>player?.currentTime??musicPosition()?.time;
+ const delta=(end,begin)=>Number.isFinite(end)&&Number.isFinite(begin)?(end-begin).toFixed(1)+'초':'미확인';
+ document.addEventListener('freeze',()=>{if(start)start.frozen=true});
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){
+   start={at:Date.now(),music:clock(),track:playingMusic?.track,effects:context?.currentTime};
+  }else if(start){
+   const elapsed=delta(Date.now()/1000,start.at/1000);
+   const music=start.track===playingMusic?.track?delta(clock(),start.music):'곡 변경';
+   const effects=delta(context?.currentTime,start.effects);
+   status.textContent=[player?'미디어':'웹 오디오','화면 밖 '+elapsed,'음악 '+music,'효과음 시계 '+effects,
+    player?.paused?'음악 정지':'',context?.state,start.frozen?'페이지 동결':''].filter(Boolean).join(' · ');
+   start=undefined;
+  }
+ });
+}
 async function fetchAudio(file,version){
  const url=new URL('./audio/'+file,import.meta.url);
  if(version)url.searchParams.set('v',version);
@@ -422,7 +465,13 @@ function trackMusic(track,remember){
 function stopMusic(){
  const current=playingMusic;
  playingMusic=null;
- if(androidMusic){if(current)player.pause();return}
+ if(androidMusic){
+  if(current){
+   player.pause();
+   if(browser.mediaSession)browser.mediaSession.playbackState='paused';
+  }
+  return;
+ }
  current?.source.stop();
 }
 function pausePlayingMusic(){

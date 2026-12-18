@@ -272,7 +272,8 @@ test('background music starts shuffled and filters the automatic playlist withou
  await t.test('Android uses a single media clock and respects external pauses',async()=>{
   settings.clear();
   let player,instances=0;
-  window.navigator={userAgent:'Android'};
+  const actions={};
+  window.navigator={userAgent:'Android',mediaSession:{setActionHandler(name,handler){actions[name]=handler}}};
   const original=Object.getOwnPropertyDescriptor(globalThis,'Audio');
   t.after(()=>{if(original)Object.defineProperty(globalThis,'Audio',original);else delete globalThis.Audio});
   globalThis.Audio=class{
@@ -283,6 +284,8 @@ test('background music starts shuffled and filters the automatic playlist withou
   };
   const mobile=await import('../docs/sound.js?android');
   await mobile.unlockSound();await settle();
+  let info;
+  mobile.onMusicChange(value=>info=value);
   const first=player.src;
   player.currentTime=42;
   assert.equal(mobile.musicPosition().time,42);
@@ -293,8 +296,18 @@ test('background music starts shuffled and filters the automatic playlist withou
   player.pause();
   await mobile.unlockSound();await settle();
   assert.ok(player.paused);
-  await mobile.toggleMusicPause();await settle();
-  assert.equal(player.currentTime,25);
+  assert.ok(info.paused);
+  // Chrome can restore playback itself when a transient interruption ends.
+  await player.play();
+  assert.equal(info.paused,false);
+  player.currentTime=28;
+  assert.equal(mobile.musicPosition().time,28);
+  actions.pause();
+  await mobile.unlockSound();await settle();
+  assert.ok(player.paused);
+  actions.play();await settle();
+  assert.equal(player.currentTime,28);
+  assert.equal(window.navigator.mediaSession.playbackState,'playing');
   mobile.setMusicVolume(0);
   assert.equal(player.volume,0);
   mobile.setMusicVolume(40);
@@ -306,5 +319,10 @@ test('background music starts shuffled and filters the automatic playlist withou
   wake();await settle();
   assert.equal(begun.length,before+1);
   assert.equal(player.volume,.32);
+  window.navigator.userAgent='Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0 Safari/537.36';
+  window.navigator.maxTouchPoints=5;
+  const desktopMode=await import('../docs/sound.js?android-desktop');
+  await desktopMode.unlockSound();await settle();
+  assert.equal(instances,2);
  });
 });
