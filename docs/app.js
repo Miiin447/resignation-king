@@ -295,7 +295,7 @@ function cardFace(node,card){
  node.classList.add('card','playing-card');
  if(card>=52)node.classList.add('special-face');
  node.setAttribute('aria-label',playedLabel(card));
- node.dataset.sheetSuit=card<52?face(card):'특수';
+ node.dataset.sheetSuit=card<52?face(card):'예외';
  node.dataset.sheetValue=card<52?String(card%13+1):face(card);
  const image=el('img');image.alt='';image.src=cardArt[faceIndex];image.decoding='async';
  node.replaceChildren(image);
@@ -2855,6 +2855,13 @@ function render(motion={}){
     table.append(played);
     trackFlight(t,card,s.trick,motion.arrivals?.live.includes(t.seat));
    }
+   const columns=el('div',undefined,'sheet-columns');
+   columns.setAttribute('aria-hidden','true');
+   for(const letter of ['순서','A','B','C','D','E','F'])columns.append(el('span',letter));
+   const fields=el('div',undefined,'sheet-fields');
+   for(const field of ['분류','값','담당'])fields.append(el('span',field));
+   columns.append(fields);
+   tableArea.append(columns);
    tableArea.append(table);
   }
  }

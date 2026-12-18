@@ -141,7 +141,13 @@ html[data-skin=sheet] {
  & .sheet-report tbody td { text-align:right; }
  & .sheet-report tbody td:first-of-type { text-align:left; }
  & .sheet-report tbody tr:first-child td { background:#246e4a; color:white; font-weight:600; text-align:left; }
- & .sheet-report tbody tr:first-child td:first-of-type { box-shadow:inset 0 0 0 2px #103d29,inset 0 0 0 3px white; }
+ & .sheet-report td { cursor:cell; position:relative; }
+ & .sheet-report th.sheet-selected { color:#12572d; background:#cde8d6; box-shadow:inset 0 -2px #217346; }
+ & .sheet-report td.sheet-selected {
+  outline:2px solid #126338; outline-offset:-2px; box-shadow:inset 0 0 0 3px white;
+  &::after { content:""; position:absolute; right:-2px; bottom:-2px; background:#126338; border:1px solid #fff; width:5px; height:5px; z-index:1; }
+  &:focus-visible { outline-color:#0047a1; }
+ }
  & .sheet-report tbody tr:nth-child(2) td { background:var(--tab); }
  & #entrance .lobby-controls { gap:0; background:var(--panel-wash); border-radius:0; }
  & #entrance :is(.lobby-identity,.lobby-presence,.lobby-tabs,#lobby-notification-prompt) { border-radius:0; background:var(--strip); color:var(--type); }
@@ -414,7 +420,7 @@ html[data-sheet-fade] {
  }
  & body > :is(.employee-recording-control,#mobile-chat-toggle,#turn-call-notice,#copy-notice,.rejection-caption),
  & header > .music-player > *, & dialog:not(#match-settings,#sheet-file), & #match-settings-body,
- & #entrance :is(.lobby-controls,.lobby-columns > * > *,.sheet-report tbody),
+ & #entrance :is(.lobby-controls,.lobby-columns > * > *,.sheet-report tbody,.sheet-formula strong),
  & #game > .panel:not(.round-action), & #current-round-event, & #round-players > .player-board, & #game .round-action > :not(.sheet-ribbon),
  & #chat-stack > *, & #error, & #lobby-idle, & .game-guide {
   opacity:var(--content-alpha);
@@ -576,4 +582,119 @@ html[data-skin=sheet] #entrance {
  html[data-skin=sheet] #entrance .lobby-identity > label { padding-block:1px; font-size:11px; }
  html[data-skin=sheet] #entrance .lobby-identity > small { padding-left:65px; justify-content:end; color:#455f50; }
  html[data-skin=sheet] #entrance .create-room .room-modes small { font-size:11px; }
+}
+
+/* Each public submission occupies one worksheet column, in submission order. */
+.sheet-columns { display:none; }
+html[data-skin=sheet] #game[data-stage=match][data-phase] > .round-action {
+ --axis:48px; --head:26px; --value:52px; --owner:32px;
+ --cell-border:inset -1px -1px var(--rule);
+ & .play-arena .table-area[data-light]:has(.live-table) {
+  display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:0; padding:0;
+  background:var(--cell); border:1px solid var(--rule); box-shadow:none;
+  & > .table-heading:not(:has(.office-caption)) { display:none; }
+  & .sheet-columns {
+   display:grid; grid-template-columns:var(--axis) repeat(6,minmax(0,1fr)); position:relative; height:var(--head);
+   font-size:12px; color:#385345; background:var(--strip);
+   & span { display:grid; place-items:center; box-shadow:var(--cell-border); }
+   & .sheet-fields { position:absolute; inset:100% auto auto 0; width:var(--axis); display:grid;
+    grid-template-rows:var(--head) var(--value) var(--owner); background:var(--strip); }
+  }
+  & .live-table {
+   display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:0; padding:0; margin:0 0 0 var(--axis);
+   width:auto; min-height:calc(var(--head) + var(--value) + var(--owner));
+   background:linear-gradient(to left,var(--rule) 1px,transparent 1px) 0 0 / calc(100% / 6) 100%,
+    linear-gradient(to bottom,transparent calc(var(--head) - 1px),var(--rule) 0 var(--head),transparent 0 calc(var(--head) + var(--value) - 1px),var(--rule) 0 calc(var(--head) + var(--value)),transparent 0);
+   box-shadow:inset 0 -1px var(--rule);
+   & .trick-entry { display:grid; grid-template-columns:minmax(0,1fr); justify-items:stretch; gap:0; width:100%; min-width:0; }
+   & .leader-tag { bottom:100%; left:0; width:100%; height:var(--head); display:grid; place-items:center; padding:0; background:#236b48; color:white; border-radius:0; font-weight:650; }
+   & .table-front-runner .playing-card { outline:2px solid #217346; outline-offset:-2px; }
+   & .played-by { display:flex; align-items:center; justify-content:center; gap:3px; height:var(--owner); padding:0 2px; box-shadow:var(--cell-border); }
+   & .play-name { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+   & .play-number { color:#486556; }
+   & .playing-card[data-sheet-value], & .special-card { height:calc(var(--head) + var(--value)); }
+  }
+ }
+ & :is(.live-table,.last-trick,.hand-cards) :is(.playing-card[data-sheet-value],.special-card,.hand-card-slot) {
+  width:100%; min-width:0; max-width:none; margin:0;
+ }
+ & :is(.live-table,.last-trick,.hand-cards) .playing-card[data-sheet-value] {
+  padding:0; border:0; box-shadow:var(--cell-border); background:var(--cell); height:calc(var(--head) + var(--value));
+  &::before { height:var(--head); box-sizing:border-box; box-shadow:var(--cell-border); border:0; }
+  &::after { inset:var(--head) 0 0; font-variant-numeric:tabular-nums; }
+  &.can-play { outline:2px solid #217346; outline-offset:-2px; }
+  &.can-play:focus-visible { outline:3px solid #10488f; outline-offset:-3px; }
+  &.cannot-play { background:#f1f3f2; color:#52605a; }
+ }
+ & .hand-area .hand-cards {
+  display:grid; grid-template-columns:repeat(max(5,var(--hand-count)),minmax(0,1fr)); gap:0;
+  padding:0; margin:0; background:var(--cell); border:1px solid var(--rule);
+ }
+ & .play-arena .hand-area { row-gap:0; padding:0; }
+ & .play-arena .hand-guide { margin:0; padding:0; border:0; box-shadow:none; }
+ & .play-arena .hand-guide :is(.my-turn,.trick-rule) { margin:0; padding:5px 8px; box-shadow:var(--cell-border); line-height:1.4; }
+ & .play-arena .hand-guide .my-turn { background:#236b48; color:white; font-size:14px; }
+ & .play-arena .hand-area > :is(h3,.hand-progress) { padding:4px 8px; font-size:13px; }
+ & .play-arena .hand-area > h3 { box-shadow:var(--cell-border); }
+ & .play-arena .hand-area > .hand-progress { background:var(--tab); }
+ & .round-content .bid-choices { gap:0; }
+ & .round-content .bid-choices button { border-radius:0; }
+}
+@media(max-width:760px),(max-height:700px) {
+ html[data-skin=sheet] #game[data-stage=match][data-phase] > .round-action {
+  --axis:30px; --head:21px; --value:46px; --owner:34px;
+  &:has(.special-face) { --value:68px; }
+  & .play-arena .table-area[data-light]:has(.live-table) {
+   & .sheet-columns { font-size:10px; }
+   & .live-table .played-by { flex-direction:column; gap:0; }
+   & .live-table .leader-tag { font-size:9px; }
+   & .live-table :is(.play-name,.play-number) { max-width:100%; margin:0; }
+  }
+  & .play-arena .hand-area > :is(h3,.hand-progress) { font-size:11px; padding:3px; }
+  & .play-arena .hand-guide :is(.my-turn,.trick-rule) { font-size:12px; padding:4px 6px; }
+ }
+}
+
+
+/* Continue the worksheet grid in unused cells, without moving the controls. */
+html[data-skin=sheet] {
+ & #entrance .lobby-columns h2::before {
+  display:inline-block; margin-right:8px; width:2.2em; text-align:center; font:12px/1.6 Consolas,monospace;
+  font-variant-numeric:tabular-nums; color:var(--ink); border-right:1px solid var(--rule);
+ }
+ & #create-title::before { content:"01"; }
+ & #directory-title::before { content:"02"; }
+ & #lobby-chat-title::before { content:"03"; }
+ & #feedback-title::before { content:"04"; }
+ & #entrance .room-row { gap:0; padding:0; border-radius:0; }
+ & #entrance .room-row > div:first-child { padding:3px 7px; }
+ & #entrance .directory-actions { align-self:stretch; gap:0; }
+ & #entrance .directory-actions button { border-radius:0; border-width:0 0 0 1px; padding-inline:5px; font-size:12px; }
+ & #entrance .sheet-report tbody tr:first-child td { padding-right:12px; }
+ & #game[data-stage=match][data-phase] > .round-action {
+  & .play-arena .table-area[data-light]:has(.live-table) {
+   grid-template-rows:auto auto minmax(0,1fr);
+   &::after {
+    content:""; display:block; position:static; pointer-events:none; opacity:1; transform:none;
+    margin-left:var(--axis); border-left:1px solid var(--rule);
+    background:var(--cells) -1px -1px / calc(100% / 6) 25px;
+   }
+  }
+  & .play-arena .table-area[data-light]:has(.last-trick) {
+   padding:0; background:var(--cells) 0 0 / calc(100% / 6) 25px var(--cell);
+   & .last-trick, & .trick-result { width:100%; background:var(--cell); }
+   & .last-trick h3 { background:var(--tab); padding:3px; margin:0; border-bottom:1px solid var(--rule); }
+   & .last-trick .trick-table { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:0; margin:0; }
+   & .trick-entry { width:100%; min-width:0; }
+   & .played-by { max-width:100%; box-shadow:var(--cell-border); }
+  }
+  & .hand-guide, & .hand-area, & .trick-rule { background:var(--cell); }
+  & .hand-area > .hand-progress > span { color:#145838; }
+ }
+ &:not([data-sheet-fade]) #game[data-stage=match][data-phase=play] > .round-action {
+  background:var(--cells) center top / calc((100% - 24px) / 6) 25px var(--cell);
+ }
+}
+@media(max-width:760px) {
+ html[data-skin=sheet] #entrance .sheet-report tbody tr:first-child td { padding-right:1px; }
 }
