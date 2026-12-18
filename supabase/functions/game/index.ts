@@ -33,6 +33,28 @@ async function signedNote(uid:string,name:string,handle:string){
  const tag=await sign(JSON.stringify(['guestbook-v1',uid,name,handle]));
  return handle+tag.slice(0,32);
 }
+// v75 first signed posts at 07:02:32 UTC. Leave a safety margin.
+// created_at is database-generated; clients have no direct insert/update grant.
+const legacyBefore='2026-12-18T07:00:00.000Z';
+const feedbackPage='?select=note,date:created_at,author_key&published=is.true&order=created_at.desc,author_key.asc&limit=';
+type FeedbackRow={note:string,date:string,author_key:string};
+function isLegacy(row:FeedbackRow){
+ return typeof row.note==='string'&&row.note.length>0&&row.note.length<=160&&row.note===row.note.trim()&&
+  !/[\r\n\u2028\u2029]/u.test(row.note)&&typeof row.author_key==='string'&&/^[a-f0-9]{64}$/.test(row.author_key)&&
+  typeof row.date==='string'&&/^2026-12-(0[1-9]|1[0-8])T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,6})?(Z|\+00:00)$/.test(row.date)&&
+  Date.parse(row.date)<Date.parse(legacyBefore);
+}
+const legacyTicket=(uid:string,row:FeedbackRow)=>sign(JSON.stringify(['legacy-hide-v1',uid,row.author_key,row.date,row.note]));
+// Bound legacy writes per warm worker before reading the current page.
+const recentHides=new Map<string,number>();
+let nextHide=0;
+function limitLegacy(uid:string){
+ const now=Date.now();
+ if(now<nextHide||now<(recentHides.get(uid)??0))throw Error('예전 글은 잠시 후 다시 삭제해 주세요.');
+ for(const [id,until] of recentHides)if(until<=now)recentHides.delete(id);
+ nextHide=now+3000;
+ recentHides.set(uid,now+30000);
+}
 const store={
  async hasFeedback(uid:string){
   const key=await feedbackKey(uid);
@@ -40,12 +62,28 @@ const store={
   return rows.length===1;
  },
  async listFeedback(limit:number,uid:string,name:string){
-  const rows=await database('?select=note,date:created_at,author_key&published=is.true&order=created_at.desc,author_key.asc&limit='+limit,{},feedbackEndpoint);
-  return Promise.all(rows.map(async ({note,date,author_key}:{note:string,date:string,author_key:string})=>{
+  const rows:FeedbackRow[]=await database(feedbackPage+limit,{},feedbackEndpoint);
+  return Promise.all(rows.map(async row=>{
+   const {note,date,author_key}=row;
+   if(typeof author_key!=='string')return {note,date};
    const handle=author_key.slice(0,32);
-   const mine=name&&author_key===await signedNote(uid,name,handle);
-   return mine?{note,date,handle}:{note,date};
+   if(name&&author_key===await signedNote(uid,name,handle))return {note,date,handle};
+   if(isLegacy(row))return {note,date,legacyTicket:await legacyTicket(uid,row)};
+   return {note,date};
   }));
+ },
+ async hideLegacy(uid:string,ticket:string){
+  limitLegacy(uid);
+  const rows:FeedbackRow[]=await database(feedbackPage+30,{},feedbackEndpoint);
+  const matches=await Promise.all(rows.map(async row=>isLegacy(row)&&await legacyTicket(uid,row)===ticket));
+  const row=rows[matches.indexOf(true)];
+  if(!row)return false;
+  // Check the immutable row identity, original timestamp and cutoff again at write time.
+  const path='?author_key=eq.'+row.author_key+'&published=is.true&created_at=eq.'+
+   encodeURIComponent(row.date)+'&created_at=lt.'+legacyBefore+'&select=created_at';
+  const changed=await database(path,{method:'PATCH',headers:{Prefer:'return=representation'},
+   body:JSON.stringify({published:false})},feedbackEndpoint);
+  return changed.length===1;
  },
  async deleteFeedback(uid:string,name:string,handle:string){
   const key=await signedNote(uid,name,handle);

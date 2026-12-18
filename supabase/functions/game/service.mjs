@@ -215,6 +215,11 @@ export async function dispatch(store,uid,a,clock=Date.now,addPeerSnapshot,roomRe
  if(a.type==='feedback-status')return {submitted:await store.hasFeedback(uid)};
  const alias=typeof a.confirmedNickname==='string'&&a.confirmedNickname.length<=12?a.confirmedNickname.trim():'';
  if(a.type==='feedback-list')return {notes:await store.listFeedback(30,uid,alias)};
+ if(a.type==='feedback-hide-legacy'){
+  if(typeof a.ticket!=='string'||!/^[a-f0-9]{64}$/.test(a.ticket)||
+     !await store.hideLegacy(uid,a.ticket))throw Error('삭제할 수 없는 글이에요.');
+  return {deleted:true};
+ }
  if(a.type==='feedback-delete'){
   if(!alias||typeof a.handle!=='string'||!/^[a-f0-9]{32}$/.test(a.handle)||
      !await store.deleteFeedback(uid,alias,a.handle))throw Error('삭제할 수 없는 글이에요.');
