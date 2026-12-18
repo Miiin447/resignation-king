@@ -15,7 +15,7 @@ async function api(a){
  }else if(a.type==='start'){
   act(s,'P0',a);
   Object.assign(s,{round:5,phase:'bid',event:23,turn:0,trick:1,history:[],table:[],order:[0,1,2,3,4,5],winners:[]});
-  for(const p of s.players)Object.assign(p,{hand:[p.seat+1,13+p.seat,21+p.seat,32+p.seat,43+p.seat],bid:null});
+  for(const p of s.players)Object.assign(p,{stress:[3,1,5,2,4,2][p.seat],hand:[p.seat+1,13+p.seat,21+p.seat,32+p.seat,43+p.seat],bid:null});
   for(const p of s.players.slice(1))act(s,p.uid,{type:'bid',value:p.seat%2});
   version++;
  }else if(a.type==='bid'){
@@ -33,6 +33,10 @@ http.createServer(async(req,res)=>{
  res.setHeader('Content-Security-Policy',"default-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'");
  res.setHeader('Cache-Control','no-store');
  const p=new URL(req.url,'http://'+host).pathname;
+ if(p==='/appearance.js' && new URL(req.headers.referer||'http://'+host).searchParams.has('sheet')){
+  res.setHeader('Content-Type','text/javascript');
+  return res.end("try { localStorage.setItem('resignation-king-skin','sheet'); history.replaceState(null,'','/'); } catch {}\n"+fs.readFileSync(path.join(docs,'appearance.js'),'utf8'));
+ }
  if(p==='/api/game'||p==='/api/session'){
   let body='';for await(const chunk of req)body+=chunk;
   return res.end(JSON.stringify(p.endsWith('session')?{token:'local'}:await api(JSON.parse(body))));

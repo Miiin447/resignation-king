@@ -28,6 +28,18 @@
     if ([null, skinKey, alphaKey].includes(e.key)) load();
   });
   document.addEventListener('DOMContentLoaded', () => {
+    const report = document.querySelector('.sheet-report tbody');
+    document.querySelectorAll('.room-modes input[name=mode]').forEach((radio, index) => {
+      const row = report.insertRow();
+      const number = document.createElement('th');
+      number.textContent = index + 2;
+      row.append(number);
+      const name = radio.nextElementSibling;
+      row.insertCell().textContent = name.firstChild.textContent.trim();
+      name.querySelectorAll('small span').forEach(cell => {
+        row.insertCell().textContent = cell.textContent.replace(/^.*목표 |^최대 /, '');
+      });
+    });
     document.querySelectorAll('[data-theme-choice]').forEach(theme => {
       const group = document.createElement('div');
       group.className = 'appearance';

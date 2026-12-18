@@ -295,6 +295,8 @@ function cardFace(node,card){
  node.classList.add('card','playing-card');
  if(card>=52)node.classList.add('special-face');
  node.setAttribute('aria-label',playedLabel(card));
+ node.dataset.sheetSuit=card<52?face(card):'특수';
+ node.dataset.sheetValue=card<52?String(card%13+1):face(card);
  const image=el('img');image.alt='';image.src=cardArt[faceIndex];image.decoding='async';
  node.replaceChildren(image);
 }
@@ -2399,6 +2401,7 @@ function roomAvatars(code){
 }
 function playerAvatar(player,portrait,stressLimit,hasFinalTitle,stressStamp,finalTitle){
  const avatar=el('div',undefined,'player-avatar');
+ avatar.dataset.row=String(player.seat+1);
  const stress=player.stress;
  const retired=finalTitle==='퇴사 성공'||(!hasFinalTitle&&player.out&&stress>=stressLimit);
  const mood=portraitMood(stress,stressLimit,retired,finalTitle);
@@ -2515,6 +2518,19 @@ function render(motion={}){
  game.dataset.phase=s.phase;
  const eventKey=s.event?s.code+':'+s.round+':'+s.event.id:null;
  updateEventPreview(s.event,s.round,s.code,motion.newRound);
+ if(s.event){
+  const report=el('div',undefined,'sheet-stress');
+  report.setAttribute('aria-hidden','true');
+  report.append(el('strong','라운드 '+s.round+' · 스트레스 현황'));
+  for(const p of s.players){
+   const row=el('div'),meter=el('span',String(p.stress));
+   meter.style.setProperty('--progress',Math.min(100,Math.max(0,100*p.stress/(s.stressLimit||10)))+'%');
+   row.append(el('span',p.name),meter);
+   report.append(row);
+  }
+  const old=eventPreview.querySelector('.sheet-stress');
+  if(old)old.replaceWith(report);else eventPreview.append(report);
+ }
  const tableCards=[], seatSources=new Map();
  let sceneCue;
  const trackFlight=(entry,element,trick,fresh)=>{
