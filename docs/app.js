@@ -931,6 +931,28 @@ function renderCachedLobbyChat(){
  const log=$('lobby-chat-log'), recent=chatCursors.get(log);
  if(recent?.messages)appendMessages(log,recent.messages,recent.revision,true);
 }
+function sheetReader(title,text){
+ const open=el('button',undefined,'sheet-reader');
+ open.type='button';
+ open.ariaLabel=title+' 원문 보기';
+ open.ariaHasPopup='dialog';
+ open.onclick=()=>{
+  const dialog=$('sheet-detail'),body=dialog.querySelector('p');
+  $('sheet-detail-title').textContent=title;
+  body.textContent=text;
+  const source=open.closest('li')?.querySelector('.delete-note:not([hidden]):enabled');
+  const remove=dialog.querySelector('button[type=button]');
+  remove.hidden=!source;
+  remove.onclick=()=>{
+   dialog.close();
+   if(source?.isConnected&&!source.hidden)source.click();
+  };
+  dialog.onclose=()=>{remove.onclick=null;body.textContent=''};
+  dialog.showModal();
+  body.scrollTop=0;
+ };
+ return open;
+}
 function appendMessages(log,messages,revision,sent=false){
  const previous=chatCursors.get(log);
  if(previous && revision<previous.revision)return;
@@ -950,6 +972,7 @@ function appendMessages(log,messages,revision,sent=false){
   const author=el('strong',message.name+(message.spectator?' · 입사 예정자':''));
   if(message.bot)author.append(el('b','AI','bot-badge'));
   line.append(author,el('span',message.text));
+  if(log.id==='lobby-chat-log')line.append(sheetReader('공용 메모 · '+message.name,message.text));
   return line;
  });
  if(!rows.length)rows.push(el('p','아직 메시지가 없어요.'));
@@ -3344,7 +3367,9 @@ async function refreshFeedback(){
    const entry=el('li'),time=el('time',feedbackDate.format(new Date(date)));
    entry.dataset.entry=date+note;
    time.dateTime=date;
-   entry.append(el('p',note),time);
+   const body=el('p',note);
+   body.append(sheetReader('검토 의견 · '+time.textContent,note));
+   entry.append(body,time);
    const legacy=!!legacyTicket&&!handle;
    if(legacy||(handle&&alias)){
     const key=legacy?legacyTicket:handle;

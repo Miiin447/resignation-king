@@ -104,6 +104,11 @@ layout: null
  <div class="avatar-actions"><button type="button" id="avatar-random" data-sound="confirm">랜덤 배정 사용</button><button type="button" id="avatar-save" data-sound="confirm">저장</button></div>
 </dialog>
 <button type="button" id="mobile-chat-toggle" data-sound="open" aria-label="채팅 열기" aria-haspopup="dialog" aria-controls="mobile-chat" aria-expanded="false"><span aria-hidden="true">···</span></button>
+<dialog id="sheet-detail" aria-labelledby="sheet-detail-title">
+ <h2 id="sheet-detail-title"></h2>
+ <p tabindex="0"></p>
+ <form method="dialog"><button type="button" hidden>삭제</button><button autofocus>닫기</button></form>
+</dialog>
 <dialog id="mobile-chat" aria-labelledby="mobile-chat-title">
  <div class="mobile-chat-header"><h2 id="mobile-chat-title">채팅</h2><form method="dialog"><button data-sound="close" type="submit" autofocus>닫기</button></form></div>
  <div class="mobile-chat-tabs" role="group" aria-label="채팅방" hidden><button type="button" data-chat="room" aria-pressed="true">방 채팅</button><button type="button" data-chat="lobby" aria-pressed="false">로비 채팅</button></div>
