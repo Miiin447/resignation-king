@@ -795,3 +795,58 @@ html[data-skin=sheet] {
 }
 #sheet-detail form { display:flex; justify-content:flex-end; gap:10px; }
 #sheet-detail button { min-width:56px; min-height:44px; }
+
+/* Desktop worksheet: shared input row, then continuous 25px cells down both lists. */
+@media(min-width:1101px) and (min-height:651px) {
+ html[data-skin=sheet]:not([data-sheet-plain]) #entrance .lobby-columns > :is(#lobby-chat,.feedback-board) { --grid:#89999042; }
+ html[data-skin=sheet] #entrance .lobby-columns {
+  & > #lobby-chat {
+   --columns:linear-gradient(to right,transparent calc(var(--author) - 1px),var(--grid) 0 var(--author),transparent 0);
+  }
+  & > :is(#lobby-chat,.feedback-board) {
+   --action:48px;
+   --date:52px;
+   --author:clamp(84px,14%,136px);
+   --rows:linear-gradient(to top,var(--grid) 1px,transparent 1px);
+   background:var(--columns) 0 30px / 100% 25px, var(--rows) 0 30px / 100% 25px var(--cell);
+   & h2 { order:-2; flex:none; }
+   & :is(.feedback-entry,#lobby-chat-form) {
+    order:-1; grid-template-columns:minmax(0,1fr) var(--action); flex:none;
+    & :is(input,button) {
+     min-height:25px; height:25px; padding:0 7px; border:0; box-shadow:inset 0 -1px var(--rule);
+     color:var(--type); background:var(--cell);
+    }
+    & button {
+     padding:0; background:var(--tab); color:var(--ink); font-weight:600;
+     box-shadow:inset 1px 0 var(--rule),inset 0 -1px var(--rule);
+    }
+    & :is(input,button):focus-visible { outline:2px solid #21734a; outline-offset:-2px; }
+   }
+   & :is(#feedback-notes li,#lobby-chat-log > p[data-entry]) {
+    background:transparent; box-shadow:none; padding:0;
+    &:hover, &:focus-within { background-color:#21734a0c; }
+   }
+   & #lobby-chat-log > p[data-entry] {
+    display:grid; grid-template-columns:var(--author) minmax(0,1fr);
+    & :is(strong,span) { margin:0; padding-inline:7px; overflow:hidden; text-overflow:ellipsis; }
+    & strong { color:var(--ink); font-weight:600; background:#21734a06; }
+   }
+   & :is(.feedback-entry,#lobby-chat-form) button:enabled:hover,
+   & #feedback-notes .delete-note:enabled:hover { background:#d8ede1; color:var(--ink); }
+  }
+  & > .feedback-board {
+   --columns:linear-gradient(to left,transparent var(--action),var(--grid) 0 calc(var(--action) + 1px),
+    transparent 0 calc(var(--action) + var(--date)),var(--grid) 0 calc(var(--action) + var(--date) + 1px),transparent 0);
+   & #game-feedback { display:contents; }
+   & #feedback-guide {
+    order:1; padding:0 7px; font-size:12px; line-height:25px; background:var(--strip);
+    box-shadow:inset 0 1px var(--rule); color:#4c6558;
+   }
+   & #feedback-status:not(:empty) { margin:0; padding-inline:7px; background:var(--cell); line-height:25px; }
+   & #feedback-notes li, & #feedback-notes li:has(.delete-note:not([hidden])) { grid-template-columns:minmax(0,1fr) var(--date) var(--action); }
+   & #feedback-notes li p { padding-inline:7px; }
+   & #feedback-notes time { border:0; font-variant-numeric:tabular-nums; color:#52675d; }
+   & #feedback-notes .delete-note { background:transparent; box-shadow:none; font-weight:500; color:#34634e; }
+  }
+ }
+}
