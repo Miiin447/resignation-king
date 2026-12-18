@@ -46,7 +46,7 @@
       const group = document.createElement('div');
       group.className = 'appearance';
       const id = theme.id + '-opacity';
-      group.innerHTML = `<label class="theme-setting">화면 스킨<select><option value="classic">기존</option><option value="sheet">스프레드시트</option></select></label>
+      group.innerHTML = `<label class="theme-setting">화면 스킨<select><option value="classic">기존</option><option value="sheet">엑셀 스킨</option></select></label>
         <label for="${id}">배경 불투명도 <output for="${id}"></output></label>
         <div><input type="range" id="${id}" min="60" max="100" step="1" aria-describedby="${id}-hint"><button type="button" data-sound="none" aria-label="배경 불투명도 100%로 초기화">초기화</button></div>
         <small id="${id}-hint">게임 안의 패널 배경만 조절해요.</small>`;
