@@ -3298,27 +3298,29 @@ function updateDeleteButtons(){
  for(const row of feedbackRows){
   const button=row.querySelector('.delete-note');
   if(!button)continue;
-  button.hidden=button.dataset.alias!==confirmedNickname();
+  button.hidden=button.dataset.alias!==undefined&&button.dataset.alias!==confirmedNickname();
   button.disabled=!!deletingNote;
  }
 }
 nickInput.addEventListener('input',updateDeleteButtons);
-async function removeNote(handle,note,alias){
- if(deletingNote||!alias||alias!==confirmedNickname()||idleDisconnected)return;
- if(!confirm('이 글을 삭제할까요? 삭제하면 되돌릴 수 없어요.\n\n'+note))return;
+async function removeNote(handle,note,alias,legacy){
+ if(deletingNote||idleDisconnected||(!legacy&&(!alias||alias!==confirmedNickname())))return;
+ const question=legacy?'작성자 확인 기능이 생기기 전 글은 누구나 삭제할 수 있어요. 이 글 한 건을 모두의 방명록에서 숨길까요?':
+  '이 글을 삭제할까요? 삭제하면 되돌릴 수 없어요.';
+ if(!confirm(question+'\n\n'+note))return;
  deletingNote=handle;
  updateDeleteButtons();
  feedbackStatus.textContent='삭제 중…';
  try{
-  const result=await request({type:'feedback-delete',handle});
+  const result=await request(legacy?{type:'feedback-hide-legacy',ticket:handle}:{type:'feedback-delete',handle});
   if(!result.deleted)throw Error();
   ++feedbackRequest;
   feedbackSignature=undefined;
   feedbackRows=feedbackRows.filter(row=>row.dataset.entry!==handle);
   showFeedbackRows();
   feedbackStatus.textContent='글을 삭제했어요.';
- }catch{
-  feedbackStatus.textContent='삭제하지 못했어요. 다시 시도해 주세요.';
+ }catch(err){
+  feedbackStatus.textContent=err.message==='예전 글은 잠시 후 다시 삭제해 주세요.'?err.message:'삭제하지 못했어요. 다시 시도해 주세요.';
   refreshFeedback();
  }finally{
   deletingNote=undefined;
@@ -3338,17 +3340,20 @@ async function refreshFeedback(){
   const signature=JSON.stringify([alias,notes]);
   if(signature===feedbackSignature)return;
   feedbackSignature=signature;
-  feedbackRows=notes.map(({note,date,handle})=>{
+  feedbackRows=notes.map(({note,date,handle,legacyTicket})=>{
    const entry=el('li'),time=el('time',feedbackDate.format(new Date(date)));
    entry.dataset.entry=date+note;
    time.dateTime=date;
    entry.append(el('p',note),time);
-   if(handle&&alias){
+   const legacy=!!legacyTicket&&!handle;
+   if(legacy||(handle&&alias)){
+    const key=legacy?legacyTicket:handle;
     const button=el('button','삭제','delete-note');
     button.type='button';
-    button.dataset.alias=alias;
-    button.onclick=()=>removeNote(handle,note,alias);
-    entry.dataset.entry=handle;
+    if(!legacy)button.dataset.alias=alias;
+    button.setAttribute('aria-label',(legacy?'예전 글 삭제':'내 글 삭제')+' · '+note.slice(0,24));
+    button.onclick=()=>removeNote(key,note,alias,legacy);
+    entry.dataset.entry=key;
     entry.append(button);
    }
    return entry;
