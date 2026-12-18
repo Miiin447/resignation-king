@@ -60,7 +60,8 @@ export const musicTracks=[
   {file:'lunch-call.mp3',title:'밥 먹고 합시다'},
   {file:'speaker-volume.mp3',title:'스피커 볼륨 함부로 건들지 마세요'},
   {file:'stay-a-little-longer.mp3',title:'그냥 좀 더 있어'},
-  {file:'lets-meet.mp3',title:'자 회의합시다'}
+  {file:'lets-meet.mp3',title:'자 회의합시다'},
+  {file:'its-friday.mp3',title:'금요일이잖아요'}
 ];
 const audioBuffers=new Map();
 let effectsBuffer;
