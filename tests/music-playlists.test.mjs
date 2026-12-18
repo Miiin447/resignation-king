@@ -268,4 +268,43 @@ test('background music starts shuffled and filters the automatic playlist withou
  assert.ok(!activeMusic.stopped);
  first.setMusicVolume(25);
  assert.deepEqual(musicGains[1].events.at(-1),['target',.2,context.currentTime,.12]);
+
+ await t.test('Android uses a single media clock and respects external pauses',async()=>{
+  settings.clear();
+  let player,instances=0;
+  window.navigator={userAgent:'Android'};
+  const original=Object.getOwnPropertyDescriptor(globalThis,'Audio');
+  t.after(()=>{if(original)Object.defineProperty(globalThis,'Audio',original);else delete globalThis.Audio});
+  globalThis.Audio=class{
+   constructor(){instances++;player=this}
+   duration=180;
+   async play(){this.ended=false;this.paused=false;this.onloadedmetadata();this.onplaying()}
+   pause(){this.paused=true;this.onpause()}
+  };
+  const mobile=await import('../docs/sound.js?android');
+  await mobile.unlockSound();await settle();
+  const first=player.src;
+  player.currentTime=42;
+  assert.equal(mobile.musicPosition().time,42);
+  player.ended=true;player.onended();await settle();
+  assert.notEqual(player.src,first);
+  assert.equal(instances,1);
+  mobile.seekMusic(25);
+  player.pause();
+  await mobile.unlockSound();await settle();
+  assert.ok(player.paused);
+  await mobile.toggleMusicPause();await settle();
+  assert.equal(player.currentTime,25);
+  mobile.setMusicVolume(0);
+  assert.equal(player.volume,0);
+  mobile.setMusicVolume(40);
+  context.state='suspended';
+  let wake;
+  context.resume=()=>new Promise(resolve=>{wake=()=>{context.state='running';resolve()}});
+  const before=begun.length;
+  mobile.playSound('chat');mobile.playSound('turn');
+  wake();await settle();
+  assert.equal(begun.length,before+1);
+  assert.equal(player.volume,.32);
+ });
 });
