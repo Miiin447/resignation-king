@@ -37,7 +37,9 @@
       const name = radio.nextElementSibling;
       row.insertCell().textContent = name.firstChild.textContent.trim();
       name.querySelectorAll('small span').forEach(cell => {
-        row.insertCell().textContent = cell.textContent.replace(/^.*목표 |^최대 /, '');
+        const value = row.insertCell();
+        value.textContent = cell.textContent.replace(/^.*목표 |^최대 /, '');
+        value.style.setProperty('--bar', (parseInt(value.textContent, 10) / 7 * 100) + '%');
       });
     });
     document.querySelectorAll('[data-theme-choice]').forEach(theme => {

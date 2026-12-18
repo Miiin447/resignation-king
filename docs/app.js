@@ -2739,6 +2739,7 @@ function render(motion={}){
  actionPanel.dataset.view=actionKey;
  const box=el('div',undefined,'round-content'),heading=t=>box.append(el('h2',t));
  actionPanel.append(box);
+ if(window.sheetRibbon)actionPanel.prepend(window.sheetRibbon);
  if(s.phase==='bid'||s.phase==='choose'){
   actionPanel.classList.add('work-plan');
   actionPanel.dataset.light=windowLight(s,0);
