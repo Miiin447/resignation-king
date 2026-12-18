@@ -12,6 +12,57 @@ const storedMusic=localStorage.getItem(musicPreference);
 let musicLevel=storedMusic!==null&&Number.isFinite(Number(storedMusic))
  ? Math.min(100,Math.max(0,Number(storedMusic))) : 50;
 let musicGain, playingMusic;
+// Android can suspend Web Audio when the screen locks. Keep one media
+// element, independent of the effects graph, across tracks and seeks.
+const androidMusic=/Android/i.test(window.navigator?.userAgent??'')&&typeof Audio==='function';
+let player;
+function musicAsset(track){
+ const version=track.version??'office-bgm3';
+ if(!androidMusic)return fetchAudio(track.file,version);
+ const url=new URL('./audio/'+track.file,import.meta.url);
+ url.searchParams.set('v',version);
+ return {url:url.href};
+}
+function startPlayer(next,offset,count,remember){
+ const audio=player??=new Audio();
+ const {track,buffer}=next;
+ const current=playingMusic={track,buffer,source:audio,offset};
+ const valid=()=>playingMusic===current;
+ const session=window.navigator.mediaSession;
+ audio.volume=musicLevel*.008;
+ if(audio.src!==buffer.url)audio.src=buffer.url;
+ audio.onloadedmetadata=()=>{
+  if(!valid())return;
+  buffer.duration=audio.duration;
+  publishMusic();
+ };
+ audio.currentTime=offset;
+ audio.onended=()=>{
+  if(!valid()||!audio.ended)return;
+  playingMusic=null;
+  publishMusic();
+  syncMusic();
+ };
+ // Respect OS pauses (calls, headphones, other media) and rejected play().
+ const paused=()=>{
+  if(!valid()||audio.ended||!audio.paused)return;
+  manuallyPaused=true;
+  pausePlayingMusic();
+  publishMusic();
+ };
+ audio.onpause=paused;
+ audio.onplaying=()=>{
+  if(!valid())return;
+  if(count){trackMusic(track,remember);count=false;publishMusic()}
+  if(!session)return;
+  try{
+   session.metadata=new MediaMetadata({title:track.title,artist:'퇴사킹'});
+   session.setActionHandler('pause',()=>{if(playingMusic&&!manuallyPaused)toggleMusicPause()});
+   session.setActionHandler('play',()=>{if(manuallyPaused&&musicLevel&&!recording)toggleMusicPause()});
+  }catch{}
+ };
+ audio.play().catch(paused);
+}
 let loadingMusic=false, musicListener, lastTrack, musicRequest=0;
 let recording, pausedMusic, manuallyPaused=false;
 const musicHistory=[];
@@ -155,7 +206,11 @@ export function setMusicExcluded(file,excluded){
 }
 export function musicPosition(){
  const active=playingMusic??pausedMusic;
- const duration=playingMusic?.source.buffer.duration??pausedMusic?.buffer.duration;
+ if(androidMusic&&active&&musicLevel&&!recording&&!loadingMusic){
+  const duration=playingMusic?player.duration:active.buffer.duration;
+  return Number.isFinite(duration)&&duration>0?{time:playingMusic?player.currentTime:active.offset,duration}:null;
+ }
+ const duration=playingMusic?.source.buffer?.duration??pausedMusic?.buffer.duration;
  if(!musicLevel||recording||loadingMusic||!active||!Number.isFinite(duration)||duration<=0)return null;
  const elapsed=playingMusic?Math.max(0,context.currentTime-playingMusic.startedAt):0;
  return {time:Math.min(duration,active.offset+elapsed),duration};
@@ -165,6 +220,7 @@ export function seekMusic(time){
  if(!position||!Number.isFinite(time))return;
  const offset=Math.max(0,Math.min(time,position.duration));
  if(playingMusic){
+  if(androidMusic){player.currentTime=offset;return}
   const {track,source}=playingMusic;
   startMusic({track,buffer:source.buffer},offset,false);
  }else pausedMusic.offset=offset;
@@ -180,7 +236,7 @@ export async function previousMusic(now=performance.now(),direct=false){
  loadingMusic=true;
  publishMusic();
  try{
-  const buffer=await fetchAudio(track.file,track.version??'office-bgm3');
+  const buffer=await musicAsset(track);
   if(request!==musicRequest||!musicLevel)return false;
   musicHistory.splice(index);
   if(manuallyPaused){
@@ -232,7 +288,7 @@ export async function toggleMusicPause(){
   return;
  }
  publishMusic();
- if(musicLevel&&!recording&&await prepareAudio())syncMusic();
+ if(musicLevel&&!recording&&((androidMusic&&player)||await prepareAudio()))syncMusic();
 }
 export function setMusicVolume(value){
  musicLevel=Math.min(100,Math.max(0,value));
@@ -242,11 +298,26 @@ export function setMusicVolume(value){
  if(musicLevel&&context?.state==='running')syncMusic();
 }
 function updateMusicGain(){
+ if(player)player.volume=musicLevel*.008;
  if(!musicGain)return;
  musicGain.gain.setTargetAtTime(musicLevel*.008,context.currentTime,.12);
 }
+// Only try to wake effects alongside already playing music. Never fight an interruption.
+function canWakeEffects(){
+ return androidMusic&&context?.state==='suspended'&&playingMusic&&musicLevel&&player&&!player.paused&&!player.ended;
+}
+let pendingEffect;
+function recoverEffects(){
+ if(!pendingEffect&&canWakeEffects()&&enabled&&volume){
+  const job=pendingEffect={};
+  context.resume().then(()=>{
+   if(job.cue&&Date.now()-job.at<500&&context.state==='running'&&playingMusic===job.music)
+    playSound(job.cue,job.delay);
+  }).catch(()=>{}).finally(()=>{pendingEffect=undefined});
+ }
+}
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden)cancelVoice();
+ if(document.hidden){cancelVoice();recoverEffects()}
  if(!document.hidden&&context?.state!=='running'&&context)unlockSound();
 });
 async function fetchAudio(file,version){
@@ -276,7 +347,7 @@ async function loadNextTrack(request){
    const [track]=pool.splice(index,1);
    if(!eligibleForShuffle(track))continue;
    try{
-    const buffer=await fetchAudio(track.file,track.version??'office-bgm3');
+    const buffer=await musicAsset(track);
     if(eligibleForShuffle(track))return {track,buffer};
    }catch{
     // Try another track if this asset could not be decoded.
@@ -298,7 +369,7 @@ async function syncMusic(advance=false,selected){
   if(pausedMusic&&!advance){
    const saved=pausedMusic;pausedMusic=undefined;startMusic(saved,saved.offset,false);return true;
   }
-  const next=selected?{track:selected,buffer:await fetchAudio(selected.file,selected.version??'office-bgm3')}:await loadNextTrack(request);
+  const next=selected?{track:selected,buffer:await musicAsset(selected)}:await loadNextTrack(request);
   if(request!==musicRequest||!musicLevel||!next)return false;
   if(manuallyPaused){
    pausedMusic={...next,offset:0};
@@ -319,6 +390,7 @@ function startMusic(next,offset=0,count=true,remember=true){
  pausedMusic=undefined;
  const at=context.currentTime, fade=.16;
  stopMusic();
+ if(androidMusic)return startPlayer(next,offset,count,remember);
  const source=context.createBufferSource(), gain=context.createGain();
  source.buffer=next.buffer;
  gain.gain.setValueAtTime(0,at);
@@ -350,10 +422,17 @@ function trackMusic(track,remember){
 function stopMusic(){
  const current=playingMusic;
  playingMusic=null;
+ if(androidMusic){if(current)player.pause();return}
  current?.source.stop();
 }
 function pausePlayingMusic(){
  if(!playingMusic)return;
+ if(androidMusic){
+  const {track,buffer}=playingMusic;
+  pausedMusic={track,buffer,offset:player.currentTime};
+  stopMusic();
+  return;
+ }
  const {track,source,startedAt,offset}=playingMusic;
  const position=offset+Math.max(0,context.currentTime-startedAt);
  if(position<source.buffer.duration)pausedMusic={track,buffer:source.buffer,offset:position};
@@ -439,7 +518,7 @@ async function prepareAudio(){
    musicGain.connect(limiter);
    updateMusicGain();
   }
-  if(context.state==='suspended')await context.resume();
+  if(context.state==='suspended'||(context.state==='interrupted'&&!document.hidden))await context.resume();
   return context.state==='running';
  }catch{return false}
 }
@@ -479,7 +558,7 @@ export async function unlockSound(){
 }
 export function soundEnabled(){return enabled}
 export function canHearEffects(){
- return enabled&&volume>0&&!recording&&context?.state==='running'&&!!effectsBuffer;
+ return enabled&&volume>0&&!recording&&(context?.state==='running'||!!canWakeEffects())&&!!effectsBuffer;
 }
 export async function setSound(value){
  enabled=value;
@@ -610,7 +689,13 @@ export function effectsTailMs(){
  return context?.state==='running'&&enabled&&volume?Math.max(0,(Math.max(effectsUntil,voiceUntil)-context.currentTime)*1000):0;
 }
 export function playSound(cue,delay=0){
- if(!enabled||!volume||!effectsBuffer||context?.state!=='running'||!Object.hasOwn(effects,cue))return false;
+ if(!enabled||!volume||!effectsBuffer||!Object.hasOwn(effects,cue))return false;
+ if(context?.state!=='running'){
+  if(!canWakeEffects())return false;
+  recoverEffects();
+  Object.assign(pendingEffect,{cue,delay,at:Date.now(),music:playingMusic});
+  return true;
+ }
  const at=context.currentTime+.012+delay;
  for(const [sample,rate,level,offset=0] of effects[cue]){
   const [start,length]=sampleRanges[sample];
@@ -638,9 +723,10 @@ export async function playInteractionSound(cue){
  if(!playSound(cue)&&enabled&&volume&&await prepareAudio()&&await ensureEffects())playSound(cue);
 }
 export async function playTurnCall(isCurrent){
+ const requested=Date.now();
  if(!enabled||!volume||!await prepareAudio())return false;
  try{
-  if(!await ensureEffects()||!enabled||!volume||!isCurrent())return false;
+  if(!await ensureEffects()||(androidMusic&&Date.now()-requested>1500)||!enabled||!volume||!isCurrent())return false;
   const at=context.currentTime+.012;
   const [start,duration]=sampleRanges.doorKnock;
   const source=context.createBufferSource();
