@@ -122,21 +122,104 @@ document.addEventListener('DOMContentLoaded',()=>{
   '게임 별명을 1~12자로 입력해 주세요.':'작업 이름을 1~12자로 입력해 주세요.',
   '이 환경에서는 접속 현황을 표시할 수 없어요.':'현재 환경에서는 접속 현황을 표시할 수 없습니다.'
  }));
+ // Only application-owned copy. Never translate free-form notes, names or messages.
+ const phrases=new Map(Object.entries({
+  '이번 라운드에 배분되지 않은 카드예요. 이 목록은 나만 볼 수 있어요.':'이번 회차 미배정 내역입니다. 본인만 열람할 수 있습니다.',
+  '추가 규칙 없이 진행합니다':'추가 조건 없음','익명 다면평가 · 건너뛰기':'익명 동료 검토 · 생략',
+  '일반 비딩을 맞히면 비딩한 수만큼 스트레스가 올라요. 4를 맞히면 +4예요. 실패하면 초과하거나 모자란 횟수만큼 줄어요. 0 비딩은 적중하면 라운드 번호만큼 오르고, 실패하면 그만큼 줄어요. 스트레스는':'목표와 실적이 일치하면 목표 건수만큼 지수가 오릅니다. 예를 들어 목표 4건을 달성하면 +4입니다. 불일치 시 차이만큼 차감합니다. 목표가 0건이면 이번 회차 번호만큼 가감합니다. 실적이 0건이면 가산, 그 외에는 차감합니다. 지수는',
+  '기기를 바꿀 때는 같은 방에서 같은 게임 별명을 확인하고 이어하기를 누르세요. 재접속 시간이 남아 있으면 기존 자리가 바로 이 기기로 옮겨져요.':'다른 기기에서는 같은 작업표와 작업 이름으로 ‘이어서 작업’을 선택하세요. 재접속 기한 내에는 기존 작업이 이 기기로 이전됩니다.',
+  '선도 수트가 없으면 다른 수트의 일반 카드도 낼 수 있어요. 으뜸패는 다른 수트의 일반 카드를 이겨요. 으뜸패가 손에 있어도, 선도 수트가 있으면 선도 수트를 따라야 해요.':'기준 분류가 없으면 다른 분류로 제출할 수 있습니다. 우선 분류는 다른 일반 항목보다 먼저 선정되지만, 기준 분류가 배정된 경우 해당 분류로 제출해야 합니다.',
+  '익명 다면평가':'익명 동료 검토','사람 6명 · 무보상':'직원 6명 · 실적 미반영',
+  '전원 적중 시 각자 +1':'전원 목표 일치 시 개인별 +1',
+  '전원 적중 시 재직자 모두 +1':'전원 목표 일치 시 재직자별 +1',
+  '게임 시작':'작업 시작','게임 방법':'사용 안내','방장':'관리자','참가자':'담당자','방 나감':'작업 종료',
+  '입장':'열기','관전':'열람','이어하기':'이어서 작업','＋ AI 추가':'＋ 자동 담당 추가','AI 제거':'자동 담당 해제',
+  '방장이 시작하면 손패를 받아요.':'관리자가 작업을 시작하면 항목이 배정됩니다.',
+  '3명이 모이면 시작할 수 있어요.':'담당자 3명부터 시작할 수 있습니다.',
+  '내 차례입니다. 카드를 한 장 내세요.':'내 입력 순서입니다. 항목을 하나 선택하세요.',
+  '이번에 몇 번 이길까요?':'이번 회차 목표 건수','예측 횟수를 고르세요':'목표 건수 선택',
+  '비딩 정산 도움말':'목표 대비 실적 산정 기준','현재 우세':'우선 선정','더 안 이기면 적중':'추가 선정 시 초과',
+  '다른 참가자가 비딩하는 중':'다른 담당자 목표 입력 중','첫 카드 대기':'첫 입력 대기',
+  '게임 애니메이션':'화면 애니메이션','게임 안의 패널 배경만 조절해요.':'패널 배경만 조절해요.',
+  '모드별 퇴사 기준':'유형별 마감 기준','라운드 순서':'회차별 처리 순서','어떤 카드를 내나요?':'제출 항목 선택 기준',
+  '스트레스와 승리':'실적 지수와 마감 기준','정산과 승리':'정산과 마감','비딩과 스트레스':'목표와 실적 지수',
+  '3~6명이 플레이해요. 스트레스는 라운드 정산에서 바뀌어요.':'담당자 3~6명이 함께 작업합니다. 실적 지수는 회차별 정산 시 갱신됩니다.',
+  '손패와 이번 라운드 이벤트를 확인해요. 새 경기에서는 라운드 번호만큼 카드를 받아요. 1라운드는 1장, 2라운드는 2장이에요.':'배정 내역과 이번 회차 공지를 확인하세요. 신규 작업은 회차 번호만큼 항목이 배정됩니다. 1회차는 1건, 2회차는 2건입니다.',
+  '이번 라운드에 몇 번 이길지 비밀리에 예측해요. 이걸 비딩이라고 해요. 모두 제출하면 한꺼번에 공개해요.':'이번 회차에 본인 항목이 선정될 예상 건수를 목표로 입력하세요. 전원 제출 후 목표가 일괄 공개됩니다.',
+  '차례대로 카드 한 장씩 내면 한 트릭이 끝나요. 트릭 승자가 다음 트릭을 시작해요. 이벤트에 따라 시작자가 바뀔 수 있어요.':'순서대로 한 건씩 제출하면 한 차수가 끝납니다. 선정된 담당자가 다음 차수를 시작합니다. 별도 공지가 있으면 시작 순서가 바뀔 수 있습니다.',
+  '한 판 더':'동일 조건으로 새 작업','트릭 기록':'차수별 기록','직전 트릭':'이전 차수','승리':'선정','게임 종료':'작업 마감',
+  '비딩 중':'목표 입력 중','비딩 제출 완료':'목표 제출 완료','비딩 공개':'목표 현황','0번 도전':'목표 0건',
+  '로비 접속 현황':'접속 현황','내 아바타':'내 프로필','채팅':'메모','카드도감':'항목 사전','게임 별명':'작업 이름'
+ }));
+ const terms=[
+  [/(\d+)비딩 · (\d+)승/g,'목표 $1 · 실적 $2'],[/0 ?비딩/g,'목표 0건'],[/비딩을/g,'목표를'],[/비딩은/g,'목표는'],[/비딩이 /g,'목표가 '],[/비딩과/g,'목표와'],[/비딩으로/g,'목표로'],
+  [/선도 수트/g,'기준 분류'],[/특수 카드/g,'예외 카드'],[/첫 선/g,'첫 담당'],[/손에/g,'배정 내역에'],[/채팅을/g,'메모를'],[/승리예요/g,'선정입니다'],
+  [/최종 비딩 공개/g,'최종 목표 현황'],[/카드를/g,'항목을'],[/카드가/g,'항목이'],[/카드는/g,'항목은'],[/카드와/g,'항목과'],[/카드로/g,'항목으로'],
+  [/카드 한 장씩 내면/g,'항목을 한 건씩 제출하면'],[/낼 수/g,'제출할 수'],[/내세요/g,'제출하세요'],[/같은 특수/g,'같은 예외'],
+  [/트릭을/g,'차수를'],[/트릭이/g,'차수가'],[/트릭은/g,'차수는'],[/수트를/g,'분류를'],[/이벤트를/g,'공지를'],[/이벤트는/g,'공지는'],
+  [/비딩이라고/g,'목표라고'],[/게임을/g,'작업을'],[/경기가/g,'작업이'],[/경기는/g,'작업은'],[/비딩 실패/g,'목표 불일치'],
+  [/익명 다면평가 · 재직자 6명 모두 사람일 때/g,'익명 동료 검토 · 재직자 6명 전원 직접 참여 시'],
+  [/전원 적중 시 각자/g,'전원 목표 일치 시 개인별'],[/익명 다면평가/g,'익명 동료 검토'],
+  [/메인 대기/g,'목록'],[/대기방/g,'준비 중'],[/경기 중/g,'진행 중'],[/퇴사 목표/g,'마감 기준'],
+  [/목표 0건 일치/g,'목표 0건 달성'],[/비딩한 수/g,'목표 건수'],[/비딩 (\d+)번/g,'목표 $1건'],
+  [/비딩/g,'목표'],[/적중/g,'일치'],[/(\d+)승/g,'$1건'],[/내 손패/g,'배정'],[/손패/g,'배정 내역'],
+  [/일반 카드/g,'일반 항목'],[/카드/g,'항목'],[/한 장/g,'한 건'],[/(\d+)장/g,'$1건'],
+  [/수트/g,'분류'],[/으뜸패/g,'우선 분류'],[/트릭/g,'차수'],[/라운드/g,'회차'],
+  [/스트레스/g,'실적 지수'],[/(?<=\d)칸/g,'점'],[/이벤트/g,'공지'],[/모드/g,'유형'],[/게임 별명/g,'작업 이름'],
+  [/같은 방에서/g,'같은 작업표에서'],[/이 방의/g,'이 작업의'],[/방을/g,'작업을'],[/방 채팅/g,'작업 메모'],
+  [/재경기/g,'후속 작업'],[/게임|경기/g,'작업'],[/플레이어/g,'담당자'],[/플레이/g,'작업'],[/관전/g,'열람'],
+  [/퇴사/g,'마감'],[/승리 후보/g,'선정 후보'],[/승리/g,'선정'],[/승자/g,'선정자'],[/우승/g,'최우선 선정'],
+  [/이길 수 없어요/g,'앞설 수 없어요'],[/이겨요/g,'우선해요'],[/이기면/g,'선정되면'],[/이기지/g,'선정되지'],
+  [/패배형/g,'선정 제외'],[/패배/g,'미선정'],[/한 판 더/g,'새 작업'],[/로비/g,'목록'],[/채팅/g,'메모']
+ ];
+ function office(t){
+  if(phrases.has(t))return phrases.get(t);
+  return terms.reduce((v,[pattern,to])=>v.replace(pattern,to),t);
+ }
+ const copy=[
+  '.office-options label','.office-options small','.room-modes label > span','.room-row small','.directory-actions button',
+  '.game-guide :is(h3,p,li,dt,dd,strong,span)','#lobby-guide-title','#presence-title','#mobile-chat-title','#avatar-title',
+  '#collection :is(h2,h3,h4,option,p,label,small,span,em,summary)','#trick-history-title','#revealed-cards-title','#teams-review-title',
+  '.office-lobby .rule-hint','.office-lobby .round-content > p:not(.replay-memo,.lobby-status)','.office-rule','.office-review option:first-child',
+  '.person-copy > small:not(.resignation-stamp)','.first-lead-note','.hand-jump','.hand-jump span','#turn-call-notice','#feedback-status','#chat-error',
+  '.person-status','.stress-full','.public-bid-line','.bid-tally','.bid-badge','.bid-reveal-label','.retirement-projection',
+  '.hand-area h3','.hand-progress > *','.trick-mast h2','.trick-status span','.trick-rule','.leader-tag','.previous-trick',
+  '.round-content > h2','.round-content > .rule-hint','.confirm-bid','.bid-wait','.bid-advice summary','.sheet-stress > strong',
+  '#current-round-event :is(p,small,summary)','#round-event-details :is(p,small,summary)','.card-note :is(span,small,.blocked-reason)',
+  '.last-trick h3','.trick-victory-stamp','.trick-victory-prefix','.zero-bid-seal > span','.settled-zero-bid','.event-hit',
+  '#trick-history-body h3','#trick-history-body article > p:first-child','.trick-recap > strong','.watch-pick',
+  '.settlement-self-stress > *','.ranking-stress','.settlement-bid-short','.settlement-winners','#settlement-kicker',
+  '#teams-review-dialog > p:not(#teams-resolved-trick)','.bid-advice :is(p,li,td,th,span)','.hand-guide .turn-banner.my-turn',
+  '#settlement :is(summary,button,.score-lines p,.bid-result,.settlement-title)','#settlement-title','.turn-banner.my-turn'
+ ].join(',');
  const original=new WeakMap();
  const fixed='body > header > strong,#open-collection,label[for=nick],#open-lobby-guide,#invite,[data-lobby-tab],#create-title,#create,#directory-title,.room-modes legend,#lobby-chat-title,#room-chat-title,#feedback-title,#feedback-guide,#game-feedback button,#music-list-open,.game-motion-setting,#match-settings-title,.game-guide summary,.room-modes small span';
- const dynamic='#lobby-notification-label,#public-nick-note,#open-avatar,#feedback-empty,#rooms > .meta,#employee-recording,#presence-counts,#error,.room-heading-line h2,.room-presence-trigger,.room-title .meta,.office-lobby .round-content > h2,.bot-actions button,.room-controls button,#match-settings-body button,.lobby-status';
+ const dynamic=copy+',.match-hint,.turn-banner,#lobby-notification-label,#public-nick-note,#open-avatar,#feedback-empty,#rooms > .meta,#employee-recording,#presence-counts,#error,.room-heading-line h2,.room-presence-trigger,.room-title .meta,.office-lobby .round-content > h2,.bot-actions button,.room-controls button,#match-settings-body button,.lobby-status';
  function translate(t, node){
-  if(node?.matches('.room-modes small span'))return t.replace('라운드','회차');
+  if(node?.matches('.watch-pick'))return t.replace(/^내 몰래 예측 · /,'개인 검토 · ').replace(/^이번에 비딩을 맞힐 사람은\?$/,'목표 일치 예상 담당자');
+  if(node?.matches('.zero-bid-seal > span'))return t==='0비딩'?'0건':t==='깨짐'?'초과':t;
+  if(node?.matches('#trick-history-body article > p:first-child,.trick-recap > strong'))
+   return t.replace(/^(\d+)트릭/,'$1차수').replace(' 승리 — ',' 선정 — ').replace('다음 트릭을','다음 차수를');
+  if(node?.matches('.first-lead-note'))return t.replace(/^이번 라운드 이벤트/,'회차 공지').replace('첫 선:', '첫 담당:');
+  if(!node)return labels.get(t)??t;
+  if(node.matches('.office-lobby h2'))return t.replace(/^출근 대기/,'작업 대기');
+  if(node.matches('.settlement-winners'))return t.replace(/^퇴사 성공 · /,'마감 완료 · ').replace(/^우승 · /,'최우수 · ');
+  if(node.matches('.room-modes small span'))return office(t);
+  if(node.matches('.match-hint')&&t.startsWith('관전자 ·'))return t.replace(/^관전자/,'열람자');
+  if(node.matches('.match-hint')&&!t.startsWith('관전자 ·'))return office(t);
+  if(node.matches('.turn-banner')&&!node.matches('.my-turn'))return t.replace(/ 차례입니다\.$/,' 입력 순서입니다.').replace('트릭 결과를 확인하는 중이에요.','선정 결과 검토 중입니다.');
+  if(node.matches('.room-controls button,#match-settings-body button'))return labels.get(t)??office(t);
+  if(node.matches(copy)||node.matches('#presence-counts,.room-presence-trigger'))return labels.get(t)??office(t);
   if(node?.matches('.room-heading-line h2'))return t.replace(/의 회의실$/, '의 작업표');
-  if(node?.matches('.room-title .meta'))return t.replace(/^경기 /,'작업 중 ').replace(/^대기실 /,'작업 대기 ').replace('라운드','회차');
-  if(node?.matches('.office-lobby h2'))return t.replace(/^출근 대기/,'작업 대기');
-  if(t.startsWith('입력한 별명은 로비 접속 목록에 공개됩니다.'))return '작업 이름은 참가자 별명으로 접속 목록에 공개됩니다. '+(t.includes('확인 완료')?'확인 완료.':'입력 후 확인을 누르세요.');
-  return labels.get(t)??t.replace(/^게임 시작 가능 · /,'작업 시작 가능 · ');
+  if(node?.matches('.room-title .meta'))return office(t.replace(/^경기 /,'작업 중 ').replace(/^대기실 /,'작업 대기 '));
+  if(t.startsWith('입력한 별명은 로비 접속 목록에 공개됩니다.'))return '작업 이름은 접속 목록에 공개됩니다. '+(t.includes('확인 완료')?'확인 완료.':'입력 후 확인을 누르세요.');
+  if(node.matches('#error,#rooms > .meta'))return labels.get(t)??office(t);
+  return labels.get(t)??phrases.get(t)??t.replace(/^게임 시작 가능 · /,'작업 시작 가능 · ');
  }
  function sync(nodes){
   const active=root.dataset.skin==='sheet';
   for(const node of nodes)for(const part of node.childNodes){
-   if(part.nodeType!==Node.TEXT_NODE)continue;
+   if(part.nodeType!==Node.TEXT_NODE||!part.data.trim())continue;
    const source=original.get(part)??part.data;
    const next=active?source.replace(source.trim(),translate(source.trim(),node)):source;
    if(next!==part.data){original.set(part,source);part.data=next}
@@ -161,7 +244,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   }
   sync(nodes);
  });
- for(const node of document.querySelectorAll('#lobby-notification-label,#public-nick-note,#open-avatar,#feedback-empty,#rooms,#employee-recording,#presence-counts,#error,#game,#match-settings-body'))
-  observer.observe(node,{childList:true,subtree:node.id==='rooms'||node.id==='match-settings-body'});
+ for(const node of document.querySelectorAll('#lobby-notification-label,#public-nick-note,#open-avatar,#feedback-empty,#rooms,#employee-recording,#presence-counts,#error,#game,#match-settings-body,.game-guide,#collection,#settlement,#round-event-details,#teams-review-dialog,#trick-history-body,#turn-call-notice,#feedback-status,#chat-error'))
+  observer.observe(node,{childList:true,subtree:true});
  refresh();
 });

@@ -23,6 +23,7 @@ function start({saved, dark = false, blocked = false} = {}) {
   docEvents.DOMContentLoaded();
   const choice = (value) => docEvents.change({target: {value, matches: (q) => q === 'select[data-theme-choice]'}});
   return {dataset, controls, choice, stored: () => stored,
+    skin(value) { dataset.skin = value; docEvents.skinchange(); },
     changeOS(d) { system.matches = d; systemEvents.change(); },
     sync(value) { winEvents.storage({key: 'resignation-king-theme', newValue: value}); }};
 }
@@ -62,4 +63,19 @@ test('invalid preferences and blocked storage remain usable', () => {
   const y = start({blocked: true});
   y.choice('dark');
   assert.equal(y.dataset.theme, 'dark');
+});
+test('sheet stays light without overwriting the classic preference', () => {
+  const x = start({saved: 'dark', dark: true});
+  x.skin('sheet');
+  assert.equal(x.dataset.theme, 'light');
+  assert.equal(x.stored(), 'dark');
+  x.skin('classic');
+  assert.equal(x.dataset.theme, 'dark');
+  x.skin('sheet');
+  x.sync('system');
+  x.changeOS(false);
+  x.changeOS(true);
+  assert.equal(x.dataset.theme, 'light');
+  x.skin('classic');
+  assert.equal(x.dataset.theme, 'dark');
 });

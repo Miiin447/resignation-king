@@ -8,11 +8,13 @@
 
   function render() {
     const resolved = preference === 'system' ? (system.matches ? 'dark' : 'light') : preference;
-    document.documentElement.dataset.theme = resolved;
+    const sheet = document.documentElement.dataset.skin === 'sheet';
+    document.documentElement.dataset.theme = sheet ? 'light' : resolved;
     document.querySelectorAll(selector).forEach((choice) => { choice.value = preference; });
   }
   // Resolve before the styles load so a saved setting doesn't flash the opposite theme.
   render();
+  document.addEventListener('skinchange', render);
   document.addEventListener('DOMContentLoaded', render, { once: true });
   document.addEventListener('change', (event) => {
     if (!event.target.matches?.(selector)) return;
