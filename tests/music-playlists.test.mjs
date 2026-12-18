@@ -110,7 +110,7 @@ test('background music starts shuffled and filters the automatic playlist withou
  assert.equal(titles.at(-1).paused,false);
  assert.equal(begun.at(-1).buffer,beforePause.buffer);
  assert.equal(begun.at(-1).offset,12);
- assert.equal(audio.musicTracks.length,39);
+ assert.equal(audio.musicTracks.length,40);
  const instrumentalFiles=audio.musicTracks.filter(t=>t.instrumental).map(t=>t.file);
  assert.equal(instrumentalFiles.length,5);
  audio.setInstrumentalPreference(true);await settle();
