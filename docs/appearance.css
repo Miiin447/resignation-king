@@ -1,0 +1,119 @@
+.sound-settings[open] > div { max-height:calc(100dvh - 90px); overflow-y:auto; overscroll-behavior:contain; }
+.appearance { display:grid; gap:6px; min-width:0; font-size:13px; border-bottom:1px solid var(--line); padding-bottom:10px; }
+#match-settings .appearance { margin:0 12px 12px; }
+.appearance :is(label,div) { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.appearance input[type=range] { flex:1; min-width:0; margin:0; padding:0; height:34px; accent-color:var(--theme-accent,#196644); }
+.appearance button { min-height:34px; padding:4px 9px; font-size:12px; white-space:nowrap; }
+.appearance output { font-variant-numeric:tabular-nums; font-weight:700; }
+.appearance small { font-size:12px; }
+.appearance :focus-visible { outline:2px solid var(--theme-accent,#16634e); outline-offset:2px; }
+:root:is([data-translucent],[data-skin=sheet]) {
+ --paper:var(--theme-panel,#fff);
+ --panel-wash:color-mix(in srgb,var(--paper) var(--panel-alpha),transparent);
+}
+:root:is([data-translucent],[data-skin=sheet]) body {
+ background-color:var(--canvas,#becfc7);
+}
+:root[data-theme=dark] { --canvas:#071211; }
+:root:is([data-translucent],[data-skin=sheet]) :is(#game .panel,#room-chat,#lobby-chat,.lobby-controls,.lobby-identity,.room-row,.music-player,#table-chat) {
+ background-color:var(--panel-wash);
+}
+:root[data-skin=sheet] {
+ --canvas:#e3e6e5; --grid:#8f989532; --rule:#c0c6c3; --ink:#185839; --tab:#e8eeeb;
+ --cell:#fff; --type:#202622; --strip:#f2f3f2;
+ --line:var(--rule); --green:#176343;
+ font-variant-numeric:tabular-nums;
+}
+:root[data-skin=sheet][data-theme=dark] {
+ --cell:#192522; --type:#f1f6f3; --strip:#253732; --canvas:#101b18; --grid:#97d5b31a; --rule:#45665a; --ink:#ade5c4; --tab:#223f33;
+}
+:root[data-skin=sheet] body {
+ background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+ background-size:76px 26px;
+}
+[data-skin=sheet] :is(.directory h2,#room-chat h2,#game .hand-area h3) { color:var(--ink); }
+[data-skin=sheet] :is(#game .panel,.lobby-controls,.room-row,#room-chat,#lobby-chat,.music-player,.lobby-identity,#game .hand-area,#table-chat) {
+ border-radius:3px; box-shadow:inset 0 0 0 1px var(--rule);
+}
+[data-skin=sheet] :is([data-lobby-tab],#game .hand-area h3) {
+ border-radius:3px 3px 0 0; background:var(--tab); color:var(--ink); box-shadow:inset 0 -2px var(--rule);
+}
+[data-skin=sheet] [data-lobby-tab][aria-pressed=true] { background:var(--paper); color:var(--ink); box-shadow:inset 0 -3px #31855c; }
+[data-skin=sheet] #game[data-stage=match][data-phase] > .round-action .play-arena .table-area[data-light] {
+ background: url('./sheet-grid.svg') left top / 100% 100% no-repeat, var(--cell);
+ border-radius:0; box-shadow:inset 0 0 0 1px var(--rule); color:var(--type);
+ & :is(.played-by,.trick-result,.last-trick h3,.table-heading,.trick-stress strong) { color:var(--type); text-shadow:none; }
+ & .table-heading:only-child:not(:has(.office-caption)) { background:none; filter:none; font-size:0; }
+ & .table-heading:only-child::after { display:none; }
+ & .table-front-runner .playing-card { outline-color:#158450; }
+}
+[data-skin=sheet] #game .table-area[data-light]::before,
+[data-skin=sheet] #game .table-area[data-light]::after { display:none; }
+[data-skin=sheet] #game .hand-area { background:var(--panel-wash); }
+[data-skin=sheet] #game .hand-area h3 { padding-inline:6px; }
+[data-skin=sheet] #game .round-action { border-color:var(--rule); }
+:root[data-skin=sheet] #game[data-stage=match][data-phase] .play-arena .hand-area h3 {
+ color:var(--ink); background:var(--tab); box-shadow:inset 0 -2px #448c68;
+}
+:root[data-theme=dark]:is([data-skin=sheet],[data-translucent]) #game[data-stage=match][data-phase] {
+ & .play-arena .hand-progress, & .trick-mast .trick-status span, & .trick-mast h3, & .hand-area h3 { color:#def2e8; }
+ & .play-arena .hand-progress span { color:#95e6bb; }
+ & .hand-guide { background:#1e3930; border-color:#4d7d68; }
+ & .hand-guide :is(.my-turn,.trick-rule) { color:#e2f2e8; }
+}
+:root:is([data-translucent],[data-skin=sheet]) #game #round-sidebar :is(.player-board,#current-round-event) {
+ background-color:var(--panel-wash);
+}
+@media (max-height:540px) {
+ #match-settings[open] { display:block; overflow-y:auto; }
+ #match-settings .match-dialog-body { overflow:visible; }
+}
+
+
+html[data-skin=sheet] {
+ & body > header { background:#176343; box-shadow:none; }
+
+ & header strong { color:white; padding-inline-start:6px; }
+ & header :is(.music-player,button,summary) { border-radius:2px; }
+ & header .music-player { background:var(--strip); }
+ & header .header-tools > button, & header .sound-settings summary { background:#176343; color:white; border-color:#ffffff60; }
+ & #game[data-stage=match] {
+  & :is(.panel,.person,#current-round-event,.hand-guide,.hand-area,.turn-banner) { border-radius:0; }
+  & .round-action:is(.work-plan,.office-lobby)::before { background:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px); background-size:80px 24px; box-shadow:none; }
+  & .person { background:var(--panel-wash); box-shadow:inset 0 -1px var(--rule); }
+  & .person.mine { background:var(--tab); box-shadow:inset 3px 0 #198754,inset 0 -1px var(--rule); }
+  & .panel.bar { background:var(--strip); box-shadow:inset 0 -1px var(--rule); }
+  & .panel.bar button { border-radius:2px; }
+  & .round-action .trick-mast { background:var(--strip); border-color:var(--rule); gap:6px; }
+  & .round-action .trick-mast h2 { background:var(--cell); color:var(--type); box-shadow:inset 0 0 0 1px var(--rule); padding-inline:6px; }
+  & .round-action .trick-mast .trick-status { background:var(--cell); box-shadow:inset 0 0 0 1px var(--rule); padding-inline:6px; }
+  & .round-action .hand-guide { border-radius:0; background:var(--cell); box-shadow:inset 0 0 0 1px #168452; border-color:#168452; }
+  & .round-action .hand-guide .my-turn { color:var(--ink); }
+  & .round-action .hand-guide .trick-rule { color:var(--type); }
+  & .round-action .hand-area { border-radius:0; }
+ }
+ & #room-chat { border-radius:0; }
+ & #room-chat h2 { background:var(--strip); border-bottom:1px solid var(--rule); }
+}
+@media(min-width:761px){
+ html[data-skin=sheet] #game[data-stage=match] .round-action .trick-mast {
+  & h2 { font-size:17px; line-height:30px; min-width:118px; text-align:center; }
+  & .trick-status { min-height:30px; justify-content:flex-start; }
+ }
+}
+html[data-skin=sheet] body > header > strong { color:#fff !important; }
+html[data-skin=sheet] body > header .music-player { background:var(--strip) !important; }
+html[data-skin=sheet] body > header .header-tools :is(#open-collection,#sound-toggle,.sound-settings summary) {
+ color:white; border-radius:2px; border-color:#ffffff70; background:#165d3d;
+}
+html[data-skin=sheet] body > header .header-tools > button:focus-visible,
+html[data-skin=sheet] body > header summary:focus-visible { outline:2px solid white; outline-offset:-3px; }
+html[data-skin=sheet] #game[data-stage=match] .round-action .trick-mast h2 + .trick-status::before {
+ content:'ƒx'; color:var(--ink); margin-right:auto; padding-right:6px; border-right:1px solid var(--rule); font:italic bold 15px Georgia;
+}
+@media(max-width:370px){
+ html[data-skin=sheet] #game[data-stage=match] .round-action .trick-mast h2 + .trick-status::before { display:none; }
+}
+@media(min-width:761px){
+ html[data-skin=sheet] #game[data-stage=match] .round-action .trick-mast h2 + .trick-status::before { margin-right:10px; }
+}
