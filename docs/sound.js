@@ -62,7 +62,7 @@ export const musicTracks=[
   {file:'stay-a-little-longer.mp3',title:'그냥 좀 더 있어'},
   {file:'lets-meet.mp3',title:'자 회의합시다'},
   {file:'its-friday.mp3',title:'금요일이잖아요'},
-  {file:'eyes-closed.mp3',title:'눈을 뜨지 말았어야 했다'}
+  {file:'eyes-closed.mp3',title:'눈을 뜨지 말았어야 했다',version:'eyes-closed2'}
 ];
 const audioBuffers=new Map();
 let effectsBuffer;
