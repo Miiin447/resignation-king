@@ -386,11 +386,24 @@ const updatedEventArt={
  14:'./events/today-deadline-approved-clock.webp',
  34:'./events/34.webp',
 };
+const sheetMode=()=>document.documentElement.dataset.skin==='sheet';
+function sheetCardTable(label,columns){
+ const table=el('table',undefined,'sheet-card-table');
+ table.setAttribute('aria-label',label);
+ const head=table.createTHead().insertRow();
+ for(const title of columns){
+  const cell=el('th',title);cell.scope='col';head.append(cell);
+ }
+ const body=table.createTBody();
+ return {table,add(values){const row=body.insertRow();for(const text of values)row.append(el('td',text))}};
+}
 function showCatalogGroup(){
  const group=$('catalog-group').value;
  const grid=$('collected-cards');
  grid.replaceChildren();
  const isEvent=group==='event',isSpecial=group==='special';
+ const sheet=sheetMode()?sheetCardTable('항목 사전',['번호','분류','항목','효과']):null;
+ if(sheet)grid.append(sheet.table);
  const stressNote=showingRace()?' 보통 스트레스 효과는 비딩을 맞히면 적용돼요.':'';
  $('catalog-rule').textContent=isEvent?'라운드마다 이벤트 한 장을 공개해요.'+stressNote:
   isSpecial?'특수 카드는 선도 수트와 관계없이 낼 수 있어요.'+(showingRace()?' 보통 스트레스 효과는 비딩 적중 시 반영돼요. 〈권영찬 선생님의 은총〉은 예외예요.':''):
@@ -403,6 +416,10 @@ function showCatalogGroup(){
   const title=isEvent?eventEntry[0]:isSpecial?special[i]:playedLabel(card);
   const revisedText=((!s||s.fullBidRewardV1)?fullBidRewardCatalog[i]:null)??((!s||s.bidRewardV1)?bidRewardCatalog[i]:null)??((!s||s.balanceRulesV1)?balanceRulesCatalog[i]:null)??((!s||s.cardRulesV2)?cardRulesV2Catalog[i]:null)??((!s||s.rebalancedEvents)?rebalancedRaceEvents[i]:null);
   const effect=isEvent?((s?.event?.id===i?s.event.text:null)||revisedText||(showingRace()&&(raceEventText.get(usesPressure())??(usesPressure()?raceEvents:legacyRaceEvents))[i])||eventEntry[1]):isSpecial?specialEffect(i,showingRace()):symbols[Number(group)]+' 수트 · 숫자 '+(i+1);
+  if(sheet){
+   sheet.add([String(slot+1),isEvent?'공지':isSpecial?'예외':face(card),title,stressText(effect)]);
+   continue;
+  }
   const item=el('article');
   const art=el('img');
   art.alt='';art.loading='lazy';
@@ -1654,7 +1671,7 @@ function closeEventDetails(){
 }
 function openEventDetails(){
  if(!s?.event||eventDetails.matches(':popover-open'))return;
- const sheet=document.documentElement.dataset.skin==='sheet';
+ const sheet=sheetMode();
  const presentation=sheet?'sheet':'card';
  if(!eventDetails.firstChild||eventDetails.dataset.presentation!==presentation){
   eventDetails.dataset.presentation=presentation;
@@ -1665,7 +1682,12 @@ function openEventDetails(){
  eventDetails.showPopover();
  eventPreview.querySelector('.event-summary-trigger')?.setAttribute('aria-expanded','true');
 }
-document.addEventListener('skinchange',closeEventDetails);
+document.addEventListener('skinchange',()=>{
+ closeEventDetails();
+ closeNote();
+ if($('collection').open)showCatalogGroup();
+ if($('revealed-cards').open)$('revealed-cards').close();
+});
 eventPreview.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')openEventDetails()});
 eventPreview.addEventListener('pointerleave',event=>{if(event.pointerType==='mouse')closeEventDetails()});
 eventPreview.addEventListener('focusin',event=>{if(event.target.matches(':focus-visible'))openEventDetails()});
@@ -2612,6 +2634,13 @@ function render(motion={}){
  const panel=(cls='')=>{const box=el('section',undefined,'panel '+cls);game.append(box);return box};
  const name=i=>s.players[i].name+' · '+(i+1)+'번';
  function renderRevealedCards(){
+  if(sheetMode()){
+   const sheet=sheetCardTable('공개 항목',['번호','담당자','항목','효과']);
+   openCards.forEach(({seat,card},index)=>sheet.add([String(index+1),name(seat),playedLabel(card),
+    card>=52?specialCardEffect(card):'기준 분류 내 숫자 비교']));
+   revealedList.replaceChildren(sheet.table);
+   return;
+  }
   const cards=openCards.map(({seat,card})=>{
    const figure=el('figure');
    const face=el('span');face.setAttribute('role','img');cardFace(face,card);
