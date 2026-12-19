@@ -110,7 +110,8 @@ test('background music starts shuffled and filters the automatic playlist withou
  assert.equal(titles.at(-1).paused,false);
  assert.equal(begun.at(-1).buffer,beforePause.buffer);
  assert.equal(begun.at(-1).offset,12);
- assert.equal(audio.musicTracks.length,42);
+ assert.equal(audio.musicTracks.length,43);
+ assert.equal(audio.musicTracks.filter(t=>t.file==='three-stations.mp3' && t.title==='세 정거장 더' && !t.instrumental).length,1);
  assert.equal(audio.musicTracks.filter(t=>t.file==='company-home.mp3' && t.title==='회사 집 회사 집 (푹 쉬었죠?)' && !t.instrumental).length,1);
  const instrumentalFiles=audio.musicTracks.filter(t=>t.instrumental).map(t=>t.file);
  assert.equal(instrumentalFiles.length,5);
