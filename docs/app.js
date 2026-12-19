@@ -975,7 +975,7 @@ function appendMessages(log,messages,revision,sent=false){
   if(log.id==='lobby-chat-log')line.append(sheetReader('공용 메모 · '+message.name,message.text));
   return line;
  });
- if(!rows.length)rows.push(el('p','아직 메시지가 없어요.'));
+ if(!rows.length)rows.push(el('p','아직 메시지가 없어요.','chat-empty'));
  if(inLobby)lobbyChatPager.update(rows.reverse(),sent);
  else{
   log.replaceChildren(...rows);
@@ -1637,6 +1637,16 @@ function eventPanel(id, title, rule, round){
  text.append(el('p',stressText(rule)));
  card.append(img,text);return card;
 }
+function sheetEventOptions(event,round){
+ const panel=el('section',undefined,'sheet-event-options');
+ const header=el('header',undefined,'sheet-event-options-header');
+ header.append(el('h2','이벤트 옵션'),el('small',round+'라운드'));
+ const fields=el('dl');
+ fields.append(el('dt','이벤트'),el('dd',event.title),
+  el('dt','효과'),el('dd',stressText(event.text)));
+ panel.append(header,fields);
+ return panel;
+}
 const eventPreview=$('current-round-event'), eventDetails=$('round-event-details');
 function closeEventDetails(){
  if(eventDetails.matches(':popover-open'))eventDetails.hidePopover();
@@ -1644,10 +1654,18 @@ function closeEventDetails(){
 }
 function openEventDetails(){
  if(!s?.event||eventDetails.matches(':popover-open'))return;
- if(!eventDetails.firstChild)eventDetails.append(eventPanel(s.event.id,s.event.title,s.event.text,s.round));
+ const sheet=document.documentElement.dataset.skin==='sheet';
+ const presentation=sheet?'sheet':'card';
+ if(!eventDetails.firstChild||eventDetails.dataset.presentation!==presentation){
+  eventDetails.dataset.presentation=presentation;
+  eventDetails.replaceChildren(sheet
+   ? sheetEventOptions(s.event,s.round)
+   : eventPanel(s.event.id,s.event.title,s.event.text,s.round));
+ }
  eventDetails.showPopover();
  eventPreview.querySelector('.event-summary-trigger')?.setAttribute('aria-expanded','true');
 }
+document.addEventListener('skinchange',closeEventDetails);
 eventPreview.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')openEventDetails()});
 eventPreview.addEventListener('pointerleave',event=>{if(event.pointerType==='mouse')closeEventDetails()});
 eventPreview.addEventListener('focusin',event=>{if(event.target.matches(':focus-visible'))openEventDetails()});
