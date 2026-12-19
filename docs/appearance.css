@@ -880,3 +880,78 @@ html[data-skin=sheet] .sheet-event-options dl {
 html[data-skin=sheet] .sheet-event-options :is(dt,dd) { margin:0; padding:7px 10px; border-bottom:1px solid #d7e2db; }
 html[data-skin=sheet] .sheet-event-options dt { background:#f3f7f4; border-right:1px solid #d7e2db; font-weight:600; }
 html[data-skin=sheet] .sheet-event-options :is(dt,dd):nth-last-child(-n+2) { border-bottom:0; }
+
+/* Workbook-only surfaces: item tables, a cell hint, and rows of history. */
+html[data-skin=sheet] :is(#collection,#revealed-cards,#trick-history) {
+ width:min(680px,calc(100vw - 24px)); color:var(--type); background:var(--cell);
+ border:1px solid #81998b; border-radius:0; box-shadow:0 8px 24px #19362744;
+ & .bar {
+  min-height:34px; margin:0; padding:4px 8px;
+  border-bottom:1px solid var(--rule); background:#e6efe9; color:var(--ink);
+ }
+ & .bar h2 { margin:0; color:var(--ink); font-size:14px; }
+ & .bar button {
+  min-height:25px; padding:1px 8px; border:1px solid #9eb0a5; border-radius:0;
+  background:var(--cell); color:var(--ink); font-size:12px;
+ }
+}
+html[data-skin=sheet] #collection .catalog-controls {
+ padding:0;
+ & .catalog-filter { margin:6px 8px; color:var(--ink); font-size:13px; }
+ & #catalog-rule { padding:0 8px 6px; font-size:12px; }
+}
+html[data-skin=sheet] :is(#collected-cards,#revealed-card-list,#trick-history-body) {
+ display:block; min-width:0; padding:0; background:var(--cell);
+}
+html[data-skin=sheet] .sheet-card-table {
+ width:100%; border-spacing:0; table-layout:fixed; color:var(--type);
+ font:13px/1.45 var(--sheet-font,system-ui);
+ & :is(td,th) {
+  padding:5px 6px; border-inline-end:1px solid var(--rule); border-bottom:1px solid var(--rule);
+  text-align:start; vertical-align:top; overflow-wrap:anywhere; word-break:keep-all;
+ }
+ & th { position:sticky; top:0; z-index:1; background:var(--tab); color:var(--ink); }
+ & th:first-child { width:38px; }
+ & th:nth-child(2) { width:22%; }
+ & th:nth-child(3) { width:25%; }
+ & :is(td,th):first-child { text-align:center; color:var(--ink); font-variant-numeric:tabular-nums; }
+ & :is(td,th):last-child { border-inline-end:0; }
+ & tbody tr:nth-child(even) td { background:#f7faf8; }
+}
+html[data-skin=sheet] #game .card-note:not([hidden]) {
+ width:min(260px,calc(100vw - 16px)); max-width:calc(100vw - 16px);
+ box-sizing:border-box; gap:0; padding:0; border:1px solid #82978a; border-radius:0;
+ background:var(--cell); color:var(--type); box-shadow:0 4px 12px #1a382b42;
+ font:13px/1.45 var(--sheet-font,system-ui);
+ & > :is(strong,span,small) { display:block; margin:0; padding:5px 7px; color:var(--type); }
+ & > strong { background:#e6efe9; border-bottom:1px solid var(--rule); color:var(--ink); }
+ & > small { border-top:1px solid var(--rule); font-size:12px; }
+ & > em { display:none; }
+ & > .blocked-reason { color:#8b332d; }
+}
+html[data-skin=sheet] #trick-history-body {
+ counter-reset:sheet-history;
+ & article {
+  position:relative; margin:0; padding:6px 8px; border-bottom:1px solid var(--rule);
+  color:var(--type); font:13px/1.4 var(--sheet-font,system-ui);
+ }
+ & article:has(> p:first-child) {
+  counter-increment:sheet-history;
+  padding-inline-start:39px;
+ }
+ & article:has(> p:first-child)::before {
+  content:counter(sheet-history); position:absolute; inset:0 auto 0 0; width:31px;
+  padding-top:6px; box-sizing:border-box; text-align:center; color:var(--ink);
+  background:var(--strip); border-inline-end:1px solid var(--rule);
+ }
+ & article > h3 { margin:0; font-size:13px; color:var(--ink); }
+ & article > p:first-child { font-weight:600; }
+ & .trick-cards { font-size:12px; }
+}
+@media(max-width:480px) {
+ html[data-skin=sheet] .sheet-card-table {
+  font-size:12px;
+  & :is(td,th) { padding:4px; }
+  & th:first-child { width:28px; }
+ }
+}

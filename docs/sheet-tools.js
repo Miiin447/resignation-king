@@ -235,7 +235,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   '.resignation-reasons :is(h3,p)','.trick-result > p','.trick-recap','.trick-stress','.trick-stress strong','.trick-recap li b','.bid-choices button',
   '.office-options label','.office-options small','.room-modes label > span','.room-row small','.room-row strong','.directory-actions button',
   '.game-guide :is(h3,p,li,dt,dd,strong,span)','#lobby-guide-title','#presence-title','#mobile-chat-title','#avatar-title',
-  '#collection :is(h2,h3,h4,option,p,label,small,span,em,summary)','#trick-history-title','#revealed-cards-title','#teams-review-title',
+  '#collection :is(h2,h3,h4,option,p,label,small,span,em,summary)','.sheet-card-table td:last-child','#trick-history-title','#revealed-cards-title','#teams-review-title',
   '.office-lobby .rule-hint','.office-lobby .round-content > p:not(.replay-memo,.lobby-status)','.office-rule','.office-review option:first-child',
   '.person-copy > small:not(.resignation-stamp)','.first-lead-note','.hand-jump','.hand-jump span','#turn-call-notice','#feedback-status','#chat-error',
   '.person-status','.stress-full','.public-bid-line','.bid-tally','.bid-badge','.bid-reveal-label','.retirement-projection',
