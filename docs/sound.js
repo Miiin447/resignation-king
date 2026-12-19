@@ -130,7 +130,8 @@ export const musicTracks=[
   {file:'its-friday.mp3',title:'금요일이잖아요',version:'friday-f71'},
   {file:'eyes-closed.mp3',title:'눈을 뜨지 말았어야 했다',version:'eyes-closed2'},
   {file:'still-one-minute.mp3',title:'아직도 일 분'},
-  {file:'no-rain.mp3',title:'비 안 온댔잖아'}
+  {file:'no-rain.mp3',title:'비 안 온댔잖아'},
+  {file:'company-home.mp3',title:'회사 집 회사 집 (푹 쉬었죠?)'}
 ];
 const audioBuffers=new Map();
 let effectsBuffer;
