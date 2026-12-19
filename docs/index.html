@@ -159,7 +159,7 @@ layout: null
 <section class="directory" aria-labelledby="directory-title"><div class="bar"><h2 id="directory-title">열린 회의실</h2><button id="reload-rooms" type="button">↻ 새로고침</button></div><div id="rooms" aria-live="polite"><p class="meta">방을 찾고 있어요…</p></div></section>
 <aside id="lobby-chat" aria-labelledby="lobby-chat-title">
 <h2 id="lobby-chat-title">로비 채팅</h2>
-<div id="lobby-chat-log" role="log" aria-label="로비 채팅 메시지" tabindex="0"><p>아직 메시지가 없어요.</p></div>
+<div id="lobby-chat-log" role="log" aria-label="로비 채팅 메시지" tabindex="0"><p class="chat-empty">아직 메시지가 없어요.</p></div>
 <form id="lobby-chat-form" autocomplete="off"><input id="lobby-chat-input" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="로비 메시지" maxlength="240" placeholder="로비에 메시지 쓰기" required><button type="submit" data-sound="none">보내기</button></form>
 <p id="lobby-chat-error" role="alert"></p>
 </aside>
@@ -183,7 +183,7 @@ layout: null
 <div id="round-sidebar" hidden><aside id="current-round-event" aria-label="이번 라운드 이벤트" hidden></aside><div id="round-players"></div></div>
 </div>
 <div id="chat-stack" hidden><aside id="room-chat" hidden aria-labelledby="room-chat-title">
-<h2 id="room-chat-title">방 채팅</h2><div id="chat-log" role="log" aria-label="채팅 메시지" tabindex="0"><p>아직 메시지가 없어요.</p></div>
+<h2 id="room-chat-title">방 채팅</h2><div id="chat-log" role="log" aria-label="채팅 메시지" tabindex="0"><p class="chat-empty">아직 메시지가 없어요.</p></div>
 <form id="chat-form" autocomplete="off"><input id="chat-input" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="방 메시지" maxlength="240" placeholder="방에 메시지 쓰기" required><button type="submit" data-sound="none">보내기</button></form>
 <p id="chat-error" role="alert"></p></aside></div>
 <details class="game-guide">
